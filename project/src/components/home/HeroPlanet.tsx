@@ -45,6 +45,16 @@ function fbm(x: number, y: number, octaves = 4): number {
 }
 
 /**
+ * 冰巨星上的云斑：{u,v} 为等距圆柱坐标（0–1），半径按 uv 比例，颜色偏亮白 / 偏深蓝。
+ * 经向半径比纬向大，形成气态行星常见的「沿纬向拉长的椭圆」。
+ */
+const SPOTS = [
+  { u: 0.34, v: -0.12, ru: 0.055, rv: 0.030, color: [214, 240, 252], strength: 0.55 },
+  { u: 0.71, v: 0.20, ru: 0.040, rv: 0.024, color: [24, 62, 92], strength: 0.5 },
+  { u: 0.12, v: 0.34, ru: 0.030, rv: 0.020, color: [180, 226, 246], strength: 0.35 },
+] as const
+
+/**
  * 程序化「冰巨星」贴图（天王星/海王星风格）：整体近乎均匀的青蓝色，
  * 只有极低对比的纬向带和几缕被拉长的淡云，不做大陆/风暴/冰盖。
  */
@@ -91,16 +101,29 @@ function createIceGiantTexture(): THREE.CanvasTexture {
       g += (equator[1] - g) * mix
       b += (equator[2] - b) * mix
 
-      // 一两道可辨识的简单条带（冰巨星也有低对比纬向结构）：
-      //   v ≈ -0.30 稍深的带、v ≈ +0.26 稍亮的带，边界用高斯软过渡
-      const darkBand = Math.exp(-Math.pow((v + 0.30) / 0.075, 2))
-      const lightBand = Math.exp(-Math.pow((v - 0.26) / 0.06, 2))
-      r *= 1 - darkBand * 0.16
-      g *= 1 - darkBand * 0.14
-      b *= 1 - darkBand * 0.10
-      r += lightBand * 16
-      g += lightBand * 20
-      b += lightBand * 22
+      // 两处长生命周期的椭圆云斑（经纬度都变化 → 自转时可见位移）
+      //   纯纬向条带绕自转轴对称，转起来是看不出来的，必须靠非轴对称特征
+      for (let k = 0; k < SPOTS.length; k += 1) {
+        const spot = SPOTS[k]
+        let du = u - spot.u
+        if (du > 0.5) du -= 1
+        if (du < -0.5) du += 1
+        const dv = v - spot.v
+        // 经向拉长（气态行星云斑沿纬向伸展）
+        const e = (du * du) / (spot.ru * spot.ru) + (dv * dv) / (spot.rv * spot.rv)
+        const spotMask = Math.exp(-e)
+        r += (spot.color[0] - r) * spotMask * spot.strength
+        g += (spot.color[1] - g) * spotMask * spot.strength
+        b += (spot.color[2] - b) * spotMask * spot.strength
+      }
+
+      // 一道淡纬向带，但沿经度强弱变化（不是完整的同心环 → 转起来有变化）
+      const bandMask = Math.exp(-Math.pow((v + 0.30) / 0.10, 2))
+      const bandMod = 0.45 + 0.55 * fbm(sx * 0.55, sy * 0.8, 3)
+      const darkBand = bandMask * bandMod
+      r *= 1 - darkBand * 0.20
+      g *= 1 - darkBand * 0.17
+      b *= 1 - darkBand * 0.12
 
       // 极区再压暗一点，球体感更明确
       const shade = 1 - lat * lat * 0.12

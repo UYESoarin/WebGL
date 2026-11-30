@@ -53,6 +53,7 @@
 | 2026-12-01 | P4-F1 | 架构文档 | `docs/ARCHITECTURE.md`：目录职责、路由/状态机、场景页装配时序、Canvas 渲染顺序、8 条历史事故与设计修正、参数系统、质量档影响面、调试开关、性能预算 | Done | `docs/ARCHITECTURE.md` |
 | 2026-12-01 | P4-F2 | 效果实现手册 | `docs/SHADERS.md`：四场景各效果「数学公式 → 代码锚点（文件+符号）→ 参数 → 性能/陷阱」，含焦散/光束/Boids/地形台阶/云海/水面/风动/窗户补丁/自管地面/零测地线/星空/展台/后处理 | Done | `docs/SHADERS.md` |
 | 2026-12-01 | P4-F3 | 验收与回退 | `docs/ACCEPTANCE.md`：自动检查命令、全局+四场景+性能验收清单、15 个回退点与回退流程；新增根 `README.md`（快速开始/交互/四场景技术表/文档索引/已知约束） | Done | `docs/ACCEPTANCE.md`、`README.md` |
+| 2026-12-01 | P4-E11 | 星球云斑 + 手册精简 | 星球改为「两处椭圆云斑 + 一道经度强弱变化的淡纬向带」（纯纬向条带绕自转轴对称，转起来看不出动效）；`docs/SHADERS.md` 精简为只讲核心原理的效果表 | Done | `components/home/HeroPlanet.tsx`、`docs/SHADERS.md` |
 
 ## 当前可运行状态
 - 启动命令：`npm run dev`（开发）、`npm run build`（类型检查 + 构建）、`npm run preview`（生产包）
