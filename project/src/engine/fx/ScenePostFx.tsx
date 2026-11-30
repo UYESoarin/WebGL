@@ -3,6 +3,7 @@ import {
   BrightnessContrast,
   EffectComposer,
   HueSaturation,
+  SMAA,
   Vignette,
 } from '@react-three/postprocessing'
 import type { ReactElement } from 'react'
@@ -11,6 +12,8 @@ import type { Quality, ScenePostFxConfig } from '../../types/scene'
 interface ScenePostFxProps {
   config: ScenePostFxConfig
   quality: Quality
+  /** 关掉 SMAA（排查用：?fx=smaa） */
+  smaa?: boolean
 }
 
 /**
@@ -23,7 +26,7 @@ interface ScenePostFxProps {
  * 低画质档直接关闭 Bloom（最贵的一步，需要多次降采样 + 模糊），
  * 但保留暗角与色彩调整（几乎零成本）。
  */
-export default function ScenePostFx({ config, quality }: ScenePostFxProps) {
+export default function ScenePostFx({ config, quality, smaa = true }: ScenePostFxProps) {
   const bloomConfig = config.bloom
   const bloomEnabled = Boolean(bloomConfig) && quality !== 'low'
 
@@ -71,6 +74,13 @@ export default function ScenePostFx({ config, quality }: ScenePostFxProps) {
     )
   }
 
+  // SMAA 放最后：它是对「最终颜色」做形态学抗锯齿，必须在调色之后。
+  // 因为 composer 的 MSAA 通道不可用（见下方注释），几何边缘全靠这一步。
+  // 低画质关闭（省一次额外的边缘检测 + 混合），medium/high 打开。
+  if (smaa && quality !== 'low') {
+    effects.push(<SMAA key="smaa" />)
+  }
+
   if (effects.length === 0) return null
 
   return (
@@ -78,8 +88,8 @@ export default function ScenePostFx({ config, quality }: ScenePostFxProps) {
       // 注意：multisampling 恒为 0。
       // 本机（Chromium + D3D11 后端）上「EffectComposer MSAA(4) + Bloom(half-float RT)」
       // 会得到整屏纯黑/纯白的垃圾帧缓冲——单独开任何一个都正常，组合即失效。
-      // 抗锯齿改由 Canvas 的 gl.antialias（fx=off 时）与后处理管线默认的
-      // 双线性放大共同承担；如需更高质量可后续换 SMAA/FXAA 效果。
+      // 抗锯齿改由链尾的 SMAA（medium/high）承担；低画质与 ?fx=off 时
+      // 退化为浏览器/Canvas 的默认采样。
       multisampling={0}
       enableNormalPass={false}
     >
