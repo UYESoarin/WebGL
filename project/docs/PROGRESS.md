@@ -37,6 +37,9 @@
 | 2026-12-01 | P4-C4 | 城市：湿地面霓虹反光 | 合并加色渐变条近似湿地反射（1 draw call），`wetness` 控制延伸与亮度 | Done | `components/WetReflections.tsx` |
 | 2026-12-01 | P4-C5 | 城市：空中道路与飞车 | 闭合 CatmullRom 环线 + ribbon 流动光带 + 18 架实例化飞车，`skywaySpeed` 控制 | Done | `components/Skyway.tsx` |
 | 2026-12-01 | P4-C6 | 城市：稳定性修复（白屏/越界/性能数值） | ①`EffectComposer` 的 MSAA 与 Bloom 组合在本机产生垃圾帧缓冲 → `multisampling` 恒 0；②`useSceneRouter` 的 `pushState` 曾吞掉 query → 保留 `?fx=`/`?solo=`/`?debug=`；③新增 `?fx=off/bloom/color/vignette/msaa` 与 `?solo=/hide=` 二分开关、`?debug=1` 调试面板；④`fitsSlab()` 双轴校验建筑落在展台内（原只查 x）；⑤`MetricsProbe` 关闭 `gl.info.autoReset` 跨 pass 累加，DRAW/TRI 不再恒为 1/0 | Done | `engine/fx/ScenePostFx.tsx`、`app/useSceneRouter.ts`、`engine/SceneViewport.tsx`、`components/scene/DebugPanel.tsx`、`scenes/city/layout.ts`、`engine/MetricsProbe.tsx`；`docs/BACKLOG.md` E2 |
+| 2026-12-01 | P4-C7 | 城市：屋顶灯带与湿地重做 | 屋顶发光盖板改为檐口细灯带（4 条/栋，1 draw call）；地面/道路改为自管 ShaderMaterial（简化光照 + 程序化积水 + 稀疏雨滴涟漪 + 车道线），修复「无环境贴图 + 低 roughness 高 metalness → 地面全黑」 | Done | `scenes/city/components/Buildings.tsx`、`components/Roads.tsx`、`shaders/groundMaterial.ts`、`components/WetReflections.tsx` |
+| 2026-12-01 | P4-D1 | 太空：史瓦西零测地线黑洞 | 全屏测地线追踪：h² 守恒 + 速度 Verlet + 自适应步长 + 多次穿盘采样（正面像/二次像/光子环）；盘温度渐变 + 开普勒旋转 + 尘埃条带 + 多普勒增亮；背景程序化星空/银河带/星云 | Done | `scenes/space/shaders/blackHole.ts`、`components/BlackHole.tsx`、`Scene.tsx` |
+| 2026-12-01 | P4-D2 | 太空：参数与画质档 | 新增 `exposure`、`stepQuality`（步数倍率）；画质档 low/medium/high 对应最大步数 110/170/240 | Done | `scenes/space/config.ts`、`components/BlackHole.tsx` |
 
 ## 当前可运行状态
 - 启动命令：`npm run dev`（开发）、`npm run build`（类型检查 + 构建）、`npm run preview`（生产包）

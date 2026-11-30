@@ -1,10 +1,6 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import type { SceneRuntimeProps } from '../../types/scene'
-import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
-import StarField from './components/StarField'
-import Nebula from './components/Nebula'
-import AccretionDisk from './components/AccretionDisk'
-import BlackHoleCore from './components/BlackHoleCore'
+import BlackHole from './components/BlackHole'
 
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
@@ -12,48 +8,40 @@ function num(value: unknown, fallback: number): number {
 }
 
 /**
- * 黑洞与太空 —— Phase 2 地基版。
+ * 太空：史瓦西黑洞（Sprint D）。
  *
- * 效果清单：
- *   - 星空：三层球壳 Points（远/中/近，大小与亮度不同）
- *   - 星云：两层噪声平面（加法混合），只做远景层次
- *   - 黑洞：暗球（事件视界）+ 细亮环（光子环近似）
- *   - 吸积盘：圆环几何 + 极坐标着色（径向衰减 / 角向旋臂 / 多普勒差）
- *
- * 尚未实现（深化见 docs/effects/space.md）：屏幕空间引力透镜、喷流、星尘 GPU 粒子。
+ * 旧的「几何体吸积盘 + 暗球 + 光子环 + 点精灵星空」已被单个全屏测地线追踪着色器取代：
+ *   - 光线沿着史瓦西时空的零测地线积分（h² 守恒 + 速度 Verlet + 自适应步长）；
+ *   - 每次穿过盘面（y 符号翻转）采样一次盘发射 → 自然得到盘的正面像与「二次像」；
+ *   - 光子环、引力透镜放大、背景星空扭曲都是积分的副产物；
+ *   - 盘色按半径温度渐变，叠加开普勒旋转、尘埃条带与多普勒增亮；
+ *   - 逃逸光线采样程序化星空 + 银河带 + 星云。
+ * 太空场景不设展台（`stage` 为空），相机围绕黑洞自由环绕。
  */
-export default function SpaceScene({
-  active,
-  quality,
-  params,
-  onReady,
-}: SceneRuntimeProps) {
-  const diskSpeed = num(params.diskSpeed, 0.8)
-  const diskIntensity = num(params.diskIntensity, 1)
+export default function SpaceScene({ active, quality, params, onReady }: SceneRuntimeProps) {
+  const diskSpeed = num(params.diskSpeed, 1)
+  const diskIntensity = num(params.diskIntensity, 1.15)
   const starDensity = num(params.starDensity, 1)
   const nebulaIntensity = num(params.nebulaIntensity, 0.8)
-
-  const environment = useMemo(() => ({ background: '#010104' }), [])
-  useSceneEnvironment(environment)
+  const exposure = num(params.exposure, 1.1)
+  const stepQuality = num(params.stepQuality, 1)
 
   useEffect(() => {
     onReady?.()
   }, [onReady])
 
-  const starDensityScaled = quality === 'low' ? starDensity * 0.55 : starDensity
-
   return (
     <group>
-      {/* 太空不设底座：主体直接悬浮在深空中 */}
-
-      <ambientLight intensity={0.06} color="#8899ff" />
-      {/* 提供极弱的定向光，让黑洞球体边缘有轮廓，但核心仍是纯黑 */}
-      <directionalLight position={[6, 10, 8]} intensity={0.35} color="#bcd0ff" />
-
-      <StarField density={starDensityScaled} />
-      <Nebula active={active} intensity={nebulaIntensity} />
-      <AccretionDisk active={active} speed={diskSpeed} intensity={diskIntensity} />
-      <BlackHoleCore />
+      <BlackHole
+        active={active}
+        quality={quality}
+        diskSpeed={diskSpeed}
+        diskIntensity={diskIntensity}
+        starDensity={quality === 'low' ? starDensity * 0.6 : starDensity}
+        nebulaIntensity={nebulaIntensity}
+        exposure={exposure}
+        stepQuality={stepQuality}
+      />
     </group>
   )
 }

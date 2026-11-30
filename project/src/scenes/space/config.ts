@@ -1,8 +1,9 @@
 import type { SceneConfig } from '../../types/scene'
 
 /**
- * 太空场景参数（plan §7.4 / instruction/05 §6）。
- * 尺度基准：黑洞半径 2.1、吸积盘外缘 6.8、相机距离 4–50。
+ * 太空场景参数（plan §7.4 / instruction/05 §6 + Sprint D）。
+ * 尺度基准：着色器里史瓦西半径 rs = 1，吸积盘内径 2.2、外径 9.6；
+ * 相机距离 6–80（默认约 24，能同时看到盘与透镜扭曲的背景星空）。
  */
 export const spaceConfig: SceneConfig = {
   camera: {
@@ -24,22 +25,22 @@ export const spaceConfig: SceneConfig = {
       key: 'diskSpeed',
       label: '吸积盘速度',
       type: 'slider',
-      default: 0.8,
+      default: 1,
       min: 0,
       max: 3,
       step: 0.05,
-      description: '旋臂纹理沿角度方向推进的速度',
+      description: '开普勒差速旋转的整体速度倍率（内圈快、外圈慢）',
       group: '吸积盘',
     },
     {
       key: 'diskIntensity',
       label: '吸积盘亮度',
       type: 'slider',
-      default: 1,
+      default: 1.15,
       min: 0,
       max: 2.5,
       step: 0.05,
-      description: '环带整体发光倍率',
+      description: '吸积盘发光倍率（同时影响盘的透明度累积）',
       group: '吸积盘',
     },
     {
@@ -52,6 +53,28 @@ export const spaceConfig: SceneConfig = {
       step: 0.05,
       description: '三层星场的星点数量倍率；低画质档再减少',
       group: '星空',
+    },
+    {
+      key: 'exposure',
+      label: '曝光',
+      type: 'slider',
+      default: 1.1,
+      min: 0.4,
+      max: 2.2,
+      step: 0.05,
+      description: '色调映射前的曝光；调高会让盘与星光更亮',
+      group: '画面',
+    },
+    {
+      key: 'stepQuality',
+      label: '测地线精度',
+      type: 'slider',
+      default: 1,
+      min: 0.4,
+      max: 1.5,
+      step: 0.05,
+      description: '光线积分步数倍率；越高光子环与二次像越完整，也越吃性能',
+      group: '画面',
     },
     {
       key: 'nebulaIntensity',

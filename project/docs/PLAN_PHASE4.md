@@ -119,6 +119,19 @@
 | F2 | `docs/ARCHITECTURE.md`：React → zustand → R3F → three → shader 全链路数据流与状态机 |
 | F3 | 验收清单 + 性能基线表 + 回退点（commit 列表） |
 
+## 10. Sprint D 实施记录（2026-12-01）
+
+用户验收点：盘的多重像、光子环、背景星空被透镜弯曲、低画质步数下降形状不破。
+
+| 项 | 计划 | 实际落地 | 差异 / 原因 |
+|---|---|---|---|
+| D1 星系天空盒 | fbm 星云 + 三层星点 + 银河带（全屏 shader 或大球壳） | **并入测地线着色器的逃逸分支**：`sampleSky(dir)` 三层网格哈希星点 + `exp(-pow(dir.y*3.4,2))` 银河带 + fbm 星云 + 尘埃暗带 | 必须并入，否则背景不会被引力透镜弯曲（外加大球壳会被盘遮挡/深度排序麻烦）；省掉一层 draw call |
+| D2 黑洞渲染 | 史瓦西零测地线 raymarch，扁椭圆盘体积透射 + 半径-温度 + 尘埃 + Doppler | 全屏 `PlaneGeometry(2,2)` + 单 `ShaderMaterial`；`h²` 守恒、速度 Verlet、`dt = clamp(0.06·r²/√(h²+1e-4), 0.012, 0.65)`；每次 `pos.y` 符号翻转按 `f = y/(y-y')` 插值穿盘点，可多次穿盘（二次像 + 光子环自然出现）；`sampleDisk()` 做温度渐变/开普勒 `spin = t·speed·1.4·r^-1.5`/环向 `vec2(cos a, sin a)` 采样（消除 atan 接缝）/多普勒 `(1/(γ(1-βcosθ)))³` | 未做「扁椭圆盘的体积透射步进」——改为每次穿盘点采样一次发射 + 路径吸收 `transmittance *= 1-alpha·0.65`，视觉上足够且便宜得多 |
+| D3 参数 | diskInner/diskOuter/diskTemp/spin/stepQuality/exposure | 暴露 `diskSpeed`/`diskIntensity`/`starDensity`/`nebulaIntensity`/`exposure`/`stepQuality`；内外径/温度作为 shader 常量（`DISK_IN 2.2`/`DISK_OUT 9.6`/`RS 1.0`） | 内外径改动会破坏构图，且用户更关心观感；温度曲线由 `temp=pow(1-t,2.1)` 统一控制 |
+| 画质档 | 低画质步数下降但形状不破 | `STEP_LIMIT = {low:110, medium:170, high:240}` × `max(0.35, stepQuality)`；`starDensity` 低画质 ×0.6 | 与计划一致 |
+
+已知取舍：光子环依赖步数，low 档会略微变糊；盘的内缘最亮处依赖 Bloom，`multisampling` 固定 0（见 `docs/BACKLOG.md` E2）。
+
 ---
 
 ## 3. 时间不够时的取舍（优先级从高到低）

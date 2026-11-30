@@ -1,0 +1,257 @@
+import * as THREE from 'three'
+
+/**
+ * 黑洞场景（Sprint D）的屏幕空间着色器。
+ *
+ * 思路：不建黑洞几何体，而是对**屏幕每个像素**从相机出发做史瓦西时空的零测地线积分，
+ * 光线弯曲、吸积盘的多重像、光子环、引力透镜都是「顺带」算出来的。
+ *
+ * 参考与推导（详见 docs/effects/space.md D 节）：
+ *   - 史瓦西度规下光线轨道满足 h = r × v 守恒（h² 常数），
+ *     把轨道方程改写成像牛顿引力 + 离心项的形式：
+ *         a = -3/2 · rs · h² · r / |r|⁵
+ *     这一项不是物理重力，而是「坐标系修正」，让积分出的轨迹等价于测地线；
+ *   - 速度 Verlet 积分（比 Euler 稳定，能撑住强弯曲区）；
+ *   - 自适应步长 dt ∝ r² / |h|：靠近黑洞步长变小，远处变大；
+ *   - 每步检查 y 符号翻转 → 光线穿过盘面，插值出交点并采样盘发射；
+ *     多圈绕行会自然多次穿盘 → 得到盘的「二次像」；
+ *   - 逃逸后采样程序化星空 / 银河带；被视界捕获则保持黑色。
+ *
+ * 参数由 `BlackHole.tsx` 每帧写入（相机矩阵、时间、盘参数）。
+ */
+export interface BlackHoleUniforms {
+  /** 允许直接整体交给 ShaderMaterial.uniforms */
+  [key: string]: THREE.IUniform
+  uTime: { value: number }
+  uDiskSpeed: { value: number }
+  uDiskIntensity: { value: number }
+  uStarDensity: { value: number }
+  uNebula: { value: number }
+  uExposure: { value: number }
+  uMaxSteps: { value: number }
+  uCameraPosition: { value: THREE.Vector3 }
+  uCameraMatrixWorld: { value: THREE.Matrix4 }
+  uProjectionInverse: { value: THREE.Matrix4 }
+}
+
+export function createBlackHoleUniforms(): BlackHoleUniforms {
+  return {
+    uTime: { value: 0 },
+    uDiskSpeed: { value: 1 },
+    uDiskIntensity: { value: 1 },
+    uStarDensity: { value: 1 },
+    uNebula: { value: 0.8 },
+    uExposure: { value: 1.1 },
+    uMaxSteps: { value: 180 },
+    uCameraPosition: { value: new THREE.Vector3(0, 3, 14) },
+    uCameraMatrixWorld: { value: new THREE.Matrix4() },
+    uProjectionInverse: { value: new THREE.Matrix4() },
+  }
+}
+
+export const BLACK_HOLE_VERTEX = /* glsl */ `
+varying vec2 vNdc;
+
+void main() {
+  // 全屏三角形/四边形：直接把顶点位置当作裁剪空间坐标（z 推到远平面）
+  vNdc = position.xy;
+  gl_Position = vec4(position.xy, 0.9999, 1.0);
+}
+`
+
+export const BLACK_HOLE_FRAGMENT = /* glsl */ `
+uniform float uTime;
+uniform float uDiskSpeed;
+uniform float uDiskIntensity;
+uniform float uStarDensity;
+uniform float uNebula;
+uniform float uExposure;
+uniform int uMaxSteps;
+uniform vec3 uCameraPosition;
+uniform mat4 uCameraMatrixWorld;
+uniform mat4 uProjectionInverse;
+
+varying vec2 vNdc;
+
+// 单位化：史瓦西半径 rs = 1，盘内/外径与逃逸半径也按同一单位
+#define RS 1.0
+#define DISK_IN 2.2
+#define DISK_OUT 9.6
+#define ESCAPE_R 40.0
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float hash13(vec3 p3) {
+  p3 = fract(p3 * 0.1031);
+  p3 += dot(p3, p3.zyx + 31.32);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  float n000 = hash13(i + vec3(0.0, 0.0, 0.0));
+  float n100 = hash13(i + vec3(1.0, 0.0, 0.0));
+  float n010 = hash13(i + vec3(0.0, 1.0, 0.0));
+  float n110 = hash13(i + vec3(1.0, 1.0, 0.0));
+  float n001 = hash13(i + vec3(0.0, 0.0, 1.0));
+  float n101 = hash13(i + vec3(1.0, 0.0, 1.0));
+  float n011 = hash13(i + vec3(0.0, 1.0, 1.0));
+  float n111 = hash13(i + vec3(1.0, 1.0, 1.0));
+  return mix(
+    mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y),
+    mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y),
+    u.z
+  );
+}
+
+float fbm3(vec3 p, int octaves) {
+  float sum = 0.0;
+  float amp = 0.55;
+  for (int i = 0; i < 5; i++) {
+    if (i >= octaves) break;
+    sum += amp * noise3(p);
+    p *= 2.03;
+    amp *= 0.5;
+  }
+  return sum;
+}
+
+// 程序化星空：三层不同密度的星点哈希 + 银河带 + 星云
+vec3 sampleSky(vec3 dir) {
+  vec3 col = vec3(0.012, 0.016, 0.03);
+
+  // 星点：把方向投影到立方体面再网格化，避免极点附近的 uv 挤压
+  for (int layer = 0; layer < 3; layer++) {
+    float scale = 90.0 + float(layer) * 130.0;
+    vec3 p = dir * scale;
+    vec3 cell = floor(p);
+    float h = hash13(cell + float(layer) * 17.3);
+    float threshold = 1.0 - (0.006 + 0.004 * uStarDensity) * (1.0 + float(layer) * 0.6);
+    float star = step(threshold, h);
+    vec3 f = fract(p) - 0.5;
+    float d = length(f);
+    float bright = star * smoothstep(0.42, 0.02, d) * (0.45 + 0.55 * fract(h * 31.7));
+    col += vec3(0.85, 0.9, 1.0) * bright * (1.0 - float(layer) * 0.22);
+  }
+
+  // 银河带：沿 y 方向的高斯带 + fbm 云 + 尘埃暗带
+  float band = exp(-pow(dir.y * 3.4, 2.0));
+  float cloud = fbm3(dir * 3.2 + vec3(0.0, uTime * 0.006, 0.0), 4);
+  float dust = smoothstep(0.35, 0.75, fbm3(dir * 6.1 + 4.7, 3));
+  vec3 neb = vec3(0.42, 0.5, 0.85) * cloud * 0.55 + vec3(0.75, 0.45, 0.8) * pow(cloud, 3.0) * 0.35;
+  col += neb * band * uNebula * (1.0 - dust * 0.65);
+  return col;
+}
+
+// 盘面采样：开普勒旋转 + 径向温度 + 尘埃条带 + 多普勒增亮
+vec4 sampleDisk(vec3 p, vec3 rayDir, float r) {
+  float t = clamp((r - DISK_IN) / (DISK_OUT - DISK_IN), 0.0, 1.0);
+
+  float angle = atan(p.z, p.x);
+  float spin = uTime * uDiskSpeed * 1.4 * pow(r, -1.5);
+  float a = angle - spin;
+
+  // 环向纹理：用 cos/sin 做周期性输入，避免 ±PI 接缝
+  vec2 circ = vec2(cos(a), sin(a));
+  float dustField = fbm3(vec3(circ * 2.4, r * 1.25 - uTime * 0.04), 4);
+  float streaks = pow(0.5 + 0.5 * sin(a * 5.0 + r * 6.5 - uTime * 0.5), 2.2);
+
+  float density = dustField * 0.85 + streaks * 0.3;
+  density *= exp(-pow((t - 0.12) * 1.9, 2.0));
+  density *= smoothstep(0.0, 0.07, t) * smoothstep(1.0, 0.72, t);
+
+  // 温度：内侧炽白、外侧橙红
+  float temp = pow(1.0 - t, 2.1);
+  vec3 hot = vec3(1.0, 0.96, 0.88);
+  vec3 warm = vec3(1.0, 0.62, 0.24);
+  vec3 cool = vec3(0.75, 0.26, 0.09);
+  vec3 emission = mix(cool, warm, smoothstep(0.0, 0.45, temp));
+  emission = mix(emission, hot, smoothstep(0.55, 1.0, temp));
+
+  // 多普勒：盘的切向速度 + 光线方向 → 迎向观察者的一侧更亮更蓝
+  vec3 tangent = normalize(cross(vec3(0.0, 1.0, 0.0), p));
+  float beta = min(sqrt(0.5 * RS / max(r - RS, 0.25)), 0.72);
+  float gamma = 1.0 / sqrt(max(1.0 - beta * beta, 0.05));
+  float cosTheta = clamp(dot(tangent, -rayDir), -1.0, 1.0);
+  float doppler = 1.0 / max(gamma * (1.0 - beta * cosTheta), 1e-3);
+  doppler = clamp(doppler * doppler * doppler, 0.3, 3.2);
+
+  float alpha = clamp(density * 1.1, 0.0, 1.0) * clamp(uDiskIntensity, 0.0, 3.0);
+  vec3 rgb = emission * doppler * (1.35 + density * 0.9) * uDiskIntensity;
+  return vec4(rgb, alpha);
+}
+
+void main() {
+  // 屏幕像素 → 世界方向：投影逆矩阵还原视空间射线，再用相机矩阵转到世界空间
+  vec4 clip = vec4(vNdc, -1.0, 1.0);
+  vec4 viewPos = uProjectionInverse * clip;
+  viewPos.xyz /= viewPos.w;
+  vec3 rayDir = normalize((uCameraMatrixWorld * vec4(viewPos.xyz, 0.0)).xyz);
+
+  vec3 pos = uCameraPosition;
+  vec3 vel = rayDir;
+
+  // h² 守恒：只依赖初始位置与方向
+  vec3 hvec = cross(pos, vel);
+  float h2 = dot(hvec, hvec);
+
+  vec3 color = vec3(0.0);
+  float transmittance = 1.0;
+  bool captured = false;
+
+  for (int i = 0; i < 260; i++) {
+    if (i >= uMaxSteps) break;
+
+    float r2 = dot(pos, pos);
+    float r = sqrt(r2);
+    vec3 acc = -1.5 * RS * h2 * pos / (r2 * r2 * r + 1e-6);
+
+    float dt = clamp(0.06 * r2 / sqrt(h2 + 1e-4), 0.012, 0.65);
+
+    vec3 nextPos = pos + vel * dt + 0.5 * acc * dt * dt;
+    float nr2 = dot(nextPos, nextPos);
+    float nr = sqrt(nr2);
+    vec3 nextAcc = -1.5 * RS * h2 * nextPos / (nr2 * nr2 * nr + 1e-6);
+    vec3 nextVel = normalize(vel + 0.5 * (acc + nextAcc) * dt);
+
+    // 穿盘检测：y 符号翻转 → 插值求交点
+    if (pos.y * nextPos.y < 0.0) {
+      float f = pos.y / (pos.y - nextPos.y);
+      vec3 hit = mix(pos, nextPos, f);
+      float hr = length(hit.xz);
+      if (hr > DISK_IN && hr < DISK_OUT) {
+        vec4 disk = sampleDisk(hit, normalize(vel), hr);
+        color += transmittance * disk.rgb * disk.a * 0.55;
+        transmittance *= (1.0 - disk.a * 0.65);
+      }
+    }
+
+    pos = nextPos;
+    vel = nextVel;
+
+    if (nr < RS * 1.02) {
+      captured = true;
+      break;
+    }
+    if (nr > ESCAPE_R && dot(pos, vel) > 0.0) {
+      break;
+    }
+  }
+
+  if (!captured) {
+    color += transmittance * sampleSky(normalize(vel));
+  }
+
+  // 色调映射（Reinhard + gamma），避免吸积盘高光直接过曝成白块
+  color *= uExposure;
+  color = color / (color + vec3(1.0));
+  color = pow(color, vec3(1.0 / 2.2));
+  gl_FragColor = vec4(color, 1.0);
+}
+`
