@@ -98,7 +98,7 @@ void main() {
  * 着色：菲涅尔混合「深水色 ↔ 天空反射色」+ 太阳镜面 + 噪声法线扰动
  *       + 岸线泡沫（uv 边缘 × 噪声阈值），不依赖反射 RT，低画质也能保底。
  *
- * 深化（反射 RT / 折射屏采 / Gerstner 波）见 docs/effects/nature.md 的 S 系列方案。
+ * 深化（反射 RT / 折射屏采 / Gerstner 波）见 docs/ROADMAP.md 的 R2-N4。
  */
 export default function Water({
   amount,

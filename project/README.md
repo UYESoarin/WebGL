@@ -52,12 +52,10 @@ npm run dev -- --host 127.0.0.1 --port 5173
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 目录职责、路由与状态机、Canvas 装配顺序、历史事故与设计修正、参数系统、质量档 |
 | [`docs/SHADERS.md`](docs/SHADERS.md) | 每个效果的「数学 → 代码锚点 → 参数 → 性能/陷阱」，面向想学/想改/答辩讲解 |
 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | 验收清单（全局 + 四场景 + 性能）与回退点表 |
-| [`docs/PLAN_PHASE4.md`](docs/PLAN_PHASE4.md) | Phase 4 的计划与每个 Sprint 的实施记录（含与计划的差异） |
-| [`docs/PROGRESS.md`](docs/PROGRESS.md) | 逐条工作记录与当前可运行状态 |
+| [`docs/PROGRESS.md`](docs/PROGRESS.md) | 阶段总览、关键里程碑、修复记录与当前可运行状态 |
 | [`docs/RESOURCES.md`](docs/RESOURCES.md) | 外部资源获取/导入清单（由用户执行），含「程序化 vs 导入」决策指南 |
-| [`docs/BACKLOG.md`](docs/BACKLOG.md) | 已知问题、技术债、UI 待办 |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | 需求对照、现状诊断、优化路线（R1/R2/R3）与技术债 |
 | [`docs/ASSET_CREDITS.md`](docs/ASSET_CREDITS.md) | 资源来源与许可登记 |
-| [`docs/effects/`](docs/effects) | 各场景的效果设计说明与深化方案 |
 
 ## 目录结构
 
@@ -77,7 +75,7 @@ project/
 ## 已知约束
 
 - **只有一个共享 Canvas**，切场景不重建 WebGL 上下文；
-- `react` / `react-dom` 精确锁定 `19.1.10`（19.3 的 Activity 桥与 R3F 9.8.2 存在兼容问题，见 `docs/BACKLOG.md` B4）；
+- `react` / `react-dom` 精确锁定 `19.1.10`（19.3 的 Activity 桥与 R3F 9.8.2 存在兼容问题，见 `docs/ROADMAP.md` T3）；
 - 不使用 StrictMode（避免 dev 下双挂载导致资源提前 dispose）；
 - 后处理 `multisampling` 固定为 0（MSAA 与 Bloom 的 half-float RT 在某些驱动上产出垃圾帧缓冲）；
 - 无实时阴影贴图：用「底面接触暗化 + 顶点色 + 展台 AO」表达体积关系。

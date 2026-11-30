@@ -124,8 +124,8 @@ idle ──enterScene(id)──► loading ──markReady()──► active
 | 7.4 | 太空背景发灰 | 着色器内 `pow(color,1/2.2)` 与渲染器的 sRGB 输出叠加，暗部被编两次 | 着色器只输出线性值，色调映射只做一次 |
 | 7.5 | 整屏黑但 FPS 反而 60 | GLSL 编译失败（`vec2 sp = abs(vec3)`） | `npm run check` 里增加 GLSL 语法 + 维度启发式检查 |
 | 7.6 | 建筑/树木/车流越出展台 | 散布范围用写死常量，与裁剪后的地形尺寸不一致 | 统一由 `CITY_HALF / TERRAIN_SIZE / SEABED_SIZE` 推导 |
-| 7.7 | `XXX is not defined`（dev 下） | 批量改多文件后 Vite 转换缓存陈旧 | `rm -rf node_modules/.vite` 重启；见 [`BACKLOG.md`](./BACKLOG.md) E1 |
-| 7.8 | React 19.3 + R3F 9.8.2 下 Activity 桥导致异常 | 上游版本交互 | `react/react-dom` 精确锁定 `19.1.10`；见 [`BACKLOG.md`](./BACKLOG.md) B4 |
+| 7.7 | `XXX is not defined`（dev 下） | 批量改多文件后 Vite 转换缓存陈旧 | `rm -rf node_modules/.vite` 重启；见 [`ROADMAP.md`](./ROADMAP.md) T5 |
+| 7.8 | React 19.3 + R3F 9.8.2 下 Activity 桥导致异常 | 上游版本交互 | `react/react-dom` 精确锁定 `19.1.10`；见 [`ROADMAP.md`](./ROADMAP.md) T3 |
 
 ## 8. 参数系统
 

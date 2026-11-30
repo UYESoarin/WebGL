@@ -34,7 +34,7 @@ function num(value: unknown, fallback: number): number {
  *   - 交通：CatmullRom 曲线 + 实例化车身与灯条，方向由切线求得
  *   - 天气：Points 夜雨 + FogExp2
  *
- * 尚未实现（深化见 docs/effects/city.md）：Bloom 后处理、雨天屏幕水滴、
+ * 尚未实现（深化见 docs/ROADMAP.md）：Bloom 后处理、雨天屏幕水滴、
  * 真实反射探针、建筑模块 LOD。
  */
 export default function CityScene({

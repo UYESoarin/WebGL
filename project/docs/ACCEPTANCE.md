@@ -32,7 +32,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5173/scene/underwater
 - [ ] 参数面板 `D` 开关；滑条与数值框双向同步、夹在区间内；重置按钮生效
 - [ ] 右下角 FPS / DRAW / TRI 为真实值（DRAW、TRI 不是恒为 1/0）
 - [ ] 窗口缩放不变形、不裁切
-- [ ] 控制台无 error；只有一条上游 `THREE.Clock deprecated` 警告（已知，见 BACKLOG B1）
+- [ ] 控制台无 error；只有一条上游 `THREE.Clock deprecated` 警告（已知，见 `ROADMAP.md` T1）
 
 ## 2. 水下 Deep Sea
 
@@ -110,4 +110,4 @@ cd project && npm install --cache ./.npm-cache
 
 ## 8. 已知问题（不算验收失败）
 
-见 [`BACKLOG.md`](./BACKLOG.md)：B1 `THREE.Clock` 上游弃用警告、B3 主包体积、B4 React 锁定 19.1.10、E3 GLSL 语义编译缺失、A7 天空盒光照（现为渐变占位）。
+见 [`ROADMAP.md`](./ROADMAP.md) 第四节：T1 `THREE.Clock` 上游弃用警告、T2 主包体积、T3 React 锁定 19.1.10、T6 GLSL 语义编译缺失、T7 无 HDR/IBL（现为渐变占位）。

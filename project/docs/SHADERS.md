@@ -1,6 +1,6 @@
 # 效果实现手册（SHADERS）
 
-> 只列**核心原理**：这个效果「靠什么成立」，以及代码在哪个文件。推导、调参细节、踩坑记录见 [`effects/`](./effects) 与 [`ARCHITECTURE.md`](./ARCHITECTURE.md)。
+> 只列**核心原理**：这个效果「靠什么成立」，以及代码在哪个文件。各效果的深化方向见 [`ROADMAP.md`](./ROADMAP.md) 的 R2，陷阱与事故见 [`ARCHITECTURE.md`](./ARCHITECTURE.md)。
 > 约定：噪声统一用 `src/engine/shaders/noise.ts` 的值噪声 + fBm；着色器只输出线性值（不要自己 gamma）。
 
 ---

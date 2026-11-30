@@ -73,7 +73,7 @@
 | 放哪里 | `public/assets/models/rock-01.glb` 等 |
 | 接入点 | `src/scenes/underwater/Scene.tsx` 的 `BOULDERS.map(...)` 换成 `useGLTF` 实例化 |
 
-### R6. 中文字体（UI 优化阶段，BACKLOG A1）—— 优先级：中
+### R6. 中文字体（UI 优化阶段，见 `ROADMAP.md` T9）—— 优先级：中
 
 | 项 | 内容 |
 |---|---|
@@ -185,11 +185,11 @@
 1. 下载 → 按命名规则改名为 `caustic-01.png`；
 2. 放入 `public/assets/textures/`；
 3. 在 `docs/ASSET_CREDITS.md` 追加一行（来源 URL + 许可 + 作者）；
-4. 在 `docs/effects/underwater.md` 的 S2 章节标记「资源已就绪」；
+4. 在 `docs/ROADMAP.md` 的 R2-U1（焦散纹理化）条目上标记「资源已就绪」；
 5. 告诉我「R2 已就绪」，我在 `caustics.ts` 里接上采样并做视觉/性能对比；
 6. 若更换贴图：只改 `Scene.tsx` 里传给 `Seabed` 的贴图路径，不动 shader。
 
-> 校验清单：`npm run build` 通过 + 进入水下场景后 F12 Network 里能看到该资源 200 + 帧率无明显下降（用 BACKLOG 里待做的性能指示器或浏览器 FPS 面板观察）。
+> 校验清单：`npm run build` 通过 + 进入水下场景后 F12 Network 里能看到该资源 200 + 帧率无明显下降（看场景右下角 FPS / DRAW / TRI 指示器）。
 
 ---
 
