@@ -44,6 +44,7 @@
 | 2026-12-01 | P4-E2 | 场景卡片与列表 | 卡片加技术标签 chips、hover/`--scene-accent` 变量、键盘 ←/→ 切换 + ↵ 进入、序号 x / total | Done | `components/home/{SceneCard,SceneSelector}.tsx` |
 | 2026-12-01 | P4-E3 | 首页 3D 星球 | 独立轻量 Canvas：3D 值噪声大陆/云层/极冠、菲涅尔大气边、拖拽旋转 + 惯性 + 自动自转 | Done | `components/home/HeroPlanet.tsx`、`HomePage.tsx` |
 | 2026-12-01 | P4-E4 | 开发期 GLSL 校验 | `scripts/check-glsl.mjs`：模板插值展开 + glsl-parser 语法解析 + vec3→vec2 维度启发式；接入 `npm run check` | Done | `scripts/check-glsl.mjs`、`package.json` |
+| 2026-12-01 | P4-E5 | 首页星球与参数面板修订 | 星球改纯球体 + 顶层透明拖拽层（指针捕获/惯性/自转，去掉 canvas 圆角裁剪）；参数面板文字统一左对齐、数值槽移到滑条右侧同一行、滑条拖拽点改为竖线 | Done | `components/home/HeroPlanet.tsx`、`components/scene/SceneParamPanel.tsx`、`styles/global.css` |
 
 ## 当前可运行状态
 - 启动命令：`npm run dev`（开发）、`npm run build`（类型检查 + 构建）、`npm run preview`（生产包）

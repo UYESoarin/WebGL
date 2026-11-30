@@ -144,10 +144,20 @@ export default function SceneParamPanel({
 
               {param.type === 'slider' && (
                 <div className="param-row">
-                  <div className="param-row-head">
-                    <span className="param-label" title={param.description}>
-                      {param.label}
-                    </span>
+                  <span className="param-label" title={param.description}>
+                    {param.label}
+                  </span>
+                  <div className="param-slider-line">
+                    <input
+                      className="param-slider"
+                      type="range"
+                      min={param.min ?? 0}
+                      max={param.max ?? 1}
+                      step={param.step ?? 0.01}
+                      value={numeric}
+                      onChange={(e) => onChange(param.key, Number(e.target.value))}
+                      aria-label={param.label}
+                    />
                     <NumberField
                       value={numeric}
                       min={param.min ?? 0}
@@ -157,16 +167,6 @@ export default function SceneParamPanel({
                       onCommit={(v) => onChange(param.key, v)}
                     />
                   </div>
-                  <input
-                    className="param-slider"
-                    type="range"
-                    min={param.min ?? 0}
-                    max={param.max ?? 1}
-                    step={param.step ?? 0.01}
-                    value={numeric}
-                    onChange={(e) => onChange(param.key, Number(e.target.value))}
-                    aria-label={param.label}
-                  />
                 </div>
               )}
 
