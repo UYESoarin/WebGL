@@ -98,7 +98,7 @@
 | R1-5 | **大气透视** | 距离雾颜色随高度/方向变化（自定义 fog 着色器替换 `fog_fragment`）：远景偏冷偏淡 | 空间纵深 | S |
 | R1-6 | **景深（微缩摄影感）** | high 档加 `DepthOfField`，焦点锁展台中心，`bokehScale 2–3`；low 关 | 立刻像「手办摄影」 | S |
 | R1-7 | **画质 UI 入口** ✅ | 已落地：HUD 右上「低/中/高」分段控件 + `Q` 键循环切换（影响 DPR、粒子/鱼群数量、Raymarch 步数、泛光） | 兑现 P1 需求 | S |
-| R1-8 | **抗锯齿** | high 用 SMAA 后处理（替代不可用的 MSAA），low 用 `gl.antialias` | 边缘干净 | S |
+| R1-8 | ✅ **SMAA 抗锯齿**（2026-12-02） | `@react-three/postprocessing` 的 `<SMAA/>` 接在调色链最后（形态学抗锯齿必须作用于最终颜色）；medium/high 启用，low 关闭；`?fx=smaa` 可单独关闭用于排查。因 composer 的 MSAA 通道在本机不可用（见 `ARCHITECTURE.md` §7.2），几何边缘此前是硬锯齿 | 边缘干净、不糊 | ✅ 完成 |
 
 ### R2 · 场景精修（按截图问题逐条）
 
