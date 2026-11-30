@@ -2,22 +2,38 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { AVENUE_HALF, AVENUE_LENGTH } from '../layout'
+import { createGroundMaterial, type GroundUniforms } from '../shaders/groundMaterial'
 
 interface RoadsProps {
   active: boolean
   neonIntensity: number
+  /** 湿度：控制积水面积与反光强度（0 = 干燥，1 = 大雨积水） */
+  wetness?: number
   /** 地面边长（与展台对齐，避免地面伸出展台之外） */
   size?: number
 }
 
 /**
  * 地面与主干道（instruction/04 §1 / §4）。
- * 地面用低 roughness + 较高 metalness 近似「雨后湿地」；车道线通过材质补丁的
- * 自发光项绘制（不需要贴图），并带流动脉冲。
+ *
+ * 使用自管 ShaderMaterial（见 shaders/groundMaterial.ts）：
+ *   - 简化光照（环境 + 主方向光 + 两盏点光，参数与 Scene 对齐）；
+ *   - 程序化积水遮罩 + 稀疏雨滴涟漪（发光项，不扰动法线）；
+ *   - 车道线自发光，随霓虹强度缩放。
+ * 不用标准材质是为了避免「无环境贴图 + 低 roughness 高 metalness → 全黑」，
+ * 以及多个 onBeforeCompile 补丁争抢同一个 `#include` 的问题。
  */
-export default function Roads({ active, neonIntensity, size = 260 }: RoadsProps) {
-  const neonUniform = useMemo(() => ({ value: neonIntensity }), [])
-  const timeUniform = useMemo(() => ({ value: 0 }), [])
+export default function Roads({ active, neonIntensity, wetness = 1, size = 260 }: RoadsProps) {
+  const uniforms = useMemo<GroundUniforms>(
+    () => ({
+      uTime: { value: 0 },
+      uWetness: { value: wetness },
+      uNeon: { value: neonIntensity },
+    }),
+    // uniforms 对象本身只创建一次；数值通过下面的 effect / useFrame 更新
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
 
   const groundGeometry = useMemo(() => {
     const g = new THREE.PlaneGeometry(size, size)
@@ -25,72 +41,59 @@ export default function Roads({ active, neonIntensity, size = 260 }: RoadsProps)
     return g
   }, [size])
 
+  const groundMaterial = useMemo(
+    () =>
+      createGroundMaterial({
+        baseColor: '#20262f',
+        wetness,
+        neonIntensity,
+        uniforms,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
   const avenue = useMemo(() => {
     const geometry = new THREE.PlaneGeometry(AVENUE_HALF * 2, AVENUE_LENGTH)
     geometry.rotateX(-Math.PI / 2)
 
-    const material = new THREE.MeshStandardMaterial({
-      color: '#10141c',
-      roughness: 0.24,
-      metalness: 0.55,
+    const material = createGroundMaterial({
+      baseColor: '#232a35',
+      laneLines: true,
+      wetness,
+      neonIntensity,
+      uniforms,
     })
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.uNeon = neonUniform
-      shader.uniforms.uTime = timeUniform
-      shader.vertexShader =
-        /* glsl */ `
-varying vec2 vRoadUv;
-` + shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          /* glsl */ `#include <begin_vertex>
-  vRoadUv = uv;`,
-        )
-      shader.fragmentShader =
-        /* glsl */ `
-uniform float uNeon;
-uniform float uTime;
-varying vec2 vRoadUv;
-` + shader.fragmentShader.replace(
-          '#include <emissivemap_fragment>',
-          /* glsl */ `#include <emissivemap_fragment>
-  float center = smoothstep(0.012, 0.0, abs(vRoadUv.x - 0.5));
-  float dash = step(0.62, fract(vRoadUv.y * 46.0));
-  float edge = smoothstep(0.014, 0.0, abs(abs(vRoadUv.x - 0.5) - 0.455));
-  float pulse = 0.62 + 0.38 * sin(vRoadUv.y * 26.0 - uTime * 2.2);
-  vec3 laneGlow = vec3(0.35, 0.9, 1.0) * (center * dash * 1.5 + edge * 1.1) * pulse;
-  totalEmissiveRadiance += laneGlow * uNeon;`,
-        )
-    }
-    material.customProgramCacheKey = () => 'view-city-road-v1'
 
     const mesh = new THREE.Mesh(geometry, material)
     mesh.position.y = 0.02
     return mesh
-  }, [neonUniform, timeUniform])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
-    neonUniform.value = neonIntensity
-  }, [neonUniform, neonIntensity])
+    uniforms.uWetness.value = wetness
+    uniforms.uNeon.value = neonIntensity
+  }, [uniforms, wetness, neonIntensity])
 
   useEffect(
     () => () => {
       groundGeometry.dispose()
+      groundMaterial.dispose()
       avenue.geometry.dispose()
       ;(avenue.material as THREE.Material).dispose()
     },
-    [groundGeometry, avenue],
+    [groundGeometry, groundMaterial, avenue],
   )
 
   useFrame((_, delta) => {
     if (!active) return
-    timeUniform.value += Math.min(delta, 0.05)
+    uniforms.uTime.value += Math.min(delta, 0.05)
   })
 
   return (
     <group>
-      <mesh geometry={groundGeometry} position={[0, -0.02, 0]}>
-        <meshStandardMaterial color="#0a0d13" roughness={0.3} metalness={0.5} />
-      </mesh>
+      <mesh geometry={groundGeometry} material={groundMaterial} position={[0, -0.02, 0]} />
       <primitive object={avenue} />
     </group>
   )

@@ -101,7 +101,12 @@ export default function CityScene({
 
       <group scale={k}>
         {show('roads') && (
-          <Roads active={active} neonIntensity={neonIntensity} size={AUTHORED_HALF * 2} />
+          <Roads
+            active={active}
+            neonIntensity={neonIntensity}
+            wetness={wetness}
+            size={AUTHORED_HALF * 2}
+          />
         )}
         {show('buildings') && (
           <Buildings buildings={layout.buildings} neonIntensity={neonIntensity} />

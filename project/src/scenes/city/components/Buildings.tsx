@@ -92,21 +92,26 @@ export default function Buildings({ buildings, neonIntensity }: BuildingsProps) 
     [buildings],
   )
 
-  const crowns = useMemo(
-    () =>
-      buildings
-        .filter((b) => b.kind === 'tower' || b.kind === 'setback' || b.kind === 'cylinder')
-        .map((b) => ({
-          x: b.x,
-          y: b.height + 0.35,
-          z: b.z,
-          w: (b.kind === 'cylinder' ? b.width * 0.9 : b.width) * 1.04,
-          h: 0.5,
-          d: (b.kind === 'cylinder' ? b.depth * 0.9 : b.depth) * 1.04,
-          warm: b.warm,
-        })),
-    [buildings],
-  )
+  // 顶部灯带：不再用「一大块发光盖板」（俯视会变成整块亮片，非常假），
+  // 改为沿屋顶檐口四条边的细灯带（建筑泛光 cove lighting 的做法）——
+  // 俯视只看到一圈细亮线，平视时是楼顶轮廓的高光，接近真实城市夜景。
+  const crowns = useMemo(() => {
+    const strips: { x: number; y: number; z: number; w: number; h: number; d: number; warm: number }[] = []
+    for (const b of buildings) {
+      if (b.kind !== 'tower' && b.kind !== 'setback' && b.kind !== 'cylinder') continue
+      const w = b.kind === 'cylinder' ? b.width * 0.9 : b.width
+      const d = b.kind === 'cylinder' ? b.depth * 0.9 : b.depth
+      const y = b.height + 0.09
+      const t = 0.16
+      const edge = 0.12
+      // 前后两条：沿 x 方向；左右两条：沿 z 方向；略微内缩，避免与楼体共面闪烁
+      strips.push({ x: b.x, y, z: b.z + d * 0.5 - edge, w: w * 1.0, h: t, d: 0.1, warm: b.warm })
+      strips.push({ x: b.x, y, z: b.z - d * 0.5 + edge, w: w * 1.0, h: t, d: 0.1, warm: b.warm })
+      strips.push({ x: b.x + w * 0.5 - edge, y, z: b.z, w: 0.1, h: t, d: d * 1.0, warm: b.warm })
+      strips.push({ x: b.x - w * 0.5 + edge, y, z: b.z, w: 0.1, h: t, d: d * 1.0, warm: b.warm })
+    }
+    return strips
+  }, [buildings])
 
   const roofs = useMemo(
     () =>
@@ -269,11 +274,12 @@ varying vec3 vFaceNormal;
     // ---- 顶部发光冠带 ----
     const crownGeometry = new THREE.BoxGeometry(1, 1, 1)
     const crownMaterial = new THREE.MeshBasicMaterial({
-      color: '#7fe4ff',
+      color: '#cfefff',
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.5,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      toneMapped: false,
     })
     const crownInstanced = new THREE.InstancedMesh(
       crownGeometry,
@@ -288,7 +294,7 @@ varying vec3 vFaceNormal;
       dummy.scale.set(c.w, c.h, c.d)
       dummy.updateMatrix()
       crownInstanced.setMatrixAt(i, dummy.matrix)
-      crownColor.setHSL(c.warm > 0.5 ? 0.07 : 0.52, 0.9, 0.62)
+      crownColor.setHSL(c.warm > 0.5 ? 0.07 : 0.52, 0.75, 0.58)
       crownInstanced.setColorAt(i, crownColor)
     })
     crownInstanced.instanceMatrix.needsUpdate = true
@@ -335,7 +341,7 @@ varying vec3 vFaceNormal;
     // 屋顶航空障碍灯闪烁（材料级动画，不触发 React 重渲染）
     roofMaterial.emissiveIntensity = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(timeRef.current * 1.6))
     if (crownMesh.material instanceof THREE.MeshBasicMaterial) {
-      crownMesh.material.opacity = 0.55 + 0.3 * (0.5 + 0.5 * Math.sin(timeRef.current * 0.9))
+      crownMesh.material.opacity = 0.42 + 0.14 * (0.5 + 0.5 * Math.sin(timeRef.current * 0.9))
     }
   })
 
