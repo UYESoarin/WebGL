@@ -27,9 +27,9 @@ interface BlackHoleProps {
 
 /** 各画质档的测地线最大步数（步数越多，绕行圈数/光子环越完整，也越贵） */
 const STEP_LIMIT: Record<Quality, number> = {
-  low: 110,
-  medium: 170,
-  high: 240,
+  low: 80,
+  medium: 130,
+  high: 180,
 }
 
 /**

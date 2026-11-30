@@ -124,7 +124,7 @@ float fbm3(vec3 p, int octaves) {
 
 // 程序化星空：三层不同密度的星点哈希 + 银河带 + 星云
 vec3 sampleSky(vec3 dir) {
-  vec3 col = vec3(0.012, 0.016, 0.03);
+  vec3 col = vec3(0.0025, 0.0035, 0.008);
 
   // 星点：把方向投影到立方体面再网格化，避免极点附近的 uv 挤压
   for (int layer = 0; layer < 3; layer++) {
@@ -144,8 +144,10 @@ vec3 sampleSky(vec3 dir) {
   float band = exp(-pow(dir.y * 3.4, 2.0));
   float cloud = fbm3(dir * 3.2 + vec3(0.0, uTime * 0.006, 0.0), 4);
   float dust = smoothstep(0.35, 0.75, fbm3(dir * 6.1 + 4.7, 3));
-  vec3 neb = vec3(0.42, 0.5, 0.85) * cloud * 0.55 + vec3(0.75, 0.45, 0.8) * pow(cloud, 3.0) * 0.35;
-  col += neb * band * uNebula * (1.0 - dust * 0.65);
+  vec3 neb = vec3(0.30, 0.38, 0.72) * cloud * 0.30 + vec3(0.62, 0.32, 0.62) * pow(cloud, 3.0) * 0.20;
+  col += neb * band * uNebula * (1.0 - dust * 0.72);
+  // 星云只出现在银河带附近；带外保持接近纯黑，避免整屏发灰
+  col *= mix(0.55, 1.0, smoothstep(0.05, 0.55, band));
   return col;
 }
 
@@ -160,7 +162,7 @@ vec4 sampleDisk(vec3 p, vec3 rayDir, float r) {
   // 环向纹理：用 cos/sin 做周期性输入，避免 ±PI 接缝
   vec2 circ = vec2(cos(a), sin(a));
   float dustField = fbm3(vec3(circ * 2.4, r * 1.25 - uTime * 0.04), 4);
-  float streaks = pow(0.5 + 0.5 * sin(a * 5.0 + r * 6.5 - uTime * 0.5), 2.2);
+  float streaks = pow(0.5 + 0.5 * sin(a * 3.0 + r * 1.7 - uTime * 0.5 + dustField * 3.5), 1.6);
 
   float density = dustField * 0.85 + streaks * 0.3;
   density *= exp(-pow((t - 0.12) * 1.9, 2.0));
@@ -205,14 +207,14 @@ void main() {
   float transmittance = 1.0;
   bool captured = false;
 
-  for (int i = 0; i < 260; i++) {
+  for (int i = 0; i < 200; i++) {
     if (i >= uMaxSteps) break;
 
     float r2 = dot(pos, pos);
     float r = sqrt(r2);
     vec3 acc = -1.5 * RS * h2 * pos / (r2 * r2 * r + 1e-6);
 
-    float dt = clamp(0.06 * r2 / sqrt(h2 + 1e-4), 0.012, 0.65);
+    float dt = clamp(0.06 * r2 / sqrt(h2 + 1e-4), 0.02, 0.8);
 
     vec3 nextPos = pos + vel * dt + 0.5 * acc * dt * dt;
     float nr2 = dot(nextPos, nextPos);
@@ -229,6 +231,7 @@ void main() {
         vec4 disk = sampleDisk(hit, normalize(vel), hr);
         color += transmittance * disk.rgb * disk.a * 0.55;
         transmittance *= (1.0 - disk.a * 0.65);
+      if (transmittance < 0.02) { captured = false; break; }
       }
     }
 
@@ -248,10 +251,11 @@ void main() {
     color += transmittance * sampleSky(normalize(vel));
   }
 
-  // 色调映射（Reinhard + gamma），避免吸积盘高光直接过曝成白块
+  // 色调映射：在**线性空间**做 Reinhard，然后直接输出。
+  // 注意：不要再 pow(1/2.2)——renderer 的 outputColorSpace 与 EffectComposer 的
+  // 最终 pass 已经做了一次 sRGB 编码，二次编码会把暗部整体抬成灰色（此前「灰蒙蒙」的原因）。
   color *= uExposure;
   color = color / (color + vec3(1.0));
-  color = pow(color, vec3(1.0 / 2.2));
   gl_FragColor = vec4(color, 1.0);
 }
 `
