@@ -36,10 +36,13 @@ export function useSceneRouter() {
   }, [])
 
   // 2. store → URL：sceneId 变化时同步地址栏（进入→/scene/:id，退出→/）
+  //    注意保留现有 query（`?fx=off`、`?solo=`、`?debug=1` 等排查开关）
   useEffect(() => {
     const target = sceneId ? `/scene/${sceneId}` : '/'
-    if (window.location.pathname !== target) {
-      window.history.pushState({ sceneId }, '', target)
+    const search = window.location.search
+    const next = `${target}${search}`
+    if (`${window.location.pathname}${window.location.search}` !== next) {
+      window.history.pushState({ sceneId }, '', next)
     }
   }, [sceneId])
 

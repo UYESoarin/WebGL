@@ -55,6 +55,21 @@ export default function CityScene({
   const k = stageHalf / AUTHORED_HALF
   const layout = useMemo(() => createCityLayout(), [])
 
+  // 排查开关（仅调试用）：?hide=... 隐藏若干部件；?solo=... 只显示单个部件。
+  // 逐部件二分画面异常来源；正常访问不传这些参数即可。
+  const query = useMemo(() => new URLSearchParams(window.location.search), [])
+  const hidden = useMemo(() => {
+    const raw = query.get('hide') ?? ''
+    return new Set(
+      raw
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean),
+    )
+  }, [query])
+  const solo = query.get('solo')
+  const show = (key: string) => (solo ? solo === key : !hidden.has(key))
+
   const environment = useMemo(
     () => ({ background: SKY_DARK, fogExp2: [FOG_COLOR, fogDensity] as const }),
     [fogDensity],
@@ -71,9 +86,11 @@ export default function CityScene({
   return (
     <group>
       {/* 夜空渐变背景（纯色会让霓虹失去对比；后续换 HDR / 城市环境光） */}
-      <Backdrop top="#04060d" horizon="#1a2b44" bottom="#03040a" exponent={1.8} />
+      {show('backdrop') && (
+        <Backdrop top="#04060d" horizon="#1a2b44" bottom="#03040a" exponent={1.8} />
+      )}
 
-      {stage && <DioramaBase {...stage} />}
+      {stage && show('stage') && <DioramaBase {...stage} />}
 
       <ambientLight intensity={0.34} color="#5b78a8" />
       <hemisphereLight args={['#2c3f63', '#05070c', 0.5]} />
@@ -83,17 +100,30 @@ export default function CityScene({
       <pointLight position={[0, 4, -14]} intensity={16} distance={28} decay={2} color="#ff8a5c" />
 
       <group scale={k}>
-        <Roads
-          active={active}
-          neonIntensity={neonIntensity}
-          size={AUTHORED_HALF * 2}
-        />
-        <Buildings buildings={layout.buildings} neonIntensity={neonIntensity} />
-        <NeonSigns buildings={layout.buildings} intensity={neonIntensity} />
-        <WetReflections buildings={layout.buildings} wetness={wetness} intensity={neonIntensity} />
-        <Traffic active={active} speed={trafficSpeed} count={trafficCount} />
-        <Skyway active={active} speed={skywaySpeed} intensity={neonIntensity} quality={quality} />
-        <Rain active={active} amount={rainAmountScaled} />
+        {show('roads') && (
+          <Roads active={active} neonIntensity={neonIntensity} size={AUTHORED_HALF * 2} />
+        )}
+        {show('buildings') && (
+          <Buildings buildings={layout.buildings} neonIntensity={neonIntensity} />
+        )}
+        {show('neon') && <NeonSigns buildings={layout.buildings} intensity={neonIntensity} />}
+        {show('wet') && (
+          <WetReflections
+            buildings={layout.buildings}
+            wetness={wetness}
+            intensity={neonIntensity}
+          />
+        )}
+        {show('traffic') && <Traffic active={active} speed={trafficSpeed} count={trafficCount} />}
+        {show('skyway') && (
+          <Skyway
+            active={active}
+            speed={skywaySpeed}
+            intensity={neonIntensity}
+            quality={quality}
+          />
+        )}
+        {show('rain') && <Rain active={active} amount={rainAmountScaled} />}
       </group>
     </group>
   )

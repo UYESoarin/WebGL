@@ -70,7 +70,12 @@ export default function ScenePostFx({ config, quality }: ScenePostFxProps) {
 
   return (
     <EffectComposer
-      multisampling={quality === 'high' ? 4 : 0}
+      // 注意：multisampling 恒为 0。
+      // 本机（Chromium + D3D11 后端）上「EffectComposer MSAA(4) + Bloom(half-float RT)」
+      // 会得到整屏纯黑/纯白的垃圾帧缓冲——单独开任何一个都正常，组合即失效。
+      // 抗锯齿改由 Canvas 的 gl.antialias（fx=off 时）与后处理管线默认的
+      // 双线性放大共同承担；如需更高质量可后续换 SMAA/FXAA 效果。
+      multisampling={0}
       enableNormalPass={false}
     >
       {effects}

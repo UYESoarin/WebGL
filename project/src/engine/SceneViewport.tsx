@@ -59,13 +59,38 @@ export default function SceneViewport({
     [quality],
   )
 
-  // 排查开关：`?fx=off` 跳过整条后处理链（Bloom/调色/暗角）。
-  // 用途——把「画面异常」区分为「场景内容问题」还是「后处理链问题」，
-  // 不需要改代码即可二分；正式使用时可保留（无副作用）。
-  const postFxEnabled = useMemo(
-    () => new URLSearchParams(window.location.search).get('fx') !== 'off',
-    [],
-  )
+  // 排查开关（二分后处理链）：
+  //   ?fx=off            完全跳过整条链
+  //   ?fx=bloom          只关闭 Bloom
+  //   ?fx=color          只关闭亮度/对比/饱和度
+  //   ?fx=vignette       只关闭暗角
+  //   ?fx=msaa           只关闭多重采样
+  // 可组合，如 ?fx=bloom,msaa。正式使用时可保留（无副作用）。
+  const fxDisabled = useMemo(() => {
+    const raw = new URLSearchParams(window.location.search).get('fx')
+    if (!raw) return new Set<string>()
+    const parts = raw.split(',').map((s) => s.trim()).filter(Boolean)
+    if (parts.includes('off') || parts.includes('all')) {
+      return new Set(['all', 'bloom', 'color', 'vignette', 'msaa'])
+    }
+    return new Set(parts)
+  }, [])
+
+  const postFxEnabled = !fxDisabled.has('all')
+
+  // 二分时按需裁剪后处理配置（不破坏原 config 对象）
+  const postFxConfig = useMemo(() => {
+    const base = meta.postfx
+    if (fxDisabled.size === 0) return base
+    return {
+      ...base,
+      bloom: fxDisabled.has('bloom') ? undefined : base.bloom,
+      brightness: fxDisabled.has('color') ? 0 : base.brightness,
+      contrast: fxDisabled.has('color') ? 0 : base.contrast,
+      saturation: fxDisabled.has('color') ? 0 : base.saturation,
+      vignette: fxDisabled.has('vignette') ? 0 : base.vignette,
+    }
+  }, [meta.postfx, fxDisabled])
 
   return (
     <Canvas
@@ -91,7 +116,9 @@ export default function SceneViewport({
           onError={onError}
         />
       )}
-      {postFxEnabled && <ScenePostFx config={meta.postfx} quality={quality} />}
+      {postFxEnabled && (
+        <ScenePostFx config={postFxConfig} quality={quality} />
+      )}
     </Canvas>
   )
 }

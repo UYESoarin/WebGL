@@ -102,3 +102,11 @@
 - 根因：`node_modules/.vite` 里的转换结果与 HMR 增量更新在多文件同时改动时对不上，dev server 输出了「引用存在、import 被吞掉」的旧模块，属于缓存问题而非源码问题。
 - 处理：`rm -rf node_modules/.vite` 后重启 `npx vite --host 127.0.0.1 --port 5173`，浏览器 `Ctrl+Shift+R` 强刷。此后核对方式：`curl <dev>/src/... | grep -c "import.*IDENT"` 应与源码引用次数一致。
 - 预防：批量改多文件时，改完先重启 dev server 再验收，避免把缓存问题误判为代码 bug。
+
+### E2. 城市场景整屏纯白 / 纯黑（EffectComposer MSAA + Bloom 组合）
+- 现象：`/scene/city` 默认视角整屏纯白（偶尔纯黑），把相机拖到展台下方仰视才能看到场景；控制台无任何报错。
+- 二分过程（保留在代码里，作为长期排查开关）：
+  - `?fx=off` 整条后处理关闭 → 正常；`?fx=bloom`（只关 Bloom）→ 正常；`?fx=msaa`（只关多重采样）→ 正常；`?fx=color,vignette,msaa`（只留 Bloom、无 MSAA）→ 正常；`?fx=color,vignette`（Bloom + MSAA）→ 异常。
+- 根因：本机 Chromium + D3D11 后端上，`EffectComposer` 的 `multisampling=4` 与 Bloom 的 half-float 渲染目标组合会产出未初始化的垃圾帧缓冲（表现为整屏纯白/纯黑），与场景内容无关。
+- 处理：`src/engine/fx/ScenePostFx.tsx` 的 `multisampling` 恒为 `0`；抗锯齿由 `Canvas` 的 `gl.antialias`（`?fx=off` 时）与后处理管线承担，需要更高质量时后续接 SMAA/FXAA。
+- 附带修复（本轮一起提交）：`useSceneRouter` 的 `pushState` 曾把 `?fx=` / `?solo=` / `?debug=` 等 query 抹掉，导致排查参数长期不生效；`?debug=1` 调试面板可显示 canvas 尺寸/位置、metrics、相机与 WebGL 状态。

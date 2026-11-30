@@ -36,6 +36,8 @@
 | 2026-12-01 | P4-C3 | 城市：霓虹招牌 | 4 张 CanvasTexture 程序化招牌（条形/笔画/全息/灯箱），加色 InstancedMesh 挂于主干道立面 | Done | `components/NeonSigns.tsx` |
 | 2026-12-01 | P4-C4 | 城市：湿地面霓虹反光 | 合并加色渐变条近似湿地反射（1 draw call），`wetness` 控制延伸与亮度 | Done | `components/WetReflections.tsx` |
 | 2026-12-01 | P4-C5 | 城市：空中道路与飞车 | 闭合 CatmullRom 环线 + ribbon 流动光带 + 18 架实例化飞车，`skywaySpeed` 控制 | Done | `components/Skyway.tsx` |
+| 2026-12-01 | P4-C6 | 城市：稳定性修复（白屏/越界/性能数值） | ①`EffectComposer` 的 MSAA 与 Bloom 组合在本机产生垃圾帧缓冲 → `multisampling` 恒 0；②`useSceneRouter` 的 `pushState` 曾吞掉 query → 保留 `?fx=`/`?solo=`/`?debug=`；③新增 `?fx=off/bloom/color/vignette/msaa` 与 `?solo=/hide=` 二分开关、`?debug=1` 调试面板；④`fitsSlab()` 双轴校验建筑落在展台内（原只查 x）；⑤`MetricsProbe` 关闭 `gl.info.autoReset` 跨 pass 累加，DRAW/TRI 不再恒为 1/0 | Done | `engine/fx/ScenePostFx.tsx`、`app/useSceneRouter.ts`、`engine/SceneViewport.tsx`、`components/scene/DebugPanel.tsx`、`scenes/city/layout.ts`、`engine/MetricsProbe.tsx`；`docs/BACKLOG.md` E2 |
+
 ## 当前可运行状态
 - 启动命令：`npm run dev`（开发）、`npm run build`（类型检查 + 构建）、`npm run preview`（生产包）
 - 构建状态：通过（`tsc -b && vite build`，主 chunk 1.27 MB / gzip 356 kB，有体积警告 → BACKLOG B3；`DioramaBase` 6.06 kB、四场景分包 5.86–9.27 kB）
