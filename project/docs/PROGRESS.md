@@ -22,6 +22,11 @@
 | 2026-11-30 | P4-01 | Phase 4 计划 | `docs/PLAN_PHASE4.md`：需求→工作包映射、Sprint A–F、取舍与风险 | Done | 见文档 |
 
 | 2026-11-30 | P4-02 | Sprint A 共享展示层 | 展览箱展台 `DioramaBase`（正方形底座 + 地层剖面 + 底光 + 展箱棱线）、共享相机自由环绕与 0.9s 缓动回位、`ScenePostFx`（Bloom→亮度对比→饱和→暗角）、性能探针 `MetricsProbe`（2Hz 采样 FPS/DRAW/TRI）、四场景接入（`stage`/`postfx`/`tags` 进 config 与 meta） | Done | `src/engine/diorama/DioramaBase.tsx`、`src/engine/fx/ScenePostFx.tsx`、`src/engine/metrics.ts`、`src/engine/MetricsProbe.tsx` |
+| 2026-12-01 | P4-B1 | 自然：天空穹顶着色器 | 天顶→地平线 pow 渐变 + 太阳盘 + 两级 Mie 晕 + 卷云 fBm（方向投影避免极区拉伸），`cloudAmount` 可调 | Done | `src/scenes/nature/shaders/sky.ts`、`components/SkyDome.tsx` |
+| 2026-12-01 | P4-B2 | 自然：云海 | 单层水平面片 + 域扭曲 fBm + 边缘淡出 + 假光照厚度，铺在山腰形成分层 | Done | `components/CloudSea.tsx` |
+| 2026-12-01 | P4-B3 | 自然：河谷水面 | 沿 `riverCenter` 160 段条带（贴地形高度/法线）+ 菲涅尔天空反射 + 双层噪声法线 + 太阳镜面 + 岸线/波峰泡沫；`off/basic/full` 三档 | Done（无反射 RT，见 PLAN S 系列） | `components/Water.tsx` |
+| 2026-12-01 | P4-B4 | 自然：岩石散布 | InstancedMesh 220 颗，按坡度 / 河岸距 / 海拔加权，1 draw call | Done | `components/Rocks.tsx` |
+| 2026-12-01 | P4-B5 | 自然：预设与参数 | 新增 `morning` 预设；新增 `cloudAmount`、`waterQuality` 参数；四场景参数 key 与 Scene 读取一致 | Done | `Scene.tsx`、`config.ts` |
 
 ## 当前可运行状态
 - 启动命令：`npm run dev`（开发）、`npm run build`（类型检查 + 构建）、`npm run preview`（生产包）
@@ -37,7 +42,7 @@
 - 参数面板：场景页按 `D` 或点「参数」打开，9 项参数实时生效（`SceneConfig.params` → zustand → 场景组件）
 - 四个场景均为**程序化场景**（无外部资源依赖）：
   - 水下：海床/焦散/光束/颗粒/鱼群
-  - 自然：地形/天空/树/草/风动（三套时间预设）
+  - 自然：地形/天空（卷云）/云海/河谷水面/岩石/树/草/风动（四套时间预设）
   - 城市：建筑/窗户/道路/交通/雨雾
   - 太空：星场/星云/吸积盘/黑洞
 - 已知问题：① `THREE.Clock` deprecation 警告来自 `@react-three/fiber` 内部（上游，见 BACKLOG B1）；② UI/UX 与性能指示器待做（BACKLOG A）；③ 光束平面近似在侧视角可见薄片（见水下文档 S3）

@@ -4,10 +4,16 @@ import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
 import { createNatureTerrain, TERRAIN_SIZE, sampleHeight } from './terrain'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import SkyDome from './components/SkyDome'
+import CloudSea from './components/CloudSea'
+import Water from './components/Water'
+import Rocks from './components/Rocks'
 import GrassField from './components/GrassField'
 import Trees from './components/Trees'
 
-/** 时间预设：天空色 / 太阳方向 / 光照强度 / 雾色一起切换，保证画面协调 */
+/**
+ * 时间预设：天空色 / 太阳方向 / 光强 / 雾色 / 云色一起切换。
+ * 新增 morning（低角度暖阳）用于展示「体积感」最强的时段。
+ */
 const PRESETS = {
   dawn: {
     top: '#2c3f6b',
@@ -17,6 +23,19 @@ const PRESETS = {
     sunIntensity: 1.5,
     ambient: 0.42,
     fog: '#c7b3a4',
+    cloud: '#f2c9a6',
+    cloudShadow: '#7d7a92',
+  },
+  morning: {
+    top: '#3f6fae',
+    horizon: '#cfe4ef',
+    sun: '#fff0d4',
+    sunDir: [-0.42, 0.52, -0.34] as const,
+    sunIntensity: 2.3,
+    ambient: 0.52,
+    fog: '#c9dce8',
+    cloud: '#f6f3ee',
+    cloudShadow: '#9aa7b8',
   },
   noon: {
     top: '#487fbf',
@@ -26,6 +45,8 @@ const PRESETS = {
     sunIntensity: 2.7,
     ambient: 0.6,
     fog: '#cfe0ea',
+    cloud: '#ffffff',
+    cloudShadow: '#a8b8c8',
   },
   dusk: {
     top: '#1d2440',
@@ -35,12 +56,14 @@ const PRESETS = {
     sunIntensity: 1.05,
     ambient: 0.34,
     fog: '#8b7a70',
+    cloud: '#f0a878',
+    cloudShadow: '#5b5470',
   },
 } as const
 
 export type TimePreset = keyof typeof PRESETS
 
-/** 内容作者尺度（地形边长 = 2 × 85）：内容整体按 halfSize / AUTHORED_HALF 缩放 */
+/** 内容作者尺度（地形边长 = 2 × 42.5）：内容整体按 halfSize / AUTHORED_HALF 缩放 */
 const AUTHORED_HALF = TERRAIN_SIZE / 2
 
 function num(value: unknown, fallback: number): number {
@@ -48,17 +71,19 @@ function num(value: unknown, fallback: number): number {
   return Number.isFinite(n) ? n : fallback
 }
 
+function str(value: unknown, fallback: string): string {
+  return typeof value === 'string' ? value : fallback
+}
+
 /**
- * 自然场景 —— Phase 2 地基版。
+ * 自然场景 —— Sprint B 深化版。
  *
- * 效果清单：
+ * 效果清单（每个都能在参数面板里调/关）：
  *   - 地形：CPU fBm + ridged 山脊 + 河谷下切，顶点色按高度/坡度混合（草/岩/雪/沙）
- *   - 天空：渐变穹顶 + 太阳晕，三种时间预设
- *   - 植被：InstancedMesh 树（分布受坡度/海拔/河谷/斑块噪声约束）+ 草
- *   - 风动：顶点 Shader 按高度加权 + 位置相位（草与树冠各自不同步）
- *
- * 尚未实现（深化见 docs/effects/nature.md）：水面 Fresnel、域扭曲地形、
- * 阴影、远景 LOD、真实大气散射。
+ *   - 天空：渐变 + 太阳盘 + Mie 晕 + 卷云（fBm），四种时间预设
+ *   - 云海：单层 fBm 域扭曲面片，边缘淡出，铺在山腰形成水平分层
+ *   - 水面：沿河道的条带几何 + 菲涅尔天空反射 + 噪声法线 + 波光 + 岸线泡沫
+ *   - 植被：树 / 草 InstancedMesh + 顶点风动；岩石按坡度/河岸/海拔散布
  */
 export default function NatureScene({
   active,
@@ -67,15 +92,18 @@ export default function NatureScene({
   stage,
   onReady,
 }: SceneRuntimeProps) {
-  const preset = (params.timePreset === 'dawn' || params.timePreset === 'dusk'
-    ? params.timePreset
-    : 'noon') as TimePreset
+  const presetKey = str(params.timePreset, 'noon')
+  const preset = (presetKey in PRESETS ? presetKey : 'noon') as TimePreset
   const look = PRESETS[preset]
 
   const windStrength = num(params.windStrength, 1)
   const windSpeed = num(params.windSpeed, 1)
   const vegetationDensity = num(params.vegetationDensity, 0.85)
   const fogDensity = num(params.fogDensity, 0.005)
+  const cloudAmount = num(params.cloudAmount, 0.45)
+  const waterQualityParam = str(params.waterQuality, 'full')
+  const waterQuality: 'off' | 'basic' | 'full' =
+    waterQualityParam === 'off' ? 'off' : waterQualityParam === 'basic' ? 'basic' : 'full'
 
   const environment = useMemo(
     () => ({ background: look.horizon, fogExp2: [look.fog, fogDensity] as const }),
@@ -97,7 +125,9 @@ export default function NatureScene({
     onReady?.()
   }, [onReady])
 
-  const grassDensity = quality === 'low' ? vegetationDensity * 0.5 : vegetationDensity
+  const lowQuality = quality === 'low'
+  const grassDensity = lowQuality ? vegetationDensity * 0.5 : vegetationDensity
+  const rockDensity = lowQuality ? vegetationDensity * 0.6 : vegetationDensity
 
   return (
     <group>
@@ -116,12 +146,34 @@ export default function NatureScene({
         horizonColor={look.horizon}
         sunColor={look.sun}
         sunDir={look.sunDir}
+        cloudAmount={cloudAmount}
       />
 
       <group scale={k}>
         <mesh geometry={terrainGeometry} receiveShadow>
           <meshStandardMaterial vertexColors roughness={0.96} metalness={0} />
         </mesh>
+
+        <Rocks density={rockDensity} colored={!lowQuality} />
+
+        <Water
+          amount={1}
+          speed={waterQuality === 'full' ? 1 : 0.6}
+          quality={waterQuality}
+          sunDir={look.sunDir}
+          sunColor={look.sun}
+          skyTop={look.top}
+          skyHorizon={look.horizon}
+        />
+
+        <CloudSea
+          height={10.5}
+          radius={AUTHORED_HALF}
+          amount={cloudAmount}
+          color={look.cloud}
+          shadowColor={look.cloudShadow}
+          sunDir={look.sunDir}
+        />
 
         <Trees
           active={active}

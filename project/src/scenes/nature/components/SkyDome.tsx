@@ -1,60 +1,66 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { SKY_FRAGMENT, SKY_VERTEX } from '../shaders/sky'
 
 interface SkyDomeProps {
   topColor: string
   horizonColor: string
   sunColor: string
   sunDir: readonly [number, number, number]
+  /** 0 = 纯净渐变，1 = 明显卷云 */
+  cloudAmount?: number
 }
 
 /**
- * 渐变天空（instruction/03 §4 的 MVP）：大球体 + 顶点法线方向的垂直渐变，
- * 叠加太阳方向的高光晕。比 `scene.background` 纯色更能提供空间层次。
+ * 天空穹顶（shader 见 `../shaders/sky.ts`）。
+ *
+ * 用 BackSide 大球包住整个场景：既承担 `scene.background` 的作用，
+ * 又提供相机转动时的空间参照。`depthWrite: false` + 大半径保证它永远在最远处。
  */
-export default function SkyDome({ topColor, horizonColor, sunColor, sunDir }: SkyDomeProps) {
+export default function SkyDome({
+  topColor,
+  horizonColor,
+  sunColor,
+  sunDir,
+  cloudAmount = 0.45,
+}: SkyDomeProps) {
+  const timeRef = useRef(0)
+
+  const uniforms = useMemo(
+    () => ({
+      uTop: { value: new THREE.Color(topColor) },
+      uHorizon: { value: new THREE.Color(horizonColor) },
+      uSunColor: { value: new THREE.Color(sunColor) },
+      uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
+      uTime: { value: 0 },
+      uCloudAmount: { value: cloudAmount },
+    }),
+    // 颜色/方向变化时重建 uniform 更简单，也避免漏同步
+    [topColor, horizonColor, sunColor, sunDir],
+  )
+
+  uniforms.uCloudAmount.value = cloudAmount
+
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
-        uniforms: {
-          uTop: { value: new THREE.Color(topColor) },
-          uHorizon: { value: new THREE.Color(horizonColor) },
-          uSunColor: { value: new THREE.Color(sunColor) },
-          uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
-        },
-        vertexShader: /* glsl */ `
-varying vec3 vDir;
-void main() {
-  vDir = normalize(position);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`,
-        fragmentShader: /* glsl */ `
-uniform vec3 uTop;
-uniform vec3 uHorizon;
-uniform vec3 uSunColor;
-uniform vec3 uSunDir;
-varying vec3 vDir;
-
-void main() {
-  float h = clamp(vDir.y * 0.5 + 0.5, 0.0, 1.0);
-  vec3 sky = mix(uHorizon, uTop, smoothstep(0.42, 0.85, h));
-  // 地平线附近压暗一点，避免「贴纸感」
-  sky *= 0.85 + 0.15 * smoothstep(0.0, 0.3, h);
-  // 太阳光晕
-  float sun = pow(max(dot(vDir, uSunDir), 0.0), 90.0);
-  float halo = pow(max(dot(vDir, uSunDir), 0.0), 8.0) * 0.18;
-  sky += uSunColor * (sun * 1.4 + halo);
-  gl_FragColor = vec4(sky, 1.0);
-}
-`,
+        fog: false,
+        uniforms,
+        vertexShader: SKY_VERTEX,
+        fragmentShader: SKY_FRAGMENT,
       }),
-    [topColor, horizonColor, sunColor, sunDir],
+    [uniforms],
   )
 
-  return (
-    <mesh geometry={useMemo(() => new THREE.SphereGeometry(240, 32, 20), [])} material={material} frustumCulled={false} />
-  )
+  useFrame((_, delta) => {
+    timeRef.current += Math.min(delta, 0.1)
+    uniforms.uTime.value = timeRef.current
+  })
+
+  const geometry = useMemo(() => new THREE.SphereGeometry(240, 32, 20), [])
+
+  return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={-1000} />
 }

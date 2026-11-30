@@ -37,6 +37,7 @@ export const natureConfig: SceneConfig = {
       default: 'noon',
       options: [
         { value: 'dawn', label: '清晨' },
+        { value: 'morning', label: '上午' },
         { value: 'noon', label: '正午' },
         { value: 'dusk', label: '黄昏' },
       ],
@@ -75,6 +76,30 @@ export const natureConfig: SceneConfig = {
       step: 0.05,
       description: '同时影响树与草；低画质档草量再减半',
       group: '植被',
+    },
+    {
+      key: 'cloudAmount',
+      label: '云量',
+      type: 'slider',
+      default: 0.45,
+      min: 0,
+      max: 1,
+      step: 0.05,
+      description: '天空卷云与山腰云海的浓度；0 时为纯净渐变天空',
+      group: '大气',
+    },
+    {
+      key: 'waterQuality',
+      label: '水面质量',
+      type: 'select',
+      default: 'full',
+      options: [
+        { value: 'off', label: '关闭' },
+        { value: 'basic', label: '基础（菲涅尔）' },
+        { value: 'full', label: '完整（+泡沫/波光）' },
+      ],
+      description: '水面逐片元开销不大，但 low 画质建议 basic 或 off',
+      group: '水体',
     },
     {
       key: 'fogDensity',
