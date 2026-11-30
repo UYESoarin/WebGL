@@ -94,3 +94,11 @@
 ## D. 效果实现（主线，优先于 A）
 
 见 `init/instruction/02~05`。当前阶段：Phase 2 水下场景。
+
+## E. 开发环境问题与规避（记录一次实际踩坑）
+
+### E1. 多文件同时改动后 dev 报 `XXX is not defined`（Vite 转换缓存陈旧）
+- 现象：一次批量改动多个模块后，浏览器控制台报 `CITY_HALF is not defined`，场景加载失败；但源码中该常量既有定义也有 import，`tsc`/`vite build` 均通过。
+- 根因：`node_modules/.vite` 里的转换结果与 HMR 增量更新在多文件同时改动时对不上，dev server 输出了「引用存在、import 被吞掉」的旧模块，属于缓存问题而非源码问题。
+- 处理：`rm -rf node_modules/.vite` 后重启 `npx vite --host 127.0.0.1 --port 5173`，浏览器 `Ctrl+Shift+R` 强刷。此后核对方式：`curl <dev>/src/... | grep -c "import.*IDENT"` 应与源码引用次数一致。
+- 预防：批量改多文件时，改完先重启 dev server 再验收，避免把缓存问题误判为代码 bug。
