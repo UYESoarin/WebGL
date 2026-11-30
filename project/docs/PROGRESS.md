@@ -31,6 +31,11 @@
 | 2026-12-01 | P4-B7 | 自然：云海三层 + 峰间云团 | `CloudSea` 三层（尺度/流速/透明度各不相同）+ `CloudPuffs` 34 个 billboard 实例（1 draw call）聚在主峰周围 | Done | `components/CloudSea.tsx`、`components/CloudPuffs.tsx` |
 | 2026-12-01 | P4-B8 | 自然：灌木层与云参数 | 新增 `Shrubs`（380 株、1 draw call）补齐四层植被；参数面板新增 `cloudHeight`/`cloudThickness`（共 9 项） | Done | `components/Shrubs.tsx`、`config.ts` |
 
+| 2026-12-01 | P4-C1 | 城市：建筑形态库 5 类 | 板楼/塔楼/退台/斜顶/圆柱由实例化几何拼装，5 个 draw call；窗户行数按楼层数、顶底面法线屏蔽、底商灯带 | Done | `scenes/city/layout.ts`、`components/Buildings.tsx` |
+| 2026-12-01 | P4-C2 | 城市：夜景补光 | 青/暖两盏 pointLight 提亮近景；冠带与屋顶航空障碍灯呼吸 | Done | `scenes/city/Scene.tsx` |
+| 2026-12-01 | P4-C3 | 城市：霓虹招牌 | 4 张 CanvasTexture 程序化招牌（条形/笔画/全息/灯箱），加色 InstancedMesh 挂于主干道立面 | Done | `components/NeonSigns.tsx` |
+| 2026-12-01 | P4-C4 | 城市：湿地面霓虹反光 | 合并加色渐变条近似湿地反射（1 draw call），`wetness` 控制延伸与亮度 | Done | `components/WetReflections.tsx` |
+| 2026-12-01 | P4-C5 | 城市：空中道路与飞车 | 闭合 CatmullRom 环线 + ribbon 流动光带 + 18 架实例化飞车，`skywaySpeed` 控制 | Done | `components/Skyway.tsx` |
 ## 当前可运行状态
 - 启动命令：`npm run dev`（开发）、`npm run build`（类型检查 + 构建）、`npm run preview`（生产包）
 - 构建状态：通过（`tsc -b && vite build`，主 chunk 1.27 MB / gzip 356 kB，有体积警告 → BACKLOG B3；`DioramaBase` 6.06 kB、四场景分包 5.86–9.27 kB）
@@ -46,7 +51,7 @@
 - 四个场景均为**程序化场景**（无外部资源依赖）：
   - 水下：海床/焦散/光束/颗粒/鱼群
   - 自然：地形/天空（卷云）/云海/河谷水面/岩石/树/草/风动（四套时间预设）
-  - 城市：建筑/窗户/道路/交通/雨雾
+  - 城市：5 类建筑形态/窗户/底商灯带/霓虹招牌/湿地反光/空中环线与飞车/车道车流/雨雾（6 项参数）
   - 太空：星场/星云/吸积盘/黑洞
 - 已知问题：① `THREE.Clock` deprecation 警告来自 `@react-three/fiber` 内部（上游，见 BACKLOG B1）；② UI/UX 与性能指示器待做（BACKLOG A）；③ 光束平面近似在侧视角可见薄片（见水下文档 S3）
 

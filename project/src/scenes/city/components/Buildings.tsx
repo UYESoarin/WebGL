@@ -1,122 +1,361 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { CityBuilding } from '../layout'
 
 interface BuildingsProps {
-  buildings: readonly CityBuilding[]
+  buildings: CityBuilding[]
   neonIntensity: number
 }
 
-const WINDOW_GLSL = /* glsl */ `
-float cityHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+interface BoxSpec {
+  x: number
+  y: number
+  z: number
+  w: number
+  h: number
+  d: number
+  seed: number
+  warm: number
+  floors: number
 }
-`
 
 /**
- * 建筑群（instruction/04 §1–§2）。
+ * 城市建筑群（instruction/04 §1 / Sprint C1）。
  *
- * 一个 InstancedMesh 承载全部楼体（共享 1×1×1 盒），窗户通过材质补丁在片元里生成：
- *   - vBuildingUv 取几何自带 uv（每个面 0..1）；
- *   - 缩放成 cols×rows 网格，网格内留边得到窗洞；
- *   - 每扇窗用 hash(格子 + 建筑种子) 决定是否点亮，冷暖色随机；
- *   - 结果加到 totalEmissiveRadiance（受 uNeonIntensity 控制）。
- * 这样不需要逐楼贴图，也不会因楼高不同导致窗户被拉伸失真。
+ * 形态库 5 类（都由实例化几何拼出来，不建独立 Mesh）：
+ *   - slab    板楼：单个长方体
+ *   - tower   塔楼：主体 + 顶部发光冠带 + 天线
+ *   - setback 退台：下段主体 + 更细的上段
+ *   - slant   斜顶：主体 + 四棱锥屋顶
+ *   - cylinder 圆柱塔
+ *
+ * 窗户仍由片元补丁生成（分格 + 双哈希点亮 + 冷暖），但行数改为由「楼层数」决定，
+ * 否则高楼会被拉成细长窗；顶/底面按对象法线屏蔽（此前修过的屋顶霓虹问题）。
+ * 整片楼群 5 个 draw call（主体盒 / 圆柱 / 棱锥 / 冠带 / 屋顶设备）。
  */
 export default function Buildings({ buildings, neonIntensity }: BuildingsProps) {
+  const timeRef = useRef(0)
   const neonUniform = useMemo(() => ({ value: neonIntensity }), [])
 
-  const mesh = useMemo(() => {
-    const geometry = new THREE.BoxGeometry(1, 1, 1)
-    // 以底面为原点，便于用实例矩阵直接按高度缩放
-    geometry.translate(0, 0.5, 0)
+  const boxes = useMemo<BoxSpec[]>(() => {
+    const list: BoxSpec[] = []
+    for (const b of buildings) {
+      const base = {
+        x: b.x,
+        z: b.z,
+        seed: b.seed,
+        warm: b.warm,
+      }
+      if (b.kind === 'setback') {
+        const lowerH = b.height * 0.66
+        list.push({ ...base, y: lowerH / 2, w: b.width, h: lowerH, d: b.depth, floors: Math.max(3, Math.round(lowerH / 3.2)) })
+        const upperH = b.height * 0.34
+        list.push({
+          ...base,
+          y: lowerH + upperH / 2,
+          w: b.width * 0.62,
+          h: upperH,
+          d: b.depth * 0.62,
+          floors: Math.max(2, Math.round(upperH / 3.2)),
+        })
+      } else if (b.kind === 'slant') {
+        const bodyH = b.height * 0.8
+        list.push({ ...base, y: bodyH / 2, w: b.width, h: bodyH, d: b.depth, floors: Math.max(3, Math.round(bodyH / 3.2)) })
+      } else {
+        list.push({ ...base, y: b.height / 2, w: b.width, h: b.height, d: b.depth, floors: Math.max(3, Math.round(b.height / 3.2)) })
+      }
+    }
+    return list
+  }, [buildings])
 
-    const count = Math.max(buildings.length, 1)
-    const seeds = new Float32Array(count)
-    buildings.forEach((b, i) => {
-      seeds[i] = b.seed
-    })
-    geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1))
+  const cylinders = useMemo(
+    () =>
+      buildings
+        .filter((b) => b.kind === 'cylinder')
+        .map((b) => ({ ...b, floors: Math.max(4, Math.round(b.height / 3.2)) })),
+    [buildings],
+  )
 
-    const material = new THREE.MeshStandardMaterial({
-      color: '#2a3444',
-      roughness: 0.72,
-      metalness: 0.35,
-    })
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.uNeonIntensity = neonUniform
-      shader.vertexShader =
-        /* glsl */ `
+  const pyramids = useMemo(
+    () =>
+      buildings
+        .filter((b) => b.kind === 'slant')
+        .map((b) => ({
+          x: b.x,
+          y: b.height * 0.8 + b.height * 0.1,
+          z: b.z,
+          w: b.width * 0.72,
+          h: b.height * 0.2,
+          d: b.depth * 0.72,
+        })),
+    [buildings],
+  )
+
+  const crowns = useMemo(
+    () =>
+      buildings
+        .filter((b) => b.kind === 'tower' || b.kind === 'setback' || b.kind === 'cylinder')
+        .map((b) => ({
+          x: b.x,
+          y: b.height + 0.35,
+          z: b.z,
+          w: (b.kind === 'cylinder' ? b.width * 0.9 : b.width) * 1.04,
+          h: 0.5,
+          d: (b.kind === 'cylinder' ? b.depth * 0.9 : b.depth) * 1.04,
+          warm: b.warm,
+        })),
+    [buildings],
+  )
+
+  const roofs = useMemo(
+    () =>
+      buildings
+        .filter((b) => b.kind === 'tower' || b.kind === 'setback' || b.kind === 'slab')
+        .map((b, i) => ({
+          x: b.x + Math.sin(b.seed * 31.7) * b.width * 0.22,
+          y: b.height + (b.kind === 'setback' ? 0 : 0) + 0.9,
+          z: b.z + Math.cos(b.seed * 17.3) * b.depth * 0.22,
+          s: 0.42 + (b.seed % 0.3) * 1.2,
+          blink: i % 3,
+        })),
+    [buildings],
+  )
+
+  /** 主体：盒体 + 窗户补丁（柱体共用同一套 shader 代码） */
+  const { boxMesh, cylinderMesh, pyramidMesh, crownMesh, roofMesh, roofMaterial } = useMemo(() => {
+    const neon = neonUniform
+
+    const facadePatch = (material: THREE.MeshStandardMaterial) => {
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.uNeonIntensity = neon
+        shader.vertexShader =
+          /* glsl */ `
 attribute float aSeed;
+attribute float aFloors;
+attribute float aWarm;
 varying float vSeed;
+varying float vFloors;
+varying float vWarm;
 varying vec2 vBuildingUv;
 varying vec3 vFaceNormal;
 ` + shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          /* glsl */ `#include <begin_vertex>
+            '#include <begin_vertex>',
+            /* glsl */ `#include <begin_vertex>
   vSeed = aSeed;
+  vFloors = aFloors;
+  vWarm = aWarm;
   vBuildingUv = uv;
-  // 对象空间法线：楼体轴对齐无旋转，y 分量可直接判断「这是不是顶/底面」
   vFaceNormal = normal;`,
-        )
-      shader.fragmentShader =
-        /* glsl */ `
+          )
+        shader.fragmentShader =
+          /* glsl */ `
 uniform float uNeonIntensity;
 varying float vSeed;
+varying float vFloors;
+varying float vWarm;
 varying vec2 vBuildingUv;
 varying vec3 vFaceNormal;
-${WINDOW_GLSL}
 ` + shader.fragmentShader.replace(
-          '#include <emissivemap_fragment>',
-          /* glsl */ `#include <emissivemap_fragment>
-  vec2 grid = vec2(5.0 + floor(vSeed * 3.0), 7.0 + floor(vSeed * 7.0));
+            '#include <emissivemap_fragment>',
+            /* glsl */ `#include <emissivemap_fragment>
+  vec2 grid = vec2(5.0 + floor(vSeed * 3.0), max(2.0, vFloors));
   vec2 uvScaled = vBuildingUv * grid;
   vec2 cell = fract(uvScaled);
   vec2 cellId = floor(uvScaled);
   float win = step(0.16, cell.x) * step(cell.x, 0.84) * step(0.2, cell.y) * step(cell.y, 0.8);
-  float lit = step(0.52, cityHash(cellId + vSeed * 61.7));
-  vec3 winColor = mix(vec3(0.42, 0.86, 1.0), vec3(1.0, 0.66, 0.32), step(0.45, cityHash(cellId.yx + vSeed * 13.3)));
-  // 顶面/底面（|n.y|≈1）不应该是窗户，否则霓虹会「爬」到屋顶上
   win *= 1.0 - step(0.5, abs(vFaceNormal.y));
-  totalEmissiveRadiance += win * lit * winColor * uNeonIntensity * 1.5;`,
-        )
+  float lit = step(0.52, fract(sin(dot(cellId + vSeed * 61.7, vec2(12.9898, 78.233))) * 43758.5453));
+  vec3 cool = vec3(0.42, 0.86, 1.0);
+  vec3 warm = vec3(1.0, 0.66, 0.32);
+  vec3 winColor = mix(cool, warm, step(0.45, vWarm));
+  totalEmissiveRadiance += win * lit * winColor * uNeonIntensity * 1.6;
+  // 底商灯带：临街 1–2 层整段微亮，形成「街道被灯照亮」的底噪
+  float shop = (1.0 - step(0.10, vBuildingUv.y)) * (1.0 - step(0.5, abs(vFaceNormal.y)));
+  totalEmissiveRadiance += shop * mix(cool, warm, step(0.5, vWarm)) * uNeonIntensity * 0.25;`,
+          )
+      }
+      material.customProgramCacheKey = () => 'view-city-facade-v3'
+      return material
     }
-    material.customProgramCacheKey = () => 'view-city-windows-v2'
 
-    const instanced = new THREE.InstancedMesh(geometry, material, count)
-    instanced.instanceMatrix.setUsage(THREE.StaticDrawUsage)
-    instanced.frustumCulled = false
+    const bodyMaterial = facadePatch(
+      new THREE.MeshStandardMaterial({ color: '#161c28', roughness: 0.56, metalness: 0.42 }),
+    )
 
+    // ---- 盒体 ----
+    const boxGeometry = new THREE.BoxGeometry(1, 1, 1)
+    const boxInstanced = new THREE.InstancedMesh(boxGeometry, bodyMaterial, Math.max(1, boxes.length))
+    boxInstanced.frustumCulled = false
+    const seeds = new Float32Array(boxes.length)
+    const floors = new Float32Array(boxes.length)
+    const warms = new Float32Array(boxes.length)
     const dummy = new THREE.Object3D()
     const color = new THREE.Color()
-    buildings.forEach((b, i) => {
-      dummy.position.set(b.x, 0, b.z)
+    boxes.forEach((b, i) => {
+      dummy.position.set(b.x, b.y, b.z)
       dummy.rotation.set(0, 0, 0)
+      dummy.scale.set(b.w, b.h, b.d)
+      dummy.updateMatrix()
+      boxInstanced.setMatrixAt(i, dummy.matrix)
+      seeds[i] = b.seed
+      floors[i] = b.floors
+      warms[i] = b.warm
+      color.setHSL(0.58, 0.1, 0.09 + b.seed * 0.06)
+      boxInstanced.setColorAt(i, color)
+    })
+    boxGeometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1))
+    boxGeometry.setAttribute('aFloors', new THREE.InstancedBufferAttribute(floors, 1))
+    boxGeometry.setAttribute('aWarm', new THREE.InstancedBufferAttribute(warms, 1))
+    boxInstanced.instanceMatrix.needsUpdate = true
+    if (boxInstanced.instanceColor) boxInstanced.instanceColor.needsUpdate = true
+    boxInstanced.count = boxes.length
+
+    // ---- 圆柱塔 ----
+    const cylinderGeometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 18, 1)
+    const cylinderMaterial = facadePatch(
+      new THREE.MeshStandardMaterial({ color: '#141a26', roughness: 0.5, metalness: 0.5 }),
+    )
+    const cylinderInstanced = new THREE.InstancedMesh(
+      cylinderGeometry,
+      cylinderMaterial,
+      Math.max(1, cylinders.length),
+    )
+    cylinderInstanced.frustumCulled = false
+    const cSeeds = new Float32Array(cylinders.length)
+    const cFloors = new Float32Array(cylinders.length)
+    const cWarms = new Float32Array(cylinders.length)
+    cylinders.forEach((b, i) => {
+      dummy.position.set(b.x, b.height / 2, b.z)
+      dummy.rotation.set(0, b.seed * Math.PI, 0)
       dummy.scale.set(b.width, b.height, b.depth)
       dummy.updateMatrix()
-      instanced.setMatrixAt(i, dummy.matrix)
-      // 立面基色微差
-      color.setHSL(0.58, 0.12, 0.1 + b.seed * 0.07)
-      instanced.setColorAt(i, color)
+      cylinderInstanced.setMatrixAt(i, dummy.matrix)
+      cSeeds[i] = b.seed
+      cFloors[i] = b.floors
+      cWarms[i] = b.warm
     })
-    instanced.count = buildings.length
-    instanced.instanceMatrix.needsUpdate = true
-    if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true
-    return instanced
-  }, [buildings, neonUniform])
+    cylinderGeometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(cSeeds, 1))
+    cylinderGeometry.setAttribute('aFloors', new THREE.InstancedBufferAttribute(cFloors, 1))
+    cylinderGeometry.setAttribute('aWarm', new THREE.InstancedBufferAttribute(cWarms, 1))
+    cylinderInstanced.instanceMatrix.needsUpdate = true
+    cylinderInstanced.count = cylinders.length
+
+    // ---- 斜顶四棱锥（CylinderGeometry 上半径趋 0 = 锥体，4 段并旋转 45° 对齐方形）----
+    const pyramidGeometry = new THREE.CylinderGeometry(0.02, 0.5, 1, 4, 1)
+    pyramidGeometry.rotateY(Math.PI / 4)
+    const pyramidMaterial = new THREE.MeshStandardMaterial({
+      color: '#1b2230',
+      roughness: 0.6,
+      metalness: 0.35,
+      flatShading: true,
+    })
+    const pyramidInstanced = new THREE.InstancedMesh(
+      pyramidGeometry,
+      pyramidMaterial,
+      Math.max(1, pyramids.length),
+    )
+    pyramidInstanced.frustumCulled = false
+    pyramids.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z)
+      dummy.rotation.set(0, 0, 0)
+      dummy.scale.set(p.w, p.h, p.d)
+      dummy.updateMatrix()
+      pyramidInstanced.setMatrixAt(i, dummy.matrix)
+    })
+    pyramidInstanced.instanceMatrix.needsUpdate = true
+    pyramidInstanced.count = pyramids.length
+
+    // ---- 顶部发光冠带 ----
+    const crownGeometry = new THREE.BoxGeometry(1, 1, 1)
+    const crownMaterial = new THREE.MeshBasicMaterial({
+      color: '#7fe4ff',
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+    const crownInstanced = new THREE.InstancedMesh(
+      crownGeometry,
+      crownMaterial,
+      Math.max(1, crowns.length),
+    )
+    crownInstanced.frustumCulled = false
+    const crownColor = new THREE.Color()
+    crowns.forEach((c, i) => {
+      dummy.position.set(c.x, c.y, c.z)
+      dummy.rotation.set(0, 0, 0)
+      dummy.scale.set(c.w, c.h, c.d)
+      dummy.updateMatrix()
+      crownInstanced.setMatrixAt(i, dummy.matrix)
+      crownColor.setHSL(c.warm > 0.5 ? 0.07 : 0.52, 0.9, 0.62)
+      crownInstanced.setColorAt(i, crownColor)
+    })
+    crownInstanced.instanceMatrix.needsUpdate = true
+    if (crownInstanced.instanceColor) crownInstanced.instanceColor.needsUpdate = true
+    crownInstanced.count = crowns.length
+
+    // ---- 屋顶设备（小盒 + 红色闪灯）----
+    const roofGeometry = new THREE.BoxGeometry(1, 1, 1)
+    const roofMat = new THREE.MeshStandardMaterial({
+      color: '#0f131b',
+      roughness: 0.7,
+      metalness: 0.3,
+      emissive: new THREE.Color('#ff3a26'),
+      emissiveIntensity: 0.5,
+    })
+    const roofInstanced = new THREE.InstancedMesh(roofGeometry, roofMat, Math.max(1, roofs.length))
+    roofInstanced.frustumCulled = false
+    roofs.forEach((r, i) => {
+      dummy.position.set(r.x, r.y, r.z)
+      dummy.rotation.set(0, r.blink * 0.6, 0)
+      dummy.scale.set(r.s, r.s * 0.45, r.s)
+      dummy.updateMatrix()
+      roofInstanced.setMatrixAt(i, dummy.matrix)
+    })
+    roofInstanced.instanceMatrix.needsUpdate = true
+    roofInstanced.count = roofs.length
+
+    return {
+      boxMesh: boxInstanced,
+      cylinderMesh: cylinderInstanced,
+      pyramidMesh: pyramidInstanced,
+      crownMesh: crownInstanced,
+      roofMesh: roofInstanced,
+      roofMaterial: roofMat,
+    }
+  }, [boxes, cylinders, pyramids, crowns, roofs, neonUniform])
 
   useEffect(() => {
     neonUniform.value = neonIntensity
   }, [neonUniform, neonIntensity])
 
+  useFrame((_, delta) => {
+    timeRef.current += Math.min(delta, 0.1)
+    // 屋顶航空障碍灯闪烁（材料级动画，不触发 React 重渲染）
+    roofMaterial.emissiveIntensity = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(timeRef.current * 1.6))
+    if (crownMesh.material instanceof THREE.MeshBasicMaterial) {
+      crownMesh.material.opacity = 0.55 + 0.3 * (0.5 + 0.5 * Math.sin(timeRef.current * 0.9))
+    }
+  })
+
   useEffect(
     () => () => {
-      mesh.geometry.dispose()
-      ;(mesh.material as THREE.Material).dispose()
-      mesh.dispose()
+      for (const m of [boxMesh, cylinderMesh, pyramidMesh, crownMesh, roofMesh]) {
+        m.geometry.dispose()
+        ;(m.material as THREE.Material).dispose()
+      }
     },
-    [mesh],
+    [boxMesh, cylinderMesh, pyramidMesh, crownMesh, roofMesh],
   )
 
-  return <primitive object={mesh} />
+  return (
+    <group>
+      <primitive object={boxMesh} />
+      {cylinders.length > 0 && <primitive object={cylinderMesh} />}
+      {pyramids.length > 0 && <primitive object={pyramidMesh} />}
+      {crowns.length > 0 && <primitive object={crownMesh} />}
+      {roofs.length > 0 && <primitive object={roofMesh} />}
+    </group>
+  )
 }

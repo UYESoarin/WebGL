@@ -7,6 +7,9 @@ import Roads from './components/Roads'
 import { CITY_HALF } from './layout'
 import Traffic from './components/Traffic'
 import Rain from './components/Rain'
+import NeonSigns from './components/NeonSigns'
+import Skyway from './components/Skyway'
+import WetReflections from './components/WetReflections'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import Backdrop from '../../engine/Backdrop'
 
@@ -45,6 +48,8 @@ export default function CityScene({
   const trafficSpeed = num(params.trafficSpeed, 1)
   const rainAmount = num(params.rainAmount, 0.45)
   const fogDensity = num(params.fogDensity, 0.005)
+  const wetness = num(params.wetness, 1)
+  const skywaySpeed = num(params.skywaySpeed, 1)
 
   const stageHalf = stage?.halfSize ?? AUTHORED_HALF
   const k = stageHalf / AUTHORED_HALF
@@ -73,6 +78,9 @@ export default function CityScene({
       <ambientLight intensity={0.34} color="#5b78a8" />
       <hemisphereLight args={['#2c3f63', '#05070c', 0.5]} />
       <directionalLight position={[26, 48, -18]} intensity={0.55} color="#9fc0ff" />
+      {/* 市中心霓虹补光：两盏低强度点光把楼体下缘与地面提亮，避免只靠自发光显得平板 */}
+      <pointLight position={[0, 6, 0]} intensity={22} distance={34} decay={2} color="#59d4ff" />
+      <pointLight position={[0, 4, -14]} intensity={16} distance={28} decay={2} color="#ff8a5c" />
 
       <group scale={k}>
         <Roads
@@ -81,7 +89,10 @@ export default function CityScene({
           size={AUTHORED_HALF * 2}
         />
         <Buildings buildings={layout.buildings} neonIntensity={neonIntensity} />
+        <NeonSigns buildings={layout.buildings} intensity={neonIntensity} />
+        <WetReflections buildings={layout.buildings} wetness={wetness} intensity={neonIntensity} />
         <Traffic active={active} speed={trafficSpeed} count={trafficCount} />
+        <Skyway active={active} speed={skywaySpeed} intensity={neonIntensity} quality={quality} />
         <Rain active={active} amount={rainAmountScaled} />
       </group>
     </group>

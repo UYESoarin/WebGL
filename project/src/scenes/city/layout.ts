@@ -1,6 +1,10 @@
 import { mulberry32 } from '../nature/terrain'
 
+export type BuildingKind = 'slab' | 'tower' | 'setback' | 'slant' | 'cylinder'
+
 export interface CityBuilding {
+  /** 形态库（Sprint C1）：板楼/塔楼/退台/斜顶/圆柱 */
+  kind: BuildingKind
   x: number
   z: number
   width: number
@@ -32,6 +36,16 @@ export const AVENUE_LENGTH = 76
  *   - 中心区更高（地标），向外逐渐降低；
  *   - 全部由固定种子生成，保证每次进入一致。
  */
+function pickKind(rand: () => number, height: number): BuildingKind {
+  const r = rand()
+  if (height > 30) return r < 0.55 ? 'tower' : r < 0.8 ? 'setback' : 'cylinder'
+  if (r < 0.12) return 'cylinder'
+  if (r < 0.3) return 'setback'
+  if (r < 0.44) return 'slant'
+  if (r < 0.56) return 'tower'
+  return 'slab'
+}
+
 export function createCityLayout(seed = 51): CityLayout {
   const rand = mulberry32(seed)
   const buildings: CityBuilding[] = []
@@ -58,6 +72,7 @@ export function createCityLayout(seed = 51): CityLayout {
           continue
         }
         buildings.push({
+          kind: pickKind(rand, height),
           x: bx,
           z: centerZ,
           width,
@@ -77,6 +92,7 @@ export function createCityLayout(seed = 51): CityLayout {
         if (Math.abs(x) + width / 2 > CITY_HALF - 1) continue
         const h = 5 + rand() * 10
         buildings.push({
+          kind: 'slab',
           x,
           z: z + blockDepth / 2 + (rand() - 0.5) * 4,
           width,

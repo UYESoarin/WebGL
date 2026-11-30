@@ -84,6 +84,17 @@
 
 验收：夜景层次（远楼剪影/中景霓虹/近景湿地反射）成立；空中道路与飞车可辨；湿地面能映霓虹。
 
+**Sprint C 实施记录（2026-12-01）**
+
+| 项 | 实际落地 | 与计划的差异 |
+|---|---|---|
+| C1 | `city/layout.ts` 增 `BuildingKind = 'slab'|'tower'|'setback'|'slant'|'cylinder'` 与 `pickKind(rand,height)`；`components/Buildings.tsx` 重写为 5 个 InstancedMesh（主体盒 / 圆柱 / 棱锥顶 / 冠带 / 屋顶设备），窗户仍为片元补丁但行数按楼层数、顶底面按对象法线屏蔽，新增底商灯带；共 5 draw call | 未做幕墙反射 RT；窗户未做「整层全亮」变化 |
+| C2 | Bloom 已在 Sprint A 接入；本 sprint 增两盏低强度 pointLight（青 / 暖橙）提亮楼体下缘与地面；冠带与屋顶航空灯 `emissiveIntensity` 呼吸 | 未做 GlowSpots 光斑球、未做探照灯 cone |
+| C3 | `components/NeonSigns.tsx`：4 张 CanvasTexture（条形灯 / 几何笔画 / 全息网格 / 暖色灯箱）程序化生成，沿主干道立面以 4 个 InstancedMesh 挂载，加色混合 + 相位错开闪烁，不依赖字体文件 | 未做交通灯与街灯灯杆（街灯已在 Sprint A 的 StreetLamps） |
+| C4 | `components/WetReflections.tsx`：按建筑朝向楼面到路面生成合并的加色渐变条（1 draw call、顶点色冷暖、`uWetness` 控制延伸长度）；参数新增 `wetness` | 未做 roughness 补丁 / 波纹 normal / 平面反射 RT（计划中的 high 档 RT 推迟） |
+| C5 | `components/Skyway.tsx`：闭合 CatmullRom 环线（半径 ≈0.62·CITY_HALF、高度 14–17）+ 自建 ribbon 几何 + 流动虚线/边线 shader + 18 架实例化飞车（低画质 8）；参数新增 `skywaySpeed` | 飞车未做拖尾光轨 |
+| C6 | 雨沿用 `Rain.tsx`（GPU 点精灵竖线 + 距离淡出）；雾 `FogExp2`；参数面板城市共 6 项（neonIntensity / wetness / trafficSpeed / skywaySpeed / rainAmount / fogDensity） | 计划中的 `bloom` 参数项未单独暴露（用 postfx 固定配置） |
+
 ### Sprint D：太空（0.5 天）
 | 项 | 内容 |
 |---|---|
