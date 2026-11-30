@@ -91,6 +91,17 @@ function createIceGiantTexture(): THREE.CanvasTexture {
       g += (equator[1] - g) * mix
       b += (equator[2] - b) * mix
 
+      // 一两道可辨识的简单条带（冰巨星也有低对比纬向结构）：
+      //   v ≈ -0.30 稍深的带、v ≈ +0.26 稍亮的带，边界用高斯软过渡
+      const darkBand = Math.exp(-Math.pow((v + 0.30) / 0.075, 2))
+      const lightBand = Math.exp(-Math.pow((v - 0.26) / 0.06, 2))
+      r *= 1 - darkBand * 0.16
+      g *= 1 - darkBand * 0.14
+      b *= 1 - darkBand * 0.10
+      r += lightBand * 16
+      g += lightBand * 20
+      b += lightBand * 22
+
       // 极区再压暗一点，球体感更明确
       const shade = 1 - lat * lat * 0.12
 
