@@ -6,22 +6,21 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const cityConfig: SceneConfig = {
   camera: {
-    position: [35, 22, 50],
-    target: [0, 5, 0],
-    minDistance: 10,
+    position: [61, 69, 61],
+    target: [0, -3, 0],
+    minDistance: 14,
     maxDistance: 130,
     minPolarAngle: 0.15,
     maxPolarAngle: 1.5,
   },
   stage: {
-    halfSize: 42,
-    top: 0,
-    bottom: -2.6,
-    platformMargin: 2.8,
-    platformHeight: 1,
-    layers: ['#1b2330', '#121924', '#090d14'],
-    glowColor: '#3b6ea8',
-    glow: 0.3,
+    halfSize: 40,
+    surfaceY: 0,
+    groundThickness: 0.8,
+    pedestalHeight: 18,
+    pedestalColor: '#10141c',
+    groundColor: '#0b1017',
+    cutColor: '#1a2230',
   },
   postfx: {
     bloom: { intensity: 0.85, luminanceThreshold: 0.55, luminanceSmoothing: 0.35, radius: 0.8 },

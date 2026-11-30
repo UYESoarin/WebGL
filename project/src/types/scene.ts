@@ -32,28 +32,28 @@ export interface SceneCameraConfig {
 }
 
 /**
- * 展台配置（Phase 4 展示形态）：把手办模型式的两层结构写进类型——
- *   - 下层「展示平台」：薄而略宽的方板（手办底座），不跟随地形；
- *   - 上层「场景底座」：从 top 切到 bottom 的薄片，侧壁显示地层剖面，
- *     顶边可由地形高度采样跟随轮廓（山体被切开展示的截面）。
+ * 展台配置（博物馆展台形态）：把场景当成「放在方形展台上的地形切片」。
+ *
+ * 结构自下而上：
+ *   - 正方体底座（pedestal）：完整实心方块，纯粹的主角台，先做纯色；
+ *   - 地基切片（ground）：很薄的一层，地表以上是内容，地表以下是「被底座切开」的剖面；
+ *   - 内容按 halfSize / 作者尺度 整体缩放后坐落地基上。
  */
 export interface SceneStageConfig {
-  /** 场景底座正方形半边长（世界单位）：内容按此尺寸缩放后刚好落上去 */
+  /** 正方形半边长（世界单位）：底座与地基范围一致 */
   halfSize: number
-  /** 场景底座顶面 y（地形最低点附近） */
-  top: number
-  /** 场景底座底面 y；与 top 的差就是「切片厚度」，应保持很薄 */
-  bottom: number
-  /** 展示平台比场景底座宽出的边距 */
-  platformMargin: number
-  /** 展示平台厚度 */
-  platformHeight: number
-  /** 场景底座侧壁地层三色（上 → 下） */
-  layers: [string, string, string]
-  /** 平台底部光晕颜色 */
-  glowColor?: string
-  /** 平台底部光晕强度（0 关闭） */
-  glow?: number
+  /** 地表基准高度（局部起伏都相对它） */
+  surfaceY: number
+  /** 地基切片厚度：保持很薄，只有地形隆起处才会露出更多剖面 */
+  groundThickness: number
+  /** 正方体底座高度 */
+  pedestalHeight: number
+  /** 底座纯色（博物馆展台） */
+  pedestalColor: string
+  /** 地表纯色（后续再换材质/贴花） */
+  groundColor: string
+  /** 地基截面色：略深，读得出「地下被切开」 */
+  cutColor: string
 }
 
 /** 共享后处理配置（Bloom → 色彩 → 暗角），按场景覆写强度 */

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 /**
  * 自然场景地形（instruction/03 §1）。
  *
- * 高度场 h(x,z) = 基础 fBm 丘陵 + 边缘山体（ridged 噪声）+ 河谷下切 + 中心草场压平。
+ * 高度场 h(x,z) = 草甸缓起伏 + 单侧局部山体（ridged 山脊）+ 次山脊 + 河谷浅下切。
  * 颜色用「顶点色 + 高度/坡度混合」代替贴图（instruction/03 §1.2 的 MVP）：
  *   - 低处草绿，高处偏黄绿；
  *   - 坡度大 → 岩石灰；
@@ -72,19 +72,45 @@ export function riverCenter(x: number): number {
   return Math.sin(x * 0.032) * 8 + Math.sin(x * 0.011) * 5
 }
 
+/** 归一化高斯隆起：u,v ∈ [−1,1]（相对地形半边长） */
+function gauss(u: number, v: number, cu: number, cv: number, r: number): number {
+  const du = u - cu
+  const dv = v - cv
+  return Math.exp(-(du * du + dv * dv) / (r * r))
+}
+
+/**
+ * 高度场（对应「博物馆展台」要求：整体平坦且薄，只在需要处局部隆起）。
+ *
+ *   1. 草甸：低频 fBm 缓起伏（±0.8），保证地基整体很薄；
+ *   2. 主山体：放在一侧边缘（-X/−Z 象限）的局部高斯山块，只在那一带加厚，
+ *      山体内部用 ridged 噪声长山脊，读起来像真山，而不是一堵环墙；
+ *   3. 次山脊：另一处较小的局部隆起，给画面第二个层次；
+ *   4. 河谷：沿蛇形中心线浅下切 1.2 左右，只在草甸区域明显。
+ *
+ * 刻意不做「四周环山」：那会形成盆地式地基（中间薄、四周厚）。
+ */
 function height(x: number, z: number): number {
-  const r = Math.hypot(x, z)
-  // 边缘山体：距中心 40 以外逐渐抬升，最高约 30
-  const mountainMask = smoothstep(34, 78, r)
-  const base = fbm(x * 0.014 + 3.1, z * 0.014 + 7.7, 5) * 9 - 2.5
-  const ridge = ridged(x * 0.0075 + 11.3, z * 0.0075 + 4.1)
-  const mountains = mountainMask * (5 + ridge * 27)
-  // 河谷下切
+  const half = TERRAIN_SIZE / 2
+  const u = x / half
+  const v = z / half
+
+  // 1) 草甸缓起伏
+  const meadow = (fbm(x * 0.012 + 1.3, z * 0.012 + 5.7, 4) - 0.47) * 1.6
+
+  // 2) 主山体：局部高斯 + ridged 山脊
+  const massifMask = gauss(u, v, -0.58, -0.62, 0.5)
+  const massif = massifMask * (6 + ridged(x * 0.02 + 3.7, z * 0.02 + 9.1) * 13)
+
+  // 3) 次山脊
+  const spurMask = gauss(u, v, 0.55, 0.68, 0.26)
+  const spur = spurMask * (2 + ridged(x * 0.03 + 7.3, z * 0.03 + 2.9) * 5)
+
+  // 4) 河谷：沿蛇形线浅下切（只在草甸区明显，山体附近减弱）
   const d = Math.abs(z - riverCenter(x))
-  const valley = -(1 - smoothstep(3.5, 13, d)) * 5.2
-  // 中心草场压平（让远处山峰更突出）
-  const meadow = 0.55 + 0.45 * smoothstep(10, 30, r)
-  return base * meadow + mountains + valley
+  const valley = -(1 - smoothstep(2.5, 12, d)) * 1.2 * (1 - massifMask * 0.85)
+
+  return meadow + massif + spur + valley
 }
 
 export function sampleHeight(x: number, z: number): number {

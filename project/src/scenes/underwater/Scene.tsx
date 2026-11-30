@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
 import DioramaBase from '../../engine/diorama/DioramaBase'
+import Backdrop from '../../engine/Backdrop'
 import { sampleSeabedHeight } from './terrain'
 import Seabed from './components/Seabed'
 import LightShafts from './components/LightShafts'
@@ -94,6 +95,9 @@ export default function UnderwaterScene({
 
   return (
     <group>
+      {/* 深水渐变背景（纯色会压扁轮廓；后续换 HDR 环境光时替换这里） */}
+      <Backdrop top="#02101a" horizon="#0a3a56" bottom="#01080f" exponent={1.5} />
+
       {stage && <DioramaBase {...stage} silhouette={silhouette} />}
 
       {/* 光照：水下以散射为主，环境光给底，平行光模拟穿透水面的主光 */}

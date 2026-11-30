@@ -143,3 +143,21 @@
 - **平面反射成本高**：每个水面一次场景重绘，必须在 low 档关闭，且 high 档只允许 1 个反射面。
 - **体积光/体积雾步数**：移动端/集显可能掉帧，必须做画质档。
 - **回退后代码量与 11-30 快照有重叠**：`wip/1130-diorama` 中的 diorama/fx/blackHole 等实现可作为参考，但接口按本计划重写（不直接 cherry-pick，避免再次绑定旧类型）。
+
+---
+
+## 6. Sprint A'' 修订（2026-12-01，用户展台规格细化）
+
+用户要求（原文要点）：平台 = 「博物馆展台」——一个**完整的正方体底座**，所有元素（含场景地基）都搭建其上；地基由**地表 + 被底座切开的地下剖面**构成，范围与底座一致；**避免盆地式（中间薄、四周厚）**，整体平坦且薄，只在山坡/隆起处局部加厚，山体若在边缘则局部加厚而非整体；相机初始为**俯视**能同时看到展品与展台的位置，且厚边缘不正对相机；复位改为「从当前位置缓入缓出回到初始位置」；背景后续加光照，避免纯色。
+
+| 编号 | 改动 | 文件 |
+|---|---|---|
+| A''1 | `SceneStageConfig` 改为 `{halfSize, surfaceY, groundThickness, pedestalHeight, pedestalColor, groundColor, cutColor}`（纯色三色） | `src/types/scene.ts` |
+| A''2 | `DioramaBase` 重写为「正方体底座 + 薄地基侧壁（轮廓随地形）+ 顶面兜底」；底座顶面 = 地基底面 | `src/engine/diorama/DioramaBase.tsx` |
+| A''3 | 地表高度场去盆地化：水下改为「沙丘 + 局部礁脊（单侧）+ 浅沟」；自然改为「草甸 + 单侧主山体 + 次山脊 + 河谷」 | `underwater/terrain.ts`、`nature/terrain.ts` |
+| A''4 | 相机改俯视方位（45°/≈40°/距离≈2.8×halfSize），复位为缓入缓出 | 四份 `config.ts`、`CameraController` |
+| A''5 | 渐变背景占位（水下/城市），后续换 HDR + IBL | `src/engine/Backdrop.tsx` |
+
+验证：`npx tsc -b` 通过；`npx vite build` 通过；dev 下 `/` 与四个 `/scene/:id` 及改动模块全部 200。
+
+**下一阶段（Sprint B 起点）**：底座/地基形态稳定后，先补**地表材质细节**（BACKLOG A7）与**天空光照/IBL**（A6），再进入自然场景的地形/水面/云海深化。

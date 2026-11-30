@@ -26,6 +26,19 @@
 - 修复：把角度输入换成 `vec2(cos(angle), sin(angle))`（天然 2π 周期），旋臂流动改为角度偏移；方案对比见 `docs/effects/space.md` S0。
 - 状态：**尚未修复**，代码未改动（用户已确认今日收工）。
 
+### A6. 背景与光照：天空盒 / IBL（用户反馈，2026-12-01）
+- 现状：水下/城市用 `src/engine/Backdrop.tsx` 的三段渐变穹顶占位；自然为程序化天空；全场景光照仍是「ambient + 平行光 + 少量点光」。
+- 目标：换成 HDR 环境贴图 + `<Environment>`（PMREM）做 IBL，让金属/湿地面/水下折射有可信的环境反射；天空盒本身参与光照。
+- 接入点：`src/engine/Backdrop.tsx`（替换为 `<Environment files=... />` + 保留纯色 fallback）、各 `Scene.tsx` 的光照段落。
+- 资源：见 `docs/RESOURCES.md`（R4 环境 HDR / R10 天空 HDR）。
+- 状态：**待做**（等用户准备 HDR 资源；不导入资源时保持程序化占位）。
+
+### A7. 展台「地表细节」与纯色阶段（用户反馈，2026-12-01）
+- 现状：按要求先只做**纯色**展台（底座 pedestalColor / 地表 groundColor / 剖面 cutColor 三个纯色），
+  地表纹理、颗粒、湿润等细节留到后续。
+- 目标：地表材质（沙/草/沥青贴图或程序化三平面映射）、剖面岩层纹理、底座倒角与接触阴影。
+- 接入点：`src/engine/diorama/DioramaBase.tsx`（`groundColor`/`cutColor` → 材质）、各场景地形模块的 `create*Geometry` 顶点色。
+
 ### A4. 场景视觉深化（用户反馈，2026-11-24）
 - [ ] 水下：缺少模型占位 → 海底生态与地貌初看不足、色彩偏单调、海床起伏不明显。方案：**地形保持程序化 + 新增实例化生态道具**（岩石/珊瑚/海草），决策依据见 `docs/RESOURCES.md` §1.5 与 R8
 - [ ] 自然：植被为纯色几何、无阴影/水面；城市：无 Bloom、湿地面无真实反射；太空：无引力透镜——均已在各 `docs/effects/*.md` 的深化方案中列出，等用户按兴趣选做

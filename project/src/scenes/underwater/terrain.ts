@@ -7,9 +7,9 @@ import * as THREE from 'three'
  * `computeVertexNormals()` 能得到正确法线，光照/焦散都能正常作用。
  * 若以后要「运行时改变地形」，再迁到顶点着色器位移（见 docs/effects/underwater.md 深化路线）。
  *
- * 形态由两部分叠加：
- *   1. fBm 沙丘：4 层值噪声 × 振幅，负责「起伏感」；
- *   2. 边缘抬升：半径越大越高，形成地形围墙，避免相机看到平面被裁断的边界。
+ * 形态：低频沙丘 + 细波纹 + 局部礁脊（只在一侧边缘加厚）+ 一条浅沟。
+ * 刻意不做「四周抬升」，因为那会变成盆地式地基（中间薄、四周厚），
+ * 既不利于观察也不美观；厚度只在有地形的地方局部增加。
  */
 
 function hash2(x: number, y: number): number {
@@ -55,51 +55,61 @@ export interface SeabedOptions {
   baseHeight?: number
   /** 沙丘振幅 */
   amplitude?: number
-  /** 边缘抬升高度（形成地形围墙） */
-  rimHeight?: number
+}
+
+/** 归一化高斯隆起：u,v ∈ [−1,1]，中心 (cu,cv)，半径 r（均为归一化单位） */
+function gauss(u: number, v: number, cu: number, cv: number, r: number): number {
+  const du = u - cu
+  const dv = v - cv
+  return Math.exp(-(du * du + dv * dv) / (r * r))
 }
 
 /**
  * 海床高度采样（CPU 侧唯一实现）。
+ *
+ * 形态原则（对应「博物馆展台」要求）：
+ *   1. 整体平坦且薄：只有低频沙丘（±0.5 左右）+ 细波纹；
+ *   2. 局部隆起：礁脊 / 礁石堆只放在边缘的两处，让「地基剖面」局部加厚，
+ *      而不是四周整体升起（否则会变成中间薄、四周厚的盆地，不利于观察）；
+ *   3. 一条浅沟：给画面一点纵深层次。
+ *
  * 地形网格与展台侧壁轮廓（DioramaBase 的 silhouette）都调用它，保证
- * 「地形边缘」与「展台剖面上缘」严丝合缝，不会出现缝隙或穿插。
+ * 「地形边缘」与「展台剖面上缘」严丝合缝。
  */
 export function sampleSeabedHeight(
   x: number,
   z: number,
-  { size = 110, baseHeight = -3.4, amplitude = 2.4, rimHeight = 9 }: SeabedOptions = {},
+  { size = 110, baseHeight = -3.4, amplitude = 0.55 }: SeabedOptions = {},
 ): number {
-  // 1) 沙丘：低频大起伏 + 高频细纹（fBm）
-  const dunes = (fbm(x * 0.035, z * 0.035, 4) - 0.45) * amplitude * 2
-  // 2) 细沙波纹：只有几厘米级起伏，增强近景质感
-  const ripples = (valueNoise(x * 1.6, z * 1.6) - 0.5) * 0.06
-
-  // 3) 边缘抬升：半径超过 rimStart 后平滑升起，形成地形围墙
   const half = size / 2
-  const rimStart = half * 0.52
-  const rimEnd = half * 0.98
-  const radius = Math.sqrt(x * x + z * z)
-  const rimT = THREE.MathUtils.clamp((radius - rimStart) / (rimEnd - rimStart), 0, 1)
-  const rim = rimT * rimT * rimHeight
+  const u = x / half
+  const v = z / half
 
-  // 4) 中心下压一点，让镜头前方形成「海沟」层次
-  const basin = -0.6 * Math.exp(-(x * x + z * z) / 320)
+  // 1) 低频沙丘（薄起伏）+ 细沙波纹
+  const dunes = (fbm(x * 0.05, z * 0.05, 4) - 0.48) * amplitude * 2
+  const ripples = (valueNoise(x * 1.6, z * 1.6) - 0.5) * 0.05
 
-  return baseHeight + dunes + ripples + rim + basin
+  // 2) 局部礁脊：只在一侧边缘，形成局部加厚（被底座切开的礁岩剖面）
+  const reef = gauss(u, v, -0.6, 0.52, 0.34) * 3.6
+  const reefEast = gauss(u, v, 0.62, -0.5, 0.24) * 2.1
+
+  // 3) 浅沟：略微下切，增加层次但不形成盆地
+  const trench = -gauss(u, v, 0.28, 0.12, 0.4) * 0.55
+
+  return baseHeight + dunes + ripples + reef + reefEast + trench
 }
 
 export function createSeabedGeometry({
   size = 110,
   segments = 128,
   baseHeight = -3.4,
-  amplitude = 2.4,
-  rimHeight = 9,
+  amplitude = 0.55,
 }: SeabedOptions = {}): THREE.PlaneGeometry {
   const geometry = new THREE.PlaneGeometry(size, size, segments, segments)
   geometry.rotateX(-Math.PI / 2)
 
   const position = geometry.attributes.position
-  const options: SeabedOptions = { size, baseHeight, amplitude, rimHeight }
+  const options: SeabedOptions = { size, baseHeight, amplitude }
 
   for (let i = 0; i < position.count; i += 1) {
     const x = position.getX(i)

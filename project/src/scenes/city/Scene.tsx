@@ -7,6 +7,7 @@ import Roads from './components/Roads'
 import Traffic from './components/Traffic'
 import Rain from './components/Rain'
 import DioramaBase from '../../engine/diorama/DioramaBase'
+import Backdrop from '../../engine/Backdrop'
 
 /** 内容作者尺度（街区范围半径 ≈ 78）：内容整体按 halfSize / AUTHORED_HALF 缩放 */
 const AUTHORED_HALF = 78
@@ -63,6 +64,9 @@ export default function CityScene({
 
   return (
     <group>
+      {/* 夜空渐变背景（纯色会让霓虹失去对比；后续换 HDR / 城市环境光） */}
+      <Backdrop top="#04060d" horizon="#1a2b44" bottom="#03040a" exponent={1.8} />
+
       {stage && <DioramaBase {...stage} />}
 
       <ambientLight intensity={0.34} color="#5b78a8" />
