@@ -111,7 +111,18 @@ vec3 shade(vec3 albedo, vec3 normalW, vec3 viewDir, float gloss, float puddle) {
 void main() {
   vec3 viewDir = normalize(cameraPosition - vWorldPos);
   float puddle = puddleMask(vWorldPos.xz) * clamp(uWetness, 0.0, 1.0);
-  float ripple = ripples(vWorldPos.xz * 1.6, uTime);
+  vec2 rippleUv = vWorldPos.xz * 1.6;
+  float ripple = ripples(rippleUv, uTime);
+
+  // 涟漪法线扰动：对涟漪高度场做有限差分得到切向坡度，叠加到几何法线上。
+  // 只靠自发光贴 ripple 会「亮但平」；法线动了，主光与两盏点光的高光才会跟着抖动。
+  const float rippleEps = 0.06;
+  float rippleDx = ripples(rippleUv + vec2(rippleEps, 0.0), uTime)
+                 - ripples(rippleUv - vec2(rippleEps, 0.0), uTime);
+  float rippleDz = ripples(rippleUv + vec2(0.0, rippleEps), uTime)
+                 - ripples(rippleUv - vec2(0.0, rippleEps), uTime);
+  vec3 normalW = normalize(vNormalW);
+  normalW = normalize(normalW + vec3(-rippleDx, 0.0, -rippleDz) * puddle * 1.6);
 
   vec3 albedo = uBaseColor;
   // 湿处变深、干处略亮（积水会压暗漫反射）
@@ -120,7 +131,7 @@ void main() {
   albedo *= 0.9 + 0.2 * noise21(vWorldPos.xz * 3.4);
 
   float gloss = mix(0.05, 0.85, puddle);
-  vec3 color = shade(albedo, normalize(vNormalW), viewDir, gloss, puddle);
+  vec3 color = shade(albedo, normalW, viewDir, gloss, puddle);
 
   // 积水表面的涟漪反光（不依赖环境贴图，用天空色近似）
   color += vec3(0.35, 0.6, 0.8) * ripple * puddle * 0.16;

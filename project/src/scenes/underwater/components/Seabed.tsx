@@ -1,6 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { createDetailNormalTexture } from '../../../engine/textures/detailNormal'
+
+const SEABED_NORMAL_SCALE = new THREE.Vector2(0.7, 0.7)
 import { applyCaustics, type CausticsUniforms } from '../shaders/caustics'
 import { createSeabedGeometry } from '../terrain'
 
@@ -37,11 +40,15 @@ export default function Seabed({ active, speed, scale, intensity, size }: Seabed
   )
 
   const material = useMemo(() => {
+    const detail = createDetailNormalTexture({ period: 10, strength: 2.6 })
+    detail.repeat.set(26, 26)
     const mat = new THREE.MeshStandardMaterial({
       color: '#1b4c5c',
       roughness: 0.94,
       metalness: 0.02,
       vertexColors: true,
+      normalMap: detail,
+      normalScale: SEABED_NORMAL_SCALE,
     })
     applyCaustics(mat, uniforms)
     return mat
@@ -58,6 +65,8 @@ export default function Seabed({ active, speed, scale, intensity, size }: Seabed
   useEffect(
     () => () => {
       geometry.dispose()
+      // 法线贴图是材质内部创建的，material.dispose() 不会释放它
+      material.normalMap?.dispose()
       material.dispose()
     },
     [geometry, material],

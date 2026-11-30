@@ -1,9 +1,11 @@
 import { useEffect, useMemo } from 'react'
+import * as THREE from 'three'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
 import { createNatureTerrain, TERRAIN_SIZE, sampleHeight } from './terrain'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import StageLight from '../../engine/diorama/StageLight'
+import { createDetailNormalTexture } from '../../engine/textures/detailNormal'
 import SkyDome from './components/SkyDome'
 import CloudSea from './components/CloudSea'
 import CloudPuffs from './components/CloudPuffs'
@@ -69,6 +71,9 @@ export type TimePreset = keyof typeof PRESETS
 /** 内容作者尺度（地形边长 = 2 × 42.5）：内容整体按 halfSize / AUTHORED_HALF 缩放 */
 const AUTHORED_HALF = TERRAIN_SIZE / 2
 
+/** 地形细节法线强度（模块级 Vector2，避免每帧/每次渲染新建对象） */
+const TERRAIN_NORMAL_SCALE = new THREE.Vector2(0.55, 0.55)
+
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
   return Number.isFinite(n) ? n : fallback
@@ -126,6 +131,14 @@ export default function NatureScene({
   const terrainGeometry = useMemo(() => createNatureTerrain({ size: TERRAIN_SIZE }), [])
   useEffect(() => () => terrainGeometry.dispose(), [terrainGeometry])
 
+  // 地形细节法线：平铺在整块地形上，给草坡/砂砾加厘米级凹凸（只多一次采样）
+  const terrainDetail = useMemo(() => {
+    const tex = createDetailNormalTexture({ period: 8, strength: 2.2 })
+    tex.repeat.set(TERRAIN_SIZE * 0.55, TERRAIN_SIZE * 0.55)
+    return tex
+  }, [])
+  useEffect(() => () => terrainDetail.dispose(), [terrainDetail])
+
   useEffect(() => {
     onReady?.()
   }, [onReady])
@@ -158,7 +171,13 @@ export default function NatureScene({
 
       <group scale={k}>
         <mesh geometry={terrainGeometry} castShadow receiveShadow>
-          <meshStandardMaterial vertexColors roughness={0.96} metalness={0} />
+          <meshStandardMaterial
+            vertexColors
+            roughness={0.96}
+            metalness={0}
+            normalMap={terrainDetail}
+            normalScale={TERRAIN_NORMAL_SCALE}
+          />
         </mesh>
 
         <Rocks density={rockDensity} colored={!lowQuality} />
