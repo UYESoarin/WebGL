@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import ContactShadows, { type ContactSpot } from '../../../engine/diorama/ContactShadows'
 import { mulberry32, sampleHeight, sampleSlope, riverCenter, TERRAIN_SIZE } from '../terrain'
 
 interface TreesProps {
@@ -27,7 +28,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     [],
   )
 
-  const { trunks, canopies } = useMemo(() => {
+  const { trunks, canopies, spots } = useMemo(() => {
     const count = Math.max(0, Math.round(BASE_COUNT * density))
     const rand = mulberry32(20240521)
 
@@ -81,6 +82,7 @@ uniform float uWindSpeed;
 
     const dummy = new THREE.Object3D()
     const color = new THREE.Color()
+    const spots: ContactSpot[] = []
     let written = 0
     const half = TERRAIN_SIZE / 2
 
@@ -109,6 +111,8 @@ uniform float uWindSpeed;
       // 少量色差，避免「一片同色」
       color.setHSL(0.27 + rand() * 0.05, 0.34 + rand() * 0.14, 0.24 + rand() * 0.09)
       canopyMesh.setColorAt(written, color)
+      // 树脚下的接触阴影（贴地形高度，半径随树体缩放）
+      spots.push({ x, z, y: y + 0.04, radius: 1.05 * s, strength: 0.3 })
       written += 1
     }
 
@@ -117,7 +121,7 @@ uniform float uWindSpeed;
     trunkMesh.instanceMatrix.needsUpdate = true
     canopyMesh.instanceMatrix.needsUpdate = true
     if (canopyMesh.instanceColor) canopyMesh.instanceColor.needsUpdate = true
-    return { trunks: trunkMesh, canopies: canopyMesh }
+    return { trunks: trunkMesh, canopies: canopyMesh, spots }
   }, [density, windUniforms])
 
   useEffect(() => {
@@ -148,6 +152,7 @@ uniform float uWindSpeed;
     <group>
       <primitive object={trunks} />
       <primitive object={canopies} />
+      <ContactShadows spots={spots} />
     </group>
   )
 }

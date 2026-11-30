@@ -184,8 +184,19 @@ export function createNatureTerrain(options?: {
     color.lerp(C_SCREE, smoothstep(16, 26, y) * 0.35)
     color.lerp(C_SAND, (1 - smoothstep(4, 9, riverDist)) * 0.85)
 
+    // 曲率 AO：邻居平均高度高于自身 → 凹地/谷底压暗；低于自身 → 山脊略提亮。
+    // 这是「零成本」的 AO——只烘焙一次顶点色，运行时不增加任何 draw call 或采样。
+    const aoRadius = (size / segments) * 3
+    let neighbor = 0
+    for (let a = 0; a < 8; a += 1) {
+      const ang = (a / 8) * Math.PI * 2
+      neighbor += height(x + Math.cos(ang) * aoRadius, z + Math.sin(ang) * aoRadius)
+    }
+    neighbor /= 8
+    const ao = THREE.MathUtils.clamp(1 - (neighbor - y) * 0.42, 0.6, 1.08)
+
     // 轻微明暗扰动，避免大片纯色
-    const tint = 0.92 + valueNoise(x * 0.35, z * 0.35) * 0.16
+    const tint = (0.92 + valueNoise(x * 0.35, z * 0.35) * 0.16) * ao
     colors[i * 3] = color.r * tint
     colors[i * 3 + 1] = color.g * tint
     colors[i * 3 + 2] = color.b * tint

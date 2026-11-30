@@ -115,13 +115,31 @@ export function createSeabedGeometry({
 
   const position = geometry.attributes.position
   const options: SeabedOptions = { size, baseHeight, amplitude }
+  const colors = new Float32Array(position.count * 3)
 
   for (let i = 0; i < position.count; i += 1) {
     const x = position.getX(i)
     const z = position.getZ(i)
-    position.setY(i, sampleSeabedHeight(x, z, options))
+    const y = sampleSeabedHeight(x, z, options)
+    position.setY(i, y)
+
+    // 曲率 AO（与地形同一套思路）：礁脊亮、沟槽与低洼处暗。
+    // 用灰度写进顶点色，材质本色仍由 MeshStandardMaterial.color 决定。
+    const aoRadius = (size / segments) * 3
+    let neighbor = 0
+    for (let a = 0; a < 8; a += 1) {
+      const ang = (a / 8) * Math.PI * 2
+      neighbor += sampleSeabedHeight(x + Math.cos(ang) * aoRadius, z + Math.sin(ang) * aoRadius, options)
+    }
+    neighbor /= 8
+    const ao = THREE.MathUtils.clamp(1 - (neighbor - y) * 0.5, 0.55, 1.06)
+    const tint = 0.94 + valueNoise(x * 0.6, z * 0.6) * 0.12
+    colors[i * 3] = ao * tint
+    colors[i * 3 + 1] = ao * tint
+    colors[i * 3 + 2] = ao * tint
   }
 
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   position.needsUpdate = true
   geometry.computeVertexNormals()
   geometry.computeBoundingSphere()

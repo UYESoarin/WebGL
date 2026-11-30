@@ -12,6 +12,7 @@ import Skyway from './components/Skyway'
 import WetReflections from './components/WetReflections'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import StageLight from '../../engine/diorama/StageLight'
+import ContactShadows, { type ContactSpot } from '../../engine/diorama/ContactShadows'
 import Backdrop from '../../engine/Backdrop'
 
 /** 内容作者尺度：街区只保留中心一半（半径 CITY_HALF），内容按 halfSize / CITY_HALF 缩放 */
@@ -55,6 +56,18 @@ export default function CityScene({
   const stageHalf = stage?.halfSize ?? AUTHORED_HALF
   const k = stageHalf / AUTHORED_HALF
   const layout = useMemo(() => createCityLayout(), [])
+
+  // 楼体脚下的接触阴影：真实阴影只在直射光被挡时出现，楼与地面的窄缝要靠 AO 补。
+  const contactSpots = useMemo<ContactSpot[]>(
+    () =>
+      layout.buildings.map((b) => ({
+        x: b.x,
+        z: b.z,
+        radius: Math.max(b.width, b.depth) * 0.62 + 0.5,
+        strength: 0.34,
+      })),
+    [layout],
+  )
 
   // 排查开关（仅调试用）：?hide=... 隐藏若干部件；?solo=... 只显示单个部件。
   // 逐部件二分画面异常来源；正常访问不传这些参数即可。
@@ -107,6 +120,7 @@ export default function CityScene({
       <pointLight position={[0, 4, -14]} intensity={16} distance={28} decay={2} color="#ff8a5c" />
 
       <group scale={k}>
+        <ContactShadows spots={contactSpots} height={0.03} />
         {show('roads') && (
           <Roads
             active={active}

@@ -41,6 +41,7 @@ export default function Seabed({ active, speed, scale, intensity, size }: Seabed
       color: '#1b4c5c',
       roughness: 0.94,
       metalness: 0.02,
+      vertexColors: true,
     })
     applyCaustics(mat, uniforms)
     return mat
