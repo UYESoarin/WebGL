@@ -49,18 +49,83 @@ export default function HUD() {
     return () => window.removeEventListener('keydown', onKey)
   }, [meta, setDebugEnabled])
 
+  // 点击面板外部区域或按 Esc 收起场景下拉
+  useEffect(() => {
+    if (!switcherOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target?.closest('.hud-title-wrap')) return
+      setSwitcherOpen(false)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSwitcherOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [switcherOpen])
+
   if (!sceneId || !meta) return null
 
   return (
     <div className="hud">
       <div className="hud-top">
-        <button className="hud-btn" onClick={exitToSelector}>
-          ← 返回
-        </button>
-        <div className="hud-title">
-          <span className="hud-title-main">{meta.title}</span>
-          <span className="hud-title-sub">{meta.subtitle}</span>
+        {/* 左：返回（仅图标） + 重置视角 */}
+        <div className="hud-left">
+          <button
+            className="hud-btn hud-btn-icon"
+            onClick={exitToSelector}
+            aria-label="返回场景列表"
+            title="返回场景列表"
+          >
+            ←
+          </button>
+          <button className="hud-btn" onClick={() => resetCamera()} title="回到初始机位（R）">
+            重置视角
+          </button>
         </div>
+
+        {/* 中：场景标题即切换入口（下拉菜单） */}
+        <div className="hud-title-wrap">
+          <button
+            className={`hud-title${switcherOpen ? ' open' : ''}`}
+            onClick={() => setSwitcherOpen((v) => !v)}
+            aria-haspopup="menu"
+            aria-expanded={switcherOpen}
+            title="切换场景"
+          >
+            <span className="hud-title-main">{meta.title}</span>
+            <span className="hud-title-sub">{meta.subtitle}</span>
+            <span className="hud-title-caret" aria-hidden="true">▾</span>
+          </button>
+
+          {switcherOpen && (
+            <div className="hud-scene-menu" role="menu">
+              {sceneList.map((s) => (
+                <button
+                  key={s.id}
+                  role="menuitem"
+                  className={`hud-scene-item${s.id === sceneId ? ' active' : ''}`}
+                  onClick={() => {
+                    enterScene(s.id)
+                    setSwitcherOpen(false)
+                  }}
+                >
+                  <span className="hud-scene-index">
+                    {String(s.order).padStart(2, '0')}
+                  </span>
+                  <span className="hud-scene-name">{s.title}</span>
+                  <span className="hud-scene-sub">{s.subtitle}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 右：画质分级 + 参数面板 */}
         <div className="hud-top-right">
           <div className="hud-quality" role="group" aria-label="画质档（Q 切换）">
             {QUALITY_ORDER.map((q) => (
@@ -75,15 +140,6 @@ export default function HUD() {
             ))}
           </div>
           <button
-            className="hud-btn"
-            onClick={() => setSwitcherOpen((v) => !v)}
-          >
-            切换场景
-          </button>
-          <button className="hud-btn" onClick={() => resetCamera()}>
-            重置视角 (R)
-          </button>
-          <button
             className={`hud-btn${debugEnabled ? ' active' : ''}`}
             onClick={() => setDebugEnabled(!debugEnabled)}
           >
@@ -91,23 +147,6 @@ export default function HUD() {
           </button>
         </div>
       </div>
-
-      {switcherOpen && (
-        <div className="hud-switcher">
-          {sceneList.map((s) => (
-            <button
-              key={s.id}
-              className={`hud-switcher-item${s.id === sceneId ? ' active' : ''}`}
-              onClick={() => {
-                enterScene(s.id)
-                setSwitcherOpen(false)
-              }}
-            >
-              {s.title}
-            </button>
-          ))}
-        </div>
-      )}
 
       {metrics && (
         <div className="hud-perf" title="性能采样（约 2Hz）">

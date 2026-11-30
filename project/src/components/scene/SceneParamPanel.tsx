@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import type {
   SceneParamSchema,
   SceneParamValue,
@@ -98,10 +99,71 @@ export default function SceneParamPanel({
   onReset,
   onClose,
 }: SceneParamPanelProps) {
+  // 面板可拖动：默认停在右下角（CSS 定位），挂载后换算成 left/top 像素坐标，
+  // 之后拖动只改这两个值，并夹紧在视口内，避免拖出屏幕。
+  const panelRef = useRef<HTMLElement | null>(null)
+  const dragRef = useRef<{ offsetX: number; offsetY: number } | null>(null)
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+  const [dragging, setDragging] = useState(false)
+
+  useEffect(() => {
+    const el = panelRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    setPos({ x: rect.left, y: rect.top })
+  }, [])
+
+  const startDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    // 头部按钮（重置/关闭）不触发拖动
+    if ((e.target as HTMLElement).closest('button')) return
+    const el = panelRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    dragRef.current = { offsetX: e.clientX - rect.left, offsetY: e.clientY - rect.top }
+    setDragging(true)
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  const moveDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current
+    const el = panelRef.current
+    if (!drag || !el) return
+    const width = el.offsetWidth
+    const height = el.offsetHeight
+    const x = Math.min(
+      Math.max(8, e.clientX - drag.offsetX),
+      Math.max(8, window.innerWidth - width - 8),
+    )
+    const y = Math.min(
+      Math.max(8, e.clientY - drag.offsetY),
+      Math.max(8, window.innerHeight - height - 8),
+    )
+    setPos({ x, y })
+  }
+
+  const endDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    if (!dragRef.current) return
+    dragRef.current = null
+    setDragging(false)
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+  }
+
+  const panelStyle: CSSProperties | undefined = pos
+    ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' }
+    : undefined
+
+  const headProps = {
+    onPointerDown: startDrag,
+    onPointerMove: moveDrag,
+    onPointerUp: endDrag,
+    onPointerCancel: endDrag,
+  }
   if (schema.length === 0) {
     return (
-      <aside className="param-panel">
-        <header className="param-panel-head">
+      <aside className={`param-panel${dragging ? ' dragging' : ''}`} ref={panelRef} style={panelStyle}>
+        <header className="param-panel-head" {...headProps}>
           <span>{title} · 参数</span>
           <button className="param-panel-close" onClick={onClose} aria-label="关闭">
             ×
@@ -115,8 +177,8 @@ export default function SceneParamPanel({
   let lastGroup: string | undefined
 
   return (
-    <aside className="param-panel">
-      <header className="param-panel-head">
+    <aside className={`param-panel${dragging ? ' dragging' : ''}`} ref={panelRef} style={panelStyle}>
+      <header className="param-panel-head" {...headProps}>
         <div className="param-panel-title">
           <span>{title}</span>
           <em>参数</em>
