@@ -7,10 +7,10 @@ import type { SceneConfig } from '../../types/scene'
 export const spaceConfig: SceneConfig = {
   camera: {
     // 太空不设底座：相机以黑洞为中心（距离比原来更远，便于从整体观察）
-    position: [16, 18, 16],
+    position: [15, 12, 15],
     target: [0, 0, 0],
-    minDistance: 8,
-    maxDistance: 90,
+    minDistance: 6,
+    maxDistance: 80,
     minPolarAngle: 0.2,
     maxPolarAngle: 1.45,
   },

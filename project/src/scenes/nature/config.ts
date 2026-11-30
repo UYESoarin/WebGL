@@ -6,18 +6,19 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const natureConfig: SceneConfig = {
   camera: {
-    position: [61, 68, 61],
-    target: [0, -4, 0],
-    minDistance: 14,
-    maxDistance: 130,
+    position: [37, 33, 37],
+    target: [0, -1.2, 0],
+    minDistance: 10,
+    maxDistance: 110,
     minPolarAngle: 0.2,
     maxPolarAngle: 1.45,
   },
   stage: {
-    halfSize: 40,
+    halfSize: 26,
     surfaceY: 0,
-    groundThickness: 1,
-    pedestalHeight: 18,
+    groundThickness: 2.8,
+    pedestalHeight: 4.5,
+    edgeSegments: 170,
     pedestalColor: '#171a1f',
     groundColor: '#2b3a22',
     cutColor: '#3a3327',

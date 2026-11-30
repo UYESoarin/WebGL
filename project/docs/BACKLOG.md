@@ -36,6 +36,8 @@
 ### A7. 展台「地表细节」与纯色阶段（用户反馈，2026-12-01）
 - 现状：按要求先只做**纯色**展台（底座 pedestalColor / 地表 groundColor / 剖面 cutColor 三个纯色），
   地表纹理、颗粒、湿润等细节留到后续。
+- [x] 修复「地表颜色空洞」：成因是展台在 `surfaceY` 处加了一块平顶兜底面，把河谷/沙丘低洼处盖成深色平板；
+  已移除该平面，并让侧壁沿边分段数与地形网格一致（`stage.edgeSegments`）避免透光细缝。
 - 目标：地表材质（沙/草/沥青贴图或程序化三平面映射）、剖面岩层纹理、底座倒角与接触阴影。
 - 接入点：`src/engine/diorama/DioramaBase.tsx`（`groundColor`/`cutColor` → 材质）、各场景地形模块的 `create*Geometry` 顶点色。
 

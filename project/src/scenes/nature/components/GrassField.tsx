@@ -13,7 +13,7 @@ interface GrassFieldProps {
   windSpeed: number
 }
 
-const BASE_COUNT = 4200
+const BASE_COUNT = 9000
 const SPREAD = 62
 
 /** 两片交叉四边形组成一株草，基部在 y=0（便于按高度做风动权重） */

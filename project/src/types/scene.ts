@@ -54,6 +54,11 @@ export interface SceneStageConfig {
   groundColor: string
   /** 地基截面色：略深，读得出「地下被切开」 */
   cutColor: string
+  /**
+   * 地基侧壁沿边的分段数：应与地形网格沿边的分段数一致，
+   * 否则侧壁上缘与地形边缘会错开、出现透光细缝。
+   */
+  edgeSegments?: number
 }
 
 /** 共享后处理配置（Bloom → 色彩 → 暗角），按场景覆写强度 */

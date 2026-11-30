@@ -1,24 +1,8 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import type { SceneStageConfig } from '../../types/scene'
 
-/** 每条边细分段数：20 段足够贴合地形轮廓，同时保持顶点数很低 */
-const EDGE_SEGMENTS = 20
-
-interface DioramaBaseProps {
-  /** 正方形半边长：底座与地基范围一致 */
-  halfSize: number
-  /** 地表基准高度（局部起伏都相对它） */
-  surfaceY: number
-  /** 地基切片厚度：保持很薄 */
-  groundThickness: number
-  /** 正方体底座高度 */
-  pedestalHeight: number
-  /** 底座纯色 */
-  pedestalColor: string
-  /** 地表纯色 */
-  groundColor: string
-  /** 地基截面色（略深） */
-  cutColor: string
+interface DioramaBaseProps extends SceneStageConfig {
   /**
    * 边界高度采样：给定时地基切片的上缘跟随地形轮廓，
    * 地形隆起处会多露出一段剖面；不给则平顶。
@@ -27,22 +11,22 @@ interface DioramaBaseProps {
 }
 
 /**
- * 地基切片侧壁：四条边各切 EDGE_SEGMENTS 段，
+ * 地基切片侧壁：四条边各切 `n` 段（n 应与地形网格沿边的分段数一致），
  * 上顶点 y = max(地形高度, surfaceY)，下顶点 y = 底座顶面。
  *
- * 这样「地表以下」的部分就是被底座切开的截面：平坦处只剩一层薄边，
- * 山体隆起处会自然露出一段剖面，而不是四周整体加厚（避免盆地感）。
+ * 为什么要与地形网格分段数一致：地形网格的边界顶点与这里采样点重合，
+ * 两者之间的连线就完全重合，接缝处不会出现一条透光的细缝。
  */
 function buildGroundSide(
   halfSize: number,
   surfaceY: number,
   groundBottom: number,
   silhouette: (x: number, z: number) => number,
+  n: number,
 ): THREE.BufferGeometry {
   const positions: number[] = []
   const normals: number[] = []
   const indices: number[] = []
-  const n = EDGE_SEGMENTS
 
   const edges: { from: [number, number]; to: [number, number]; normal: [number, number] }[] = [
     { from: [-halfSize, halfSize], to: [halfSize, halfSize], normal: [0, 1] },
@@ -84,12 +68,13 @@ function buildGroundSide(
 
 /**
  * 博物馆式展台（Phase 4 展示形态）：
- *   - 正方体底座：完整实心方块，纯色哑光，像博物馆的展台；
- *   - 地基切片：很薄的一层，上缘跟随地形轮廓，侧壁 = 被底座切开的剖面；
- *   - 地表顶面用纯色兜底（地形网格本身覆盖其上）。
  *
- * 这一版刻意只做「纯色形体」：先把空间关系、比例与相机构图定下来，
- * 材质与地表细节（凹凸/贴图/环境光）留到后续迭代。
+ *   实心正方体底座（pedestal） → 很薄的地基切片（ground slice） → 场景内容
+ *
+ * 地基切片的侧壁就是「被底座切开的剖面」：平地处只有一条薄边，
+ * 山体 / 礁脊隆起处才多露出一段。**不做平顶兜底面**——地形网格自己覆盖
+ * 整个正方形范围，多盖一层平板会把低洼处（河谷、沙丘凹陷）盖成一块
+ * 「颜色空洞」，所以这里只保留底座与侧壁。
  */
 export default function DioramaBase({
   halfSize,
@@ -99,38 +84,34 @@ export default function DioramaBase({
   pedestalColor,
   groundColor,
   cutColor,
+  edgeSegments = 96,
   silhouette,
 }: DioramaBaseProps) {
   const groundBottom = surfaceY - groundThickness
-  const groundTop = surfaceY
 
   const groundSideGeometry = useMemo(
-    () =>
-      buildGroundSide(halfSize, groundTop, groundBottom, silhouette ?? (() => surfaceY)),
-    [halfSize, groundTop, groundBottom, silhouette],
+    () => buildGroundSide(halfSize, surfaceY, groundBottom, silhouette ?? (() => surfaceY), edgeSegments),
+    [halfSize, surfaceY, groundBottom, silhouette, edgeSegments],
   )
 
   return (
     <group>
-      {/* 正方体底座 */}
-      <mesh position={[0, groundBottom - pedestalHeight / 2, 0]}>
+      {/* 实心正方体底座：顶面 = 地基底面，所以地表以下永远只是一条薄剖面 */}
+      <mesh position={[0, groundBottom - pedestalHeight / 2, 0]} receiveShadow>
         <boxGeometry args={[halfSize * 2, pedestalHeight, halfSize * 2]} />
         <meshStandardMaterial color={pedestalColor} roughness={0.82} metalness={0.06} />
       </mesh>
 
-      {/* 地基切片：侧壁（剖面）+ 顶面兜底 + 底面兜底 */}
+      {/* 地基切片侧壁：剖面（纯色，后续换岩层材质） */}
       <mesh geometry={groundSideGeometry}>
         <meshStandardMaterial color={cutColor} roughness={0.9} metalness={0.02} />
       </mesh>
 
-      <mesh position={[0, groundTop - 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      {/* 地表底色：放在地基底面高度，只用来堵住地形网格与侧壁之间可能出现的
+          极小缝隙，正常视角完全被地形网格遮住（不会形成「颜色空洞」） */}
+      <mesh position={[0, groundBottom + 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[halfSize * 2, halfSize * 2]} />
         <meshStandardMaterial color={groundColor} roughness={0.95} metalness={0} />
-      </mesh>
-
-      <mesh position={[0, groundBottom - 0.01, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[halfSize * 2, halfSize * 2]} />
-        <meshBasicMaterial color={cutColor} />
       </mesh>
     </group>
   )
