@@ -1422,3 +1422,68 @@ button {
 .param-panel.dragging .param-panel-head {
   cursor: grabbing;
 }
+
+
+/* ---------- 参数面板：统一左对齐（数值框保持右对齐） ---------- */
+.param-panel,
+.param-panel .param-panel-title,
+.param-panel .param-group,
+.param-panel .param-row,
+.param-panel .param-item,
+.param-panel .param-label,
+.param-panel .param-desc,
+.param-panel .param-select,
+.param-panel .param-panel-empty,
+.param-panel .param-panel-foot,
+.param-panel .param-panel-head {
+  text-align: left;
+}
+
+.param-panel .param-row {
+  align-items: stretch;
+}
+
+.param-panel .param-label {
+  justify-self: start;
+  align-self: flex-start;
+}
+
+.param-panel .param-number input,
+.param-panel .param-value {
+  text-align: right;
+}
+
+.param-panel .param-panel-actions {
+  margin-left: auto;
+}
+
+/* ---------- 统一滚动条（深色细条，覆盖默认白色滚动条） ---------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 180, 220, 0.38) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: rgba(120, 180, 220, 0.38);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 205, 240, 0.6);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}

@@ -140,10 +140,27 @@ export default function HUD() {
             ))}
           </div>
           <button
-            className={`hud-btn${debugEnabled ? ' active' : ''}`}
+            className={`hud-btn hud-btn-icon${debugEnabled ? ' active' : ''}`}
             onClick={() => setDebugEnabled(!debugEnabled)}
+            aria-label="参数面板（D）"
+            aria-pressed={debugEnabled}
+            title="参数面板（D）"
           >
-            参数 (D)
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h13M20 17h0" />
+              <circle cx="16" cy="7" r="2" />
+              <circle cx="10" cy="12" r="2" />
+              <circle cx="19" cy="17" r="2" />
+            </svg>
           </button>
         </div>
       </div>
