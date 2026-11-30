@@ -13,6 +13,21 @@ export const natureConfig: SceneConfig = {
     minPolarAngle: 0.2,
     maxPolarAngle: 1.45,
   },
+  stage: {
+    halfSize: 74,
+    top: -10,
+    bottom: -23,
+    layers: ['#4a463c', '#33302a', '#1d1b17'],
+    glowColor: '#6f8a52',
+    glow: 0.26,
+    caseEdges: true,
+  },
+  postfx: {
+    bloom: { intensity: 0.3, luminanceThreshold: 0.85, luminanceSmoothing: 0.25, radius: 0.6 },
+    vignette: 0.18,
+    contrast: 0.04,
+    clearColor: '#0a1219',
+  },
   params: [
     {
       key: 'timePreset',

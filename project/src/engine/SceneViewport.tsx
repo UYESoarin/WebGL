@@ -1,21 +1,25 @@
+import { useMemo } from 'react'
 import { Canvas } from '@react-three/fiber'
+import * as THREE from 'three'
 import type { ComponentType } from 'react'
 import { sceneRegistry } from '../app/sceneRegistry'
 import CameraController from './CameraController'
+import MetricsProbe from './MetricsProbe'
+import ScenePostFx from './fx/ScenePostFx'
 import type {
   Quality,
   SceneId,
+  SceneMetrics,
   SceneParamValues,
   SceneRuntimeProps,
 } from '../types/scene'
 
 /** 视口公共渲染设置（稳定引用，避免每次 render 重建触发 R3F 重应用） */
-const VIEWPORT_CAMERA = { fov: 50, near: 0.1, far: 300 }
+const VIEWPORT_CAMERA = { fov: 42, near: 0.1, far: 600 }
 const VIEWPORT_GL = {
   antialias: true,
   powerPreference: 'high-performance',
 } as const
-const VIEWPORT_DPR: [number, number] = [1, 2]
 
 interface SceneViewportProps {
   sceneId: SceneId
@@ -25,12 +29,17 @@ interface SceneViewportProps {
   params: SceneParamValues
   onReady: () => void
   onError: (error: Error) => void
+  onMetrics?: (metrics: SceneMetrics) => void
 }
 
 /**
  * 唯一共享 Canvas（plan §5.3 / FR-05）：四个场景复用同一个渲染视口。
- * 相机位置不在 Canvas 的 camera prop 上（避免被当作响应式 props 反复重置），
- * 统一由 CameraController 依据当前场景 config 设置。
+ *
+ * Phase 4 起它是「展览箱」的取景器：
+ *   - 相机位置不在 Canvas 的 camera prop 上（避免被当作响应式 props 反复重置），
+ *     统一由 CameraController 依据当前场景 config 设置；
+ *   - 展台由各场景自己渲染（需要地形高度做侧壁轮廓），这里只负责相机、
+ *     性能探针与共享后处理链。
  */
 export default function SceneViewport({
   sceneId,
@@ -40,27 +49,41 @@ export default function SceneViewport({
   params,
   onReady,
   onError,
+  onMetrics,
 }: SceneViewportProps) {
-  const config = sceneRegistry[sceneId].camera
+  const meta = sceneRegistry[sceneId]
+
+  // dpr 分档：低画质渲染分辨率降低，换取帧率稳定
+  const dpr = useMemo<[number, number]>(
+    () => (quality === 'low' ? [0.75, 1] : [1, 2]),
+    [quality],
+  )
 
   return (
     <Canvas
       className="scene-canvas"
-      dpr={VIEWPORT_DPR}
+      dpr={dpr}
       gl={VIEWPORT_GL}
       camera={VIEWPORT_CAMERA}
+      onCreated={({ gl }) => {
+        // 画布清屏色：场景没铺满的地方（太空）看到的是这个颜色
+        gl.setClearColor(new THREE.Color(meta.postfx.clearColor ?? '#05070c'), 1)
+      }}
     >
-      <CameraController config={config} />
+      <CameraController config={meta.camera} stageRadius={meta.stage.halfSize} />
+      <MetricsProbe onMetrics={onMetrics} />
       {SceneComponent && (
         <SceneComponent
           active
           quality={quality}
           debugEnabled={debugEnabled}
           params={params}
+          stage={meta.stage}
           onReady={onReady}
           onError={onError}
         />
       )}
+      <ScenePostFx config={meta.postfx} quality={quality} />
     </Canvas>
   )
 }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
-import { createNatureTerrain } from './terrain'
+import { createNatureTerrain, sampleHeight } from './terrain'
+import DioramaBase from '../../engine/diorama/DioramaBase'
 import SkyDome from './components/SkyDome'
 import GrassField from './components/GrassField'
 import Trees from './components/Trees'
@@ -56,7 +57,13 @@ function num(value: unknown, fallback: number): number {
  * 尚未实现（深化见 docs/effects/nature.md）：水面 Fresnel、域扭曲地形、
  * 阴影、远景 LOD、真实大气散射。
  */
-export default function NatureScene({ active, quality, params, onReady }: SceneRuntimeProps) {
+export default function NatureScene({
+  active,
+  quality,
+  params,
+  stage,
+  onReady,
+}: SceneRuntimeProps) {
   const preset = (params.timePreset === 'dawn' || params.timePreset === 'dusk'
     ? params.timePreset
     : 'noon') as TimePreset
@@ -73,7 +80,10 @@ export default function NatureScene({ active, quality, params, onReady }: SceneR
   )
   useSceneEnvironment(environment)
 
-  const terrainGeometry = useMemo(() => createNatureTerrain(), [])
+  const terrainGeometry = useMemo(
+    () => createNatureTerrain({ size: stage.halfSize * 2 }),
+    [stage.halfSize],
+  )
   useEffect(() => () => terrainGeometry.dispose(), [terrainGeometry])
 
   useEffect(() => {
@@ -84,6 +94,8 @@ export default function NatureScene({ active, quality, params, onReady }: SceneR
 
   return (
     <group>
+      <DioramaBase {...stage} silhouette={sampleHeight} />
+
       <ambientLight intensity={look.ambient} color="#dfeaf5" />
       <hemisphereLight args={['#cfe3f5', '#4a5a3a', look.ambient * 0.7]} />
       <directionalLight

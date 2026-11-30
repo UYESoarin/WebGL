@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type {
   Quality,
   SceneId,
+  SceneMetrics,
   SceneParamValue,
   SceneParamValues,
   SceneStatus,
@@ -24,6 +25,8 @@ interface SceneControllerState {
   error: Error | null
   /** 当前场景参数值（默认值来自 sceneRegistry[id].params） */
   params: SceneParamValues
+  /** 最近一次性能采样（约 2Hz 更新，供 HUD 显示） */
+  metrics: SceneMetrics | null
   /** 选择并进入场景：idle → loading（同时重置为该场景默认参数） */
   enterScene: (id: SceneId) => void
   /** 场景内容就绪：loading → active */
@@ -41,6 +44,8 @@ interface SceneControllerState {
   resetParams: () => void
   /** 调试/参数面板开关 */
   setDebugEnabled: (enabled: boolean) => void
+  /** 性能采样写入（MetricsProbe 约 2Hz 调用） */
+  setMetrics: (metrics: SceneMetrics) => void
 }
 
 export const useSceneController = create<SceneControllerState>()((set) => ({
@@ -50,6 +55,7 @@ export const useSceneController = create<SceneControllerState>()((set) => ({
   debugEnabled: false,
   error: null,
   params: {},
+  metrics: null,
 
   enterScene: (id) =>
     set({
@@ -57,6 +63,7 @@ export const useSceneController = create<SceneControllerState>()((set) => ({
       sceneId: id,
       error: null,
       params: defaultSceneParams(id),
+      metrics: null,
     }),
   markReady: () => set({ status: 'active' }),
   failScene: (error) => set({ status: 'error', error }),
@@ -69,4 +76,5 @@ export const useSceneController = create<SceneControllerState>()((set) => ({
   resetParams: () =>
     set((s) => (s.sceneId ? { params: defaultSceneParams(s.sceneId) } : {})),
   setDebugEnabled: (debugEnabled) => set({ debugEnabled }),
+  setMetrics: (metrics) => set({ metrics }),
 }))

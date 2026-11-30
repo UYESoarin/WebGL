@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
+import DioramaBase from '../../engine/diorama/DioramaBase'
+import { sampleSeabedHeight } from './terrain'
 import Seabed from './components/Seabed'
 import LightShafts from './components/LightShafts'
 import MarineSnow from './components/MarineSnow'
@@ -40,8 +42,17 @@ export default function UnderwaterScene({
   active,
   quality,
   params,
+  stage,
   onReady,
 }: SceneRuntimeProps) {
+  // 展台侧壁顶边沿海床轮廓（「把一段海床切下来放进展箱」的效果）
+  const silhouette = useMemo(
+    () =>
+      (x: number, z: number) =>
+        sampleSeabedHeight(x, z, { size: stage.halfSize * 2 }),
+    [stage.halfSize],
+  )
+  const seabedSize = stage.halfSize * 2
   const values = useMemo(
     () => ({
       fogDensity: num(params.fogDensity, 0.045),
@@ -76,6 +87,8 @@ export default function UnderwaterScene({
 
   return (
     <group>
+      <DioramaBase {...stage} silhouette={silhouette} />
+
       {/* 光照：水下以散射为主，环境光给底，平行光模拟穿透水面的主光 */}
       <ambientLight intensity={0.6} color="#8fd6ff" />
       <hemisphereLight args={['#c8f2ff', '#04202f', 0.55]} />
@@ -86,6 +99,7 @@ export default function UnderwaterScene({
         speed={values.causticsSpeed}
         scale={values.causticsScale}
         intensity={values.causticsIntensity}
+        size={seabedSize}
       />
 
       {/* 岩块：给海床提供前中远景的剪影层次（占位，后续可换为更精细模型） */}

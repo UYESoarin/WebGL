@@ -6,6 +6,8 @@ import { AVENUE_HALF, AVENUE_LENGTH } from '../layout'
 interface RoadsProps {
   active: boolean
   neonIntensity: number
+  /** 地面边长（与展台对齐，避免地面伸出展台之外） */
+  size?: number
 }
 
 /**
@@ -13,15 +15,15 @@ interface RoadsProps {
  * 地面用低 roughness + 较高 metalness 近似「雨后湿地」；车道线通过材质补丁的
  * 自发光项绘制（不需要贴图），并带流动脉冲。
  */
-export default function Roads({ active, neonIntensity }: RoadsProps) {
+export default function Roads({ active, neonIntensity, size = 260 }: RoadsProps) {
   const neonUniform = useMemo(() => ({ value: neonIntensity }), [])
   const timeUniform = useMemo(() => ({ value: 0 }), [])
 
   const groundGeometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(260, 260)
+    const g = new THREE.PlaneGeometry(size, size)
     g.rotateX(-Math.PI / 2)
     return g
-  }, [])
+  }, [size])
 
   const avenue = useMemo(() => {
     const geometry = new THREE.PlaneGeometry(AVENUE_HALF * 2, AVENUE_LENGTH)

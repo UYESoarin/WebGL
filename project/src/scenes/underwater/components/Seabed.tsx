@@ -12,6 +12,8 @@ interface SeabedProps {
   scale: number
   /** 焦散亮度 */
   intensity: number
+  /** 地形边长（与展台半边长对齐，默认 110） */
+  size?: number
 }
 
 /**
@@ -19,8 +21,8 @@ interface SeabedProps {
  * 地形几何一次性生成；焦散通过材质补丁注入，随时间前进（时间累加而非
  * `elapsedTime * speed`，这样改参数时图案不会跳变）。
  */
-export default function Seabed({ active, speed, scale, intensity }: SeabedProps) {
-  const geometry = useMemo(() => createSeabedGeometry(), [])
+export default function Seabed({ active, speed, scale, intensity, size }: SeabedProps) {
+  const geometry = useMemo(() => createSeabedGeometry({ size }), [size])
 
   const uniforms = useMemo<CausticsUniforms>(
     () => ({

@@ -6,6 +6,7 @@ import Buildings from './components/Buildings'
 import Roads from './components/Roads'
 import Traffic from './components/Traffic'
 import Rain from './components/Rain'
+import DioramaBase from '../../engine/diorama/DioramaBase'
 
 const SKY_DARK = '#04060d'
 const FOG_COLOR = '#121c2c'
@@ -28,7 +29,13 @@ function num(value: unknown, fallback: number): number {
  * 尚未实现（深化见 docs/effects/city.md）：Bloom 后处理、雨天屏幕水滴、
  * 真实反射探针、建筑模块 LOD。
  */
-export default function CityScene({ active, quality, params, onReady }: SceneRuntimeProps) {
+export default function CityScene({
+  active,
+  quality,
+  params,
+  stage,
+  onReady,
+}: SceneRuntimeProps) {
   const neonIntensity = num(params.neonIntensity, 1.2)
   const trafficSpeed = num(params.trafficSpeed, 1)
   const rainAmount = num(params.rainAmount, 0.45)
@@ -51,11 +58,17 @@ export default function CityScene({ active, quality, params, onReady }: SceneRun
 
   return (
     <group>
+      <DioramaBase {...stage} />
+
       <ambientLight intensity={0.34} color="#5b78a8" />
       <hemisphereLight args={['#2c3f63', '#05070c', 0.5]} />
       <directionalLight position={[26, 48, -18]} intensity={0.55} color="#9fc0ff" />
 
-      <Roads active={active} neonIntensity={neonIntensity} />
+      <Roads
+        active={active}
+        neonIntensity={neonIntensity}
+        size={stage.halfSize * 2}
+      />
       <Buildings buildings={layout.buildings} neonIntensity={neonIntensity} />
       <Traffic active={active} speed={trafficSpeed} count={trafficCount} />
       <Rain active={active} amount={rainAmountScaled} />

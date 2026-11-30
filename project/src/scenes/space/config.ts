@@ -13,6 +13,20 @@ export const spaceConfig: SceneConfig = {
     minPolarAngle: 0.35,
     maxPolarAngle: 1.4,
   },
+  stage: {
+    halfSize: 26,
+    top: -2.4,
+    bottom: -11,
+    layers: ['#1a1a26', '#10101a', '#07070d'],
+    glowColor: '#f0a53c',
+    glow: 0.4,
+    caseEdges: true,
+  },
+  postfx: {
+    bloom: { intensity: 0.7, luminanceThreshold: 0.5, luminanceSmoothing: 0.3, radius: 0.75 },
+    vignette: 0.3,
+    clearColor: '#010104',
+  },
   params: [
     {
       key: 'diskSpeed',

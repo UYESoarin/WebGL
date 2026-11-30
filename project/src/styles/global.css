@@ -714,3 +714,27 @@ button {
   font-size: 11px;
   line-height: 1.45;
 }
+
+/* ---------- Phase 4：性能探针（极简，Sprint E 再统一重做 UI） ---------- */
+.hud-perf {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 6;
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(8, 12, 18, 0.62);
+  backdrop-filter: blur(8px);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #9fb3c8;
+  pointer-events: none;
+}
+
+.hud-perf span:first-child {
+  color: #7ee0c8;
+}

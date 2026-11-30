@@ -1,0 +1,132 @@
+# Phase 4 开发计划（回退后的重构路线）
+
+> 基线：`master` @ `c06ae66`（2026-11-24 最终版，P1 骨架 + P2 四场景地基，构建通过 1.14 MB / 314 kB gzip）。
+> 11-30 的 diorama 全面重做已整体回退，快照保留在分支 `wip/1130-diorama`（`f419491`），仅作参考、不再合并。
+> 目标：按新需求（自然 / 水面 / 城市 / 太空 / 前端 / 展示形态 / 文档）做**精细但有取舍**的实现，宁少而精。
+
+---
+
+## 0. 总原则
+
+1. **共享展示契约优先**：所有场景统一正方形微缩底座（diorama）、统一相机与后处理、统一参数面板。场景只写"内容"，不各写一套相机/后处理。
+2. **数据流固定**：`SceneConfig.params`（默认值 + schema）→ zustand → `SceneRuntimeProps.params` → 场景组件 `useMemo` 解析 → uniform/实例属性 → shader。
+3. **性能预算**：high ≤ 70 draw calls / ≤ 300k tris / 1080p ≥ 55 fps；low 关 Bloom / 关反射 / 半分辨率 / 实例减半。每加一个效果，先问"几次 draw call、多少带宽"。
+4. **资源可替换**：程序化占位必须留"替换点"（geometry 变量、材质槽、贴图采样函数），便于后续按 `docs/RESOURCES.md` 换模型/贴图，不改场景结构。
+5. **每完成一个 sprint**：`npm run build` 通过 + `docs/PROGRESS.md` 记一行 + 一个 commit（可回滚）。
+
+---
+
+## 1. 需求 → 工作包映射
+
+| 需求 | 工作包 | 关键技术 |
+|---|---|---|
+| 1 自然景观 | B1–B6 | heightfield 地形（fBm + ridged + domain warp + 河流下切 + 道路 SDF 压平 + 崖壁台阶）、撒点 mask、松/枫/灌木/花海实例化、Gerstner 水面 + 平面反射 + 折射 + 泡沫、天空 + 面片云 + 云海、高度雾 + 屏幕空间体积光、远山剪影环 |
+| 2 水体 | B3 | Gerstner 波（顶点位移 + 解析法线）、平面反射 RT（半分辨率，低画质关闭）、深度差泡沫与岸线泡沫、折射采样扰动 |
+| 3 未来城市 | C1–C6 | 建筑形态库（板楼/退台/塔楼/圆柱/斜顶）+ 程序化表皮 shader、霓虹 emissive + Bloom + 局部光斑、CanvasTexture 广告牌、交通灯/车灯/探照灯、地面车道 + 空中全息道路 + 飞车、湿地面积水反射 + 波纹、雨 |
+| 4 太空 | D1–D3 | 星系天空盒（fbm 星云 + 星点 + 银河带）、史瓦西零测地线 raymarch（h² 守恒 + Verlet + 自适应步长）、扁椭圆盘面体积透射、fbm 尘埃、半径-温度渐变色、Bloom |
+| 5 前端 | E1–E4 | 参数卡（滑条 + 数值输入双向同步、区间提示、分组、半透明玻璃）、场景列表、首页可拖拽 3D 星球、加载/错误态 |
+| 6 展示形态 | A2–A5 | 正方形微缩底座（侧壁地层 + 顶面 + 底部光晕）、相机自由环绕盒装模型（不受原场景机位限制）、水面等介质裁剪在盒内 |
+| 7 文档 | F1–F3 | 每个效果：数据流（CPU→GPU）→ 公式/伪代码 → 代码锚点 → 参数 → 性能与陷阱；面向答辩 |
+
+---
+
+## 2. Sprint 划分（建议顺序，按视觉收益/依赖排序）
+
+### Sprint A：共享展示层（0.5 天）—— ✅ 已交付（2026-11-30，P4-02）
+
+> 实施与计划的两点差异：①后处理用 `@react-three/postprocessing` 内置效果（Bloom / BrightnessContrast / HueSaturation / Vignette）拼链，没有自写 Grade 着色器——内置效果已覆盖需求、少一套自定义 shader 维护成本，自定义调色留到 Sprint F 文档里作为「可替换点」；②展台由各场景自己渲染（`SceneRuntimeProps.stage`），因为侧壁轮廓需要地形高度采样函数（`sampleSeabedHeight` / `sampleHeight`），放在 SceneViewport 里会破坏「场景配置只是数据」的边界。
+
+| 项 | 内容 |
+|---|---|
+| A1 | 类型扩展：`ScenePostFxConfig`（bloom/vignette/grade/clearColor/glowSpots）、`SceneMetrics`、`SceneRuntimeProps.onMetrics?`、`SceneMeta.postfx/tags` |
+| A2 | `src/engine/diorama/DioramaBase.tsx`：正方形版（`shape:'square'`）侧壁 ShaderMaterial 地层（fBm 扰动、层间压暗、AO 渐变、顶缘高光）+ 底盖 + 底部径向光晕；`radius` 由各场景 config 给 |
+| A3 | 后处理：装 `@react-three/postprocessing` + `postprocessing`；`src/engine/fx/ScenePostFx.tsx`：Bloom → Grade（ACES + 对比 + 饱和 + 暗角 + 噪点 + 线性→sRGB）；low 档关 Bloom |
+| A4 | 相机：`CameraController` 改自由环绕（`minPolarAngle 0.12 / maxPolarAngle 1.5`、`minDistance/maxDistance` 由 box 包围球推导），0.9s 平滑回位；`cameraHandle` 供 HUD 用 |
+| A5 | `SceneViewport`：统一 fov 42、`onCreated` 设 clearColor、dpr 分档、接 `ScenePostFx`；`MetricsProbe` 采样 fps/draw/tri → store → HUD |
+| A6 | 四个现有场景套上 `DioramaBase` + 新相机/后处理，保证 build 通过（内容不动，只换外壳） |
+
+验收：四场景进入后都能看到正方形底座 + 统一色调；HUD 有 FPS/DRAW/TRI；low 档明显更省。
+
+### Sprint B：自然景观（1.5 天，视觉收益最大）
+| 项 | 内容 |
+|---|---|
+| B1 | `nature/terrain.ts` 重写：`sampleHeight(x,z)` = 环山 ridged + 主峰锥 + 河谷下切 + 道路 SDF 压平 + 崖壁台阶化（按坡度 clamp）；`createTerrainMesh()` 顶点色（草/岩/雪/沙/泥）+ 三平面细节噪声 |
+| B2 | 撒点：分层随机 + mask（坡度/高度/河距/道路距）→ `Rocks` / `Shrubs` / `GrassField` / `PineTrees` / `MapleTrees` / `FlowerField` 六个 InstancedMesh（共享几何 + 顶点风动，2–3 个 draw call/类） |
+| B3 | 水面：沿河道中心线生成条带 mesh，Gerstner 波（4 波，顶点位移 + 解析法线）、平面反射 RT（半分辨率，low 关）、折射（屏采扰动）、岸线泡沫（深度差）+ 波峰泡沫 |
+| B4 | 天空/云：SkyDome（天顶→地平线渐变 + 太阳盘 + Mie 晕 + 卷云 fBm）；面片云 billboard（fbm alpha + 受光 + 软边）；云海（2 层 billboard + 高度淡出） |
+| B5 | 大气：高度雾（shader 距离）+ 屏幕空间 god rays（低步数，low 关）+ 远山剪影环（低模 + 雾色） |
+| B6 | 参数：timePreset / cloudAmount / fogDensity / windStrength / vegetationDensity / waterQuality |
+
+验收：近景草树、中景河谷水、远景环山与云海三层清晰；水面能映出天空且低画质不崩；帧率达标。
+
+### Sprint C：未来城市（1 天）
+| 项 | 内容 |
+|---|---|
+| C1 | 建筑形态库：板楼 / 退台 / 塔楼 / 圆柱 / 斜顶 5 类，程序化组合；表皮 shader（窗格 / 幕墙反射 / 楼层线 / 顶部设备灯） |
+| C2 | 夜景灯：emissive + Bloom + 局部光斑（GlowSpots）；3–4 个 pointLight 做近景照亮；探照灯（cone + additive） |
+| C3 | 广告牌：CanvasTexture 程序化（文字/色块/渐变）+ emissive；店面灯带 + 交通灯 + 街灯 |
+| C4 | 湿地面积水：roughness 补丁 + 波纹 normal 动画 + 反射（high 档平面反射 RT，low 档用环境近似） |
+| C5 | 交通：地面车道车流（曲线 + 车灯）+ 空中全息道路（半透明壳体 + 流动纹理）+ 飞车（沿空中曲线） |
+| C6 | 雨（GPU 点精灵竖线 + 距离淡出）+ 参数（neonIntensity/wetness/trafficSpeed/rainAmount/fogDensity/bloom） |
+
+验收：夜景层次（远楼剪影/中景霓虹/近景湿地反射）成立；空中道路与飞车可辨；湿地面能映霓虹。
+
+### Sprint D：太空（0.5 天）
+| 项 | 内容 |
+|---|---|
+| D1 | 星系天空盒：fbm 星云 + 三层星点 + 银河带（全屏 shader 或大球壳） |
+| D2 | 黑洞：史瓦西零测地线 raymarch（h² 守恒 + 速度 Verlet + 自适应步长 + 多次穿盘），扁椭圆盘面体积透射 + 半径-温度渐变色 + fbm 尘埃 + Doppler |
+| D3 | Bloom + 参数（diskInner/diskOuter/diskTemp/spin/stepQuality/exposure） |
+
+验收：能看到引力透镜弯曲与盘的二次像；低画质步数下降但形状不破。
+
+### Sprint E：前端（0.5 天）
+| 项 | 内容 |
+|---|---|
+| E1 | 参数卡：滑条 + 数值输入双向同步、区间/单位提示、分组标题、左右对齐、半透明玻璃 + 细边框 |
+| E2 | 场景列表：缩略图 + 技术标签 + 一句话原理；卡片 hover 反馈 |
+| E3 | 首页可拖拽 3D 星球（独立轻量 Canvas，程序化噪声球 + 拖拽旋转 + 自动缓慢自转） |
+| E4 | 加载骨架屏、错误覆盖层、快捷键提示统一 |
+
+### Sprint F：文档与答辩（0.5 天）
+| 项 | 内容 |
+|---|---|
+| F1 | `docs/effects/{nature,water,city,space,underwater}.md`：每效果「数据流 → 公式/伪代码 → 代码锚点 → 参数 → 性能/陷阱」，面向 shader 开发者 |
+| F2 | `docs/ARCHITECTURE.md`：React → zustand → R3F → three → shader 全链路数据流与状态机 |
+| F3 | 验收清单 + 性能基线表 + 回退点（commit 列表） |
+
+---
+
+## 3. 时间不够时的取舍（优先级从高到低）
+
+1. 自然：地形 + 水面 + 云海（保住"错落山峰 + 云海 + 水"三个主视觉）
+2. 城市：建筑 + 霓虹 + 湿地积水（砍：空中道路→只留 2 条 + 少量飞车）
+3. 太空：黑洞 raymarch + Bloom（砍：fbm 尘埃细节，降步数）
+4. 自然：体积光（改用屏幕空间 god rays 单 pass）
+5. 首页 3D 星球（退化为 CSS 3D 旋转球，省一个 Canvas）
+6. 参数卡动画细节
+
+**不可砍**：正方形底座与统一相机、四场景可进入/返回/互切、低画质档可用、build 通过、文档核心章节。
+
+---
+
+## 4. 资源替换点（对应 `docs/RESOURCES.md`）
+
+| 现在 | 替换为 | 接入点 |
+|---|---|---|
+| 松/枫/灌木锥体 | R? 低模树 GLB | `nature/components/PineTrees.tsx` 的 geometry 变量 |
+| 岩石 icosahedron | R5/R8 岩石模型 | `nature/components/Rocks.tsx`、`underwater/components` 同名组件 |
+| 鱼锥体 | R1 鱼 GLB | `underwater/components/FishSchool.tsx` |
+| 程序焦散 | R2 焦散贴图 | `underwater/shaders/caustics.ts` 的 `view_causticLayer` |
+| 渐变天空 | R10 天空 HDR | `nature/components/SkyDome.tsx`（保留程序化 fallback） |
+| 车身 Box | R12 车辆 GLB | `city/components/Traffic.tsx` |
+| 行星噪声球 | R? 行星贴图 | `components/home/...` |
+
+---
+
+## 5. 风险
+
+- **浏览器验证只能靠用户截图**（沙箱禁止启动浏览器）：每个 sprint 结束需用户看一眼，避免"改完才发现黑屏/全白"。
+- **平面反射成本高**：每个水面一次场景重绘，必须在 low 档关闭，且 high 档只允许 1 个反射面。
+- **体积光/体积雾步数**：移动端/集显可能掉帧，必须做画质档。
+- **回退后代码量与 11-30 快照有重叠**：`wip/1130-diorama` 中的 diorama/fx/blackHole 等实现可作为参考，但接口按本计划重写（不直接 cherry-pick，避免再次绑定旧类型）。

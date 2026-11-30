@@ -13,6 +13,21 @@ export const cityConfig: SceneConfig = {
     minPolarAngle: 0.15,
     maxPolarAngle: 1.5,
   },
+  stage: {
+    halfSize: 82,
+    top: 0,
+    bottom: -14,
+    layers: ['#1b2330', '#121924', '#090d14'],
+    glowColor: '#3b6ea8',
+    glow: 0.3,
+    caseEdges: true,
+  },
+  postfx: {
+    bloom: { intensity: 0.85, luminanceThreshold: 0.55, luminanceSmoothing: 0.35, radius: 0.8 },
+    vignette: 0.26,
+    saturation: 0.1,
+    clearColor: '#04060d',
+  },
   params: [
     {
       key: 'neonIntensity',

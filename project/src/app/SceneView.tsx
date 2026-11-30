@@ -22,6 +22,7 @@ export default function SceneView() {
   const markReady = useSceneController((s) => s.markReady)
   const failScene = useSceneController((s) => s.failScene)
   const exitToSelector = useSceneController((s) => s.exitToSelector)
+  const setMetrics = useSceneController((s) => s.setMetrics)
 
   const [SceneComponent, setSceneComponent] = useState<
     ComponentType<SceneRuntimeProps> | null
@@ -85,6 +86,7 @@ export default function SceneView() {
           params={params}
           onReady={markReady}
           onError={failScene}
+          onMetrics={setMetrics}
         />
       </ErrorBoundary>
 

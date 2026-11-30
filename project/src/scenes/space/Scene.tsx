@@ -5,6 +5,7 @@ import StarField from './components/StarField'
 import Nebula from './components/Nebula'
 import AccretionDisk from './components/AccretionDisk'
 import BlackHoleCore from './components/BlackHoleCore'
+import DioramaBase from '../../engine/diorama/DioramaBase'
 
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
@@ -22,7 +23,13 @@ function num(value: unknown, fallback: number): number {
  *
  * 尚未实现（深化见 docs/effects/space.md）：屏幕空间引力透镜、喷流、星尘 GPU 粒子。
  */
-export default function SpaceScene({ active, quality, params, onReady }: SceneRuntimeProps) {
+export default function SpaceScene({
+  active,
+  quality,
+  params,
+  stage,
+  onReady,
+}: SceneRuntimeProps) {
   const diskSpeed = num(params.diskSpeed, 0.8)
   const diskIntensity = num(params.diskIntensity, 1)
   const starDensity = num(params.starDensity, 1)
@@ -39,6 +46,8 @@ export default function SpaceScene({ active, quality, params, onReady }: SceneRu
 
   return (
     <group>
+      <DioramaBase {...stage} />
+
       <ambientLight intensity={0.06} color="#8899ff" />
       {/* 提供极弱的定向光，让黑洞球体边缘有轮廓，但核心仍是纯黑 */}
       <directionalLight position={[6, 10, 8]} intensity={0.35} color="#bcd0ff" />

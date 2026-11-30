@@ -13,6 +13,7 @@ export default function HUD() {
   const params = useSceneController((s) => s.params)
   const setParam = useSceneController((s) => s.setParam)
   const resetParams = useSceneController((s) => s.resetParams)
+  const metrics = useSceneController((s) => s.metrics)
   const [switcherOpen, setSwitcherOpen] = useState(false)
 
   const meta = sceneId ? sceneRegistry[sceneId] : null
@@ -24,7 +25,7 @@ export default function HUD() {
       const tag = (e.target as HTMLElement | null)?.tagName ?? ''
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return
       const key = e.key.toLowerCase()
-      if (key === 'r') resetCamera(meta.camera)
+      if (key === 'r') resetCamera()
       if (key === 'd') setDebugEnabled(!useSceneController.getState().debugEnabled)
     }
     window.addEventListener('keydown', onKey)
@@ -50,7 +51,7 @@ export default function HUD() {
           >
             切换场景
           </button>
-          <button className="hud-btn" onClick={() => resetCamera(meta.camera)}>
+          <button className="hud-btn" onClick={() => resetCamera()}>
             重置视角 (R)
           </button>
           <button
@@ -76,6 +77,14 @@ export default function HUD() {
               {s.title}
             </button>
           ))}
+        </div>
+      )}
+
+      {metrics && (
+        <div className="hud-perf" title="性能采样（约 2Hz）">
+          <span>{metrics.fps} FPS</span>
+          <span>DRAW {metrics.drawCalls}</span>
+          <span>TRI {Math.round(metrics.triangles / 1000)}k</span>
         </div>
       )}
 

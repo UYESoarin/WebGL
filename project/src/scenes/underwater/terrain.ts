@@ -59,6 +59,35 @@ export interface SeabedOptions {
   rimHeight?: number
 }
 
+/**
+ * 海床高度采样（CPU 侧唯一实现）。
+ * 地形网格与展台侧壁轮廓（DioramaBase 的 silhouette）都调用它，保证
+ * 「地形边缘」与「展台剖面上缘」严丝合缝，不会出现缝隙或穿插。
+ */
+export function sampleSeabedHeight(
+  x: number,
+  z: number,
+  { size = 110, baseHeight = -3.4, amplitude = 2.4, rimHeight = 9 }: SeabedOptions = {},
+): number {
+  // 1) 沙丘：低频大起伏 + 高频细纹（fBm）
+  const dunes = (fbm(x * 0.035, z * 0.035, 4) - 0.45) * amplitude * 2
+  // 2) 细沙波纹：只有几厘米级起伏，增强近景质感
+  const ripples = (valueNoise(x * 1.6, z * 1.6) - 0.5) * 0.06
+
+  // 3) 边缘抬升：半径超过 rimStart 后平滑升起，形成地形围墙
+  const half = size / 2
+  const rimStart = half * 0.52
+  const rimEnd = half * 0.98
+  const radius = Math.sqrt(x * x + z * z)
+  const rimT = THREE.MathUtils.clamp((radius - rimStart) / (rimEnd - rimStart), 0, 1)
+  const rim = rimT * rimT * rimHeight
+
+  // 4) 中心下压一点，让镜头前方形成「海沟」层次
+  const basin = -0.6 * Math.exp(-(x * x + z * z) / 320)
+
+  return baseHeight + dunes + ripples + rim + basin
+}
+
 export function createSeabedGeometry({
   size = 110,
   segments = 128,
@@ -70,28 +99,12 @@ export function createSeabedGeometry({
   geometry.rotateX(-Math.PI / 2)
 
   const position = geometry.attributes.position
-  const half = size / 2
-  const rimStart = half * 0.52
-  const rimEnd = half * 0.98
+  const options: SeabedOptions = { size, baseHeight, amplitude, rimHeight }
 
   for (let i = 0; i < position.count; i += 1) {
     const x = position.getX(i)
     const z = position.getZ(i)
-
-    // 1) 沙丘：低频大起伏 + 高频细纹（fBm）
-    const dunes = (fbm(x * 0.035, z * 0.035, 4) - 0.45) * amplitude * 2
-    // 2) 细沙波纹：只有几厘米级起伏，增强近景质感
-    const ripples = (valueNoise(x * 1.6, z * 1.6) - 0.5) * 0.06
-
-    // 3) 边缘抬升：半径超过 rimStart 后平滑升起
-    const radius = Math.sqrt(x * x + z * z)
-    const rimT = THREE.MathUtils.clamp((radius - rimStart) / (rimEnd - rimStart), 0, 1)
-    const rim = rimT * rimT * rimHeight
-
-    // 中心下压一点，让镜头前方形成「海沟」层次
-    const basin = -0.6 * Math.exp(-(x * x + z * z) / 320)
-
-    position.setY(i, baseHeight + dunes + ripples + rim + basin)
+    position.setY(i, sampleSeabedHeight(x, z, options))
   }
 
   position.needsUpdate = true

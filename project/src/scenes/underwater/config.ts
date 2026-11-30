@@ -14,6 +14,21 @@ export const underwaterConfig: SceneConfig = {
     minPolarAngle: 0.1,
     maxPolarAngle: 1.5,
   },
+  stage: {
+    halfSize: 52,
+    top: -6.6,
+    bottom: -18,
+    layers: ['#2a5a66', '#1c4149', '#0f262c'],
+    glowColor: '#2b8ba6',
+    glow: 0.34,
+    caseEdges: true,
+  },
+  postfx: {
+    bloom: { intensity: 0.55, luminanceThreshold: 0.62, luminanceSmoothing: 0.3, radius: 0.7 },
+    vignette: 0.22,
+    saturation: 0.06,
+    clearColor: '#02121c',
+  },
   params: [
     {
       key: 'fishMode',
