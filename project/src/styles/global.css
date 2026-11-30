@@ -845,17 +845,9 @@ button {
   pointer-events: none;
 }
 
-/* 透明拖拽层：接管指针事件，避免 canvas 合成层裁剪/命中问题 */
-.hero-planet-drag {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  cursor: grab;
-  touch-action: none;
-}
-
-.hero-planet-drag:active {
-  cursor: grabbing;
+/* 星球为纯自转装饰，不接管任何指针事件 */
+.hero-planet canvas {
+  cursor: default;
 }
 
 /* ---------- Sprint E：场景卡片补充 ---------- */

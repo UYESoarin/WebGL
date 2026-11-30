@@ -46,6 +46,7 @@
 | 2026-12-01 | P4-E4 | 开发期 GLSL 校验 | `scripts/check-glsl.mjs`：模板插值展开 + glsl-parser 语法解析 + vec3→vec2 维度启发式；接入 `npm run check` | Done | `scripts/check-glsl.mjs`、`package.json` |
 | 2026-12-01 | P4-E5 | 首页星球与参数面板修订 | 星球改纯球体 + 顶层透明拖拽层（指针捕获/惯性/自转，去掉 canvas 圆角裁剪）；参数面板文字统一左对齐、数值槽移到滑条右侧同一行、滑条拖拽点改为竖线 | Done | `components/home/HeroPlanet.tsx`、`components/scene/SceneParamPanel.tsx`、`styles/global.css` |
 | 2026-12-01 | P4-E6 | 场景卡片改版 | 预览图铺满整卡（object-fit cover + hover 微缩放），底部渐变压层只留序号/标题/副标题/进入按钮；删除技术标签、描述文字与快捷键提示；轨道箭头改圆形按钮 | Done | `components/home/SceneCard.tsx`、`styles/global.css` |
+| 2026-12-01 | P4-E7 | 首页星球修订 | 相机后退到 4.3 / fov 30 让球完整入画（此前球张角大于半视角被画布裁成八角形）；撤销拖拽层改纯自转；新增 1024×512 程序化等距圆柱贴图（fBm 大陆/浅滩/冰盖/纬向云带，CanvasTexture，无外部资源） | Done | `components/home/HeroPlanet.tsx`、`styles/global.css` |
 
 ## 当前可运行状态
 - 启动命令：`npm run dev`（开发）、`npm run build`（类型检查 + 构建）、`npm run preview`（生产包）
