@@ -8,6 +8,9 @@ import Traffic from './components/Traffic'
 import Rain from './components/Rain'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 
+/** 内容作者尺度（街区范围半径 ≈ 78）：内容整体按 halfSize / AUTHORED_HALF 缩放 */
+const AUTHORED_HALF = 78
+
 const SKY_DARK = '#04060d'
 const FOG_COLOR = '#121c2c'
 
@@ -39,8 +42,10 @@ export default function CityScene({
   const neonIntensity = num(params.neonIntensity, 1.2)
   const trafficSpeed = num(params.trafficSpeed, 1)
   const rainAmount = num(params.rainAmount, 0.45)
-  const fogDensity = num(params.fogDensity, 0.013)
+  const fogDensity = num(params.fogDensity, 0.005)
 
+  const stageHalf = stage?.halfSize ?? AUTHORED_HALF
+  const k = stageHalf / AUTHORED_HALF
   const layout = useMemo(() => createCityLayout(), [])
 
   const environment = useMemo(
@@ -58,20 +63,22 @@ export default function CityScene({
 
   return (
     <group>
-      <DioramaBase {...stage} />
+      {stage && <DioramaBase {...stage} />}
 
       <ambientLight intensity={0.34} color="#5b78a8" />
       <hemisphereLight args={['#2c3f63', '#05070c', 0.5]} />
       <directionalLight position={[26, 48, -18]} intensity={0.55} color="#9fc0ff" />
 
-      <Roads
-        active={active}
-        neonIntensity={neonIntensity}
-        size={stage.halfSize * 2}
-      />
-      <Buildings buildings={layout.buildings} neonIntensity={neonIntensity} />
-      <Traffic active={active} speed={trafficSpeed} count={trafficCount} />
-      <Rain active={active} amount={rainAmountScaled} />
+      <group scale={k}>
+        <Roads
+          active={active}
+          neonIntensity={neonIntensity}
+          size={AUTHORED_HALF * 2}
+        />
+        <Buildings buildings={layout.buildings} neonIntensity={neonIntensity} />
+        <Traffic active={active} speed={trafficSpeed} count={trafficCount} />
+        <Rain active={active} amount={rainAmountScaled} />
+      </group>
     </group>
   )
 }

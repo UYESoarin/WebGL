@@ -45,6 +45,19 @@
 | A5 | `SceneViewport`：统一 fov 42、`onCreated` 设 clearColor、dpr 分档、接 `ScenePostFx`；`MetricsProbe` 采样 fps/draw/tri → store → HUD |
 | A6 | 四个现有场景套上 `DioramaBase` + 新相机/后处理，保证 build 通过（内容不动，只换外壳） |
 
+#### A' 修订（2026-11-30 第二次，按用户反馈 m02130）
+
+用户要求：太空不要底座；底座偏大、画面不够紧凑，且雾效会吃掉底座；底座要像模型展示台——**一层展示平台 + 平台上再放很薄的场景底座**；相机到主体距离拉大；整体是「把玩手办模型」的感觉。
+
+| 项 | 改动 |
+|---|---|
+| A'1 | `SceneStageConfig` 改为 `{halfSize, top, bottom, platformMargin, platformHeight, layers, glowColor?, glow?}`；删掉 `caseEdges`（不再画玻璃展箱棱线） |
+| A'2 | `DioramaBase` 改为两层：上层「场景底座」= 很薄的切片（`top-bottom` 约 1.8–2.6），侧壁 = 地层剖面、顶边随地形轮廓；下层「展示平台」= 略宽的薄方板（四棱柱微收底 + 顶面一圈极淡棱线），下方一圈加法光晕托起整件展品 |
+| A'3 | `stage` 变为可选；太空不设底座（`spaceConfig` 无 `stage`，`SpaceScene` 不渲染底座），其余三场景保留 |
+| A'4 | **内容整体缩放**：每个场景声明作者尺度 `AUTHORED_HALF`（水下 55 / 自然 85 / 城市 78），`k = halfSize / AUTHORED_HALF`，内容包进 `<group scale={k}>`；底座轮廓采样用 `k * sample(x/k, z/k)` 包装，保证切片与内容严丝合缝。水下 `causticsScale` 反向补偿 `/k`，保持焦散密度观感不变 |
+| A'5 | 展台尺寸收紧：水下 33、自然 44、城市 42（原 52/74/82），切片厚度压到 1.8–2.6；相机推到「整件展品大致铺满画面」的距离（约 1.5×halfSize，俯 20°/方位 35°） |
+| A'6 | 雾密度按新相机距离重标定（FogExp2：默认相机距离上远景衰减约 0.6–0.75）：水下 0.008、自然 0.005、城市 0.005；参数面板 range/step 同步 |
+
 验收：四场景进入后都能看到正方形底座 + 统一色调；HUD 有 FPS/DRAW/TRI；low 档明显更省。
 
 ### Sprint B：自然景观（1.5 天，视觉收益最大）

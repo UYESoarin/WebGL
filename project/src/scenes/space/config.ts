@@ -6,21 +6,13 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const spaceConfig: SceneConfig = {
   camera: {
-    position: [0, 4.2, 15],
+    // 太空不设底座：相机以黑洞为中心（距离比原来更远，便于从整体观察）
+    position: [0, 9, 34],
     target: [0, 0, 0],
-    minDistance: 5,
-    maxDistance: 40,
-    minPolarAngle: 0.35,
-    maxPolarAngle: 1.4,
-  },
-  stage: {
-    halfSize: 26,
-    top: -2.4,
-    bottom: -11,
-    layers: ['#1a1a26', '#10101a', '#07070d'],
-    glowColor: '#f0a53c',
-    glow: 0.4,
-    caseEdges: true,
+    minDistance: 6,
+    maxDistance: 80,
+    minPolarAngle: 0.2,
+    maxPolarAngle: 1.45,
   },
   postfx: {
     bloom: { intensity: 0.7, luminanceThreshold: 0.5, luminanceSmoothing: 0.3, radius: 0.75 },

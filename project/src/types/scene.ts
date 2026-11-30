@@ -32,24 +32,28 @@ export interface SceneCameraConfig {
 }
 
 /**
- * 展台配置（Phase 4 展示形态）：把每个场景当成「展览馆里的一座正方形展箱」。
- * 内容放在 `top` 之上，侧壁显示地层剖面，底部有光晕。
+ * 展台配置（Phase 4 展示形态）：把手办模型式的两层结构写进类型——
+ *   - 下层「展示平台」：薄而略宽的方板（手办底座），不跟随地形；
+ *   - 上层「场景底座」：从 top 切到 bottom 的薄片，侧壁显示地层剖面，
+ *     顶边可由地形高度采样跟随轮廓（山体被切开展示的截面）。
  */
 export interface SceneStageConfig {
-  /** 正方形半边长（世界单位），底座占 [−halfSize, +halfSize]² */
+  /** 场景底座正方形半边长（世界单位）：内容按此尺寸缩放后刚好落上去 */
   halfSize: number
-  /** 底座顶面 y（内容以它为准放置） */
+  /** 场景底座顶面 y（地形最低点附近） */
   top: number
-  /** 底座底面 y */
+  /** 场景底座底面 y；与 top 的差就是「切片厚度」，应保持很薄 */
   bottom: number
-  /** 侧壁地层三色（上 → 下） */
+  /** 展示平台比场景底座宽出的边距 */
+  platformMargin: number
+  /** 展示平台厚度 */
+  platformHeight: number
+  /** 场景底座侧壁地层三色（上 → 下） */
   layers: [string, string, string]
-  /** 底部光晕颜色 */
+  /** 平台底部光晕颜色 */
   glowColor?: string
-  /** 底部光晕强度（0 关闭） */
+  /** 平台底部光晕强度（0 关闭） */
   glow?: number
-  /** 是否画出极淡的展箱棱线（12 条边） */
-  caseEdges?: boolean
 }
 
 /** 共享后处理配置（Bloom → 色彩 → 暗角），按场景覆写强度 */
@@ -82,8 +86,8 @@ export interface SceneRuntimeProps {
   debugEnabled: boolean
   /** 场景参数当前值（由 HUD 参数面板写入，默认值来自各场景 config.params） */
   params: SceneParamValues
-  /** 展台（正方形底座）规格：由 SceneViewport 从 meta 传入，场景据此渲染底座 */
-  stage: SceneStageConfig
+  /** 展台规格：太空这类无底座的场景为 undefined */
+  stage?: SceneStageConfig
   /** 场景内容就绪后回调，驱动 entering→active */
   onReady?: () => void
   /** 场景内部错误上报 */
@@ -107,8 +111,8 @@ export interface SceneMeta {
   /** 主题色 */
   accent: string
   camera: SceneCameraConfig
-  /** 展台（正方形底座）规格 */
-  stage: SceneStageConfig
+  /** 展台规格；无底座场景（太空）可省略 */
+  stage?: SceneStageConfig
   /** 共享后处理强度 */
   postfx: ScenePostFxConfig
   /** 场景参数 schema（HUD 参数面板据此渲染控件） */
@@ -145,8 +149,8 @@ export interface SceneParamSchema {
 /** 每个场景 config 的导出契约（instruction/07 §17.3） */
 export interface SceneConfig {
   camera: SceneCameraConfig
-  /** 展台规格：统一由 SceneViewport 渲染，场景内容按它放置 */
-  stage: SceneStageConfig
+  /** 展台规格：无底座场景（太空）可省略 */
+  stage?: SceneStageConfig
   /** 后处理强度：统一由 SceneViewport 应用 */
   postfx: ScenePostFxConfig
   /** 每场景 ≥2 项（plan §7 验收）；无参数时可留空数组 */

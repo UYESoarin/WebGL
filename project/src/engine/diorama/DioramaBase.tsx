@@ -6,27 +6,27 @@ import { NOISE_GLSL } from '../shaders/noise'
 const EDGE_SEGMENTS = 20
 
 interface DioramaBaseProps {
-  /** 正方形半边长 */
+  /** 场景底座正方形半边长（内容按它缩放） */
   halfSize: number
-  /** 底座顶面 y（内容以此为准放置） */
+  /** 场景底座顶面 y（地形最低点附近） */
   top: number
-  /** 底座底面 y */
+  /** 场景底座底面 y；与 top 的差就是「切片厚度」，保持很薄 */
   bottom: number
-  /** 侧壁地层三色（上 → 下） */
+  /** 展示平台比场景底座宽出的边距 */
+  platformMargin: number
+  /** 展示平台厚度 */
+  platformHeight: number
+  /** 场景底座侧壁地层三色（上 → 下） */
   layers: [string, string, string]
   /**
    * 边界高度采样：给定时侧壁顶边跟随地形轮廓（山体被「切」开展示的剖面感），
-   * 不给则平顶（城市/太空这类平面展台）。
+   * 不给则平顶（城市 / 太空这类平面展台）。
    */
   silhouette?: (x: number, z: number) => number
   /** 底部光晕强度，0 关闭 */
   glow?: number
-  /** 底部光晕颜色（默认取顶层地层色） */
+  /** 平台光晕 / 棱线颜色（默认取顶层地层色） */
   glowColor?: string
-  /** 是否画出极淡的展箱棱线 */
-  caseEdges?: boolean
-  /** 展箱棱线高度（相对 top 向上） */
-  caseHeight?: number
 }
 
 const STRATA_VERTEX = /* glsl */ `
@@ -77,8 +77,8 @@ void main() {
   float streak = view_noise(vec2((vWorldPos.x + vWorldPos.z) * 0.9, vWorldPos.y * 0.12));
   col *= 0.86 + grain * 0.16 + streak * 0.12;
 
-  // 越靠下越暗（模拟展柜内部环境遮蔽）
-  float ao = mix(0.24, 1.0, pow(t, 1.35));
+  // 越靠下越暗（模拟展示台内部环境遮蔽）
+  float ao = mix(0.30, 1.0, pow(t, 1.35));
   col *= ao;
 
   // 顶缘一道极淡的亮边，把「内容」与「展台」分开
@@ -87,7 +87,7 @@ void main() {
   // 固定主光方向的一点方向性明暗（展台不参与场景灯光，保证四个场景观感一致）
   vec3 lightDir = normalize(uLightDir);
   float ndl = clamp(dot(normalize(vWorldNormal), lightDir), 0.0, 1.0);
-  col *= 0.72 + ndl * 0.38;
+  col *= 0.74 + ndl * 0.34;
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -171,11 +171,32 @@ function buildSkirtGeometry(
   return geometry
 }
 
+/** 展示平台顶面 / 底面方框线，用于勾出平台的硬边（很淡的一条亮线） */
+function buildPlatformRim(halfWidth: number, y: number, inset = 0): THREE.BufferGeometry {
+  const s = halfWidth - inset
+  const corners: [number, number][] = [
+    [-s, -s],
+    [s, -s],
+    [s, s],
+    [-s, s],
+  ]
+  const pts: number[] = []
+  for (let i = 0; i < 4; i += 1) {
+    const a = corners[i]
+    const b = corners[(i + 1) % 4]
+    pts.push(a[0], y, a[1], b[0], y, b[1])
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+  return geometry
+}
+
 /**
- * 展览箱展台（Phase 4 展示形态）：
- *   - 正方形底座，侧壁显示地层剖面（三层 + 沉积暗线 + 颗粒 + 竖向冲刷纹）
- *   - 底部一圈加法光晕，把展台从背景里「托」出来
- *   - 可选极淡的展箱棱线（12 条边），提示「这是一件被罩起来的展品」
+ * 手办式双层展台（Phase 4 展示形态）：
+ *   - 下层「展示平台」：薄而略宽的方板（微收底 + 平直硬边 + 一圈很淡的棱线），
+ *     像手办底座的亚克力台面，不参与地形；
+ *   - 上层「场景底座」：很薄的切片，侧壁是地层剖面，顶边跟随地形轮廓（山体被切开）；
+ *   - 平台底部一圈加法光晕，把整件展品从背景里「托」起来。
  *
  * 展台不使用场景灯光（固定主光近似），保证四个场景的底座观感统一；
  * 内容仍按各自灯光渲染。
@@ -184,12 +205,12 @@ export default function DioramaBase({
   halfSize,
   top,
   bottom,
+  platformMargin,
+  platformHeight,
   layers,
   silhouette,
   glow = 0.28,
   glowColor,
-  caseEdges = true,
-  caseHeight,
 }: DioramaBaseProps) {
   const skirtGeometry = useMemo(
     () => buildSkirtGeometry(halfSize, top, bottom, silhouette ?? (() => top)),
@@ -222,7 +243,7 @@ export default function DioramaBase({
         uSeed: { value: 0.37 },
       },
     })
-    // 只在尺寸/配色变化时重建材质（uniform 里的 topMax 也跟着 geometry 更新）
+    // 只在尺寸 / 配色变化时重建材质（uniform 里的 topMax 也跟着 geometry 更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layers[0], layers[1], layers[2], bottom, topMax])
 
@@ -242,64 +263,60 @@ export default function DioramaBase({
     [glowColor, layers, glow],
   )
 
-  const caseLines = useMemo(() => {
-    if (!caseEdges) return null
-    const h = caseHeight ?? Math.max(halfSize * 0.42, (top - bottom) * 0.9)
-    const y0 = top
-    const y1 = top + h
-    const s = halfSize
-    const pts: number[] = []
-    // 底部方框 + 顶部方框
-    const corners: [number, number][] = [
-      [-s, -s],
-      [s, -s],
-      [s, s],
-      [-s, s],
-    ]
-    for (let i = 0; i < 4; i += 1) {
-      const a = corners[i]
-      const b = corners[(i + 1) % 4]
-      pts.push(a[0], y0, a[1], b[0], y0, b[1])
-      pts.push(a[0], y1, a[1], b[0], y1, b[1])
-      pts.push(a[0], y0, a[1], a[0], y1, a[1])
-    }
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
-    return geometry
-  }, [halfSize, top, bottom, caseEdges, caseHeight])
+  const platformTop = halfSize + platformMargin
+  const platformBottom = platformTop * 0.94
+  const platformTopY = bottom
+  const platformBottomY = bottom - platformHeight
+  // 4 边的圆柱 = 正方形棱柱；半径 = 半对角线
+  const rimGeometry = useMemo(
+    () => buildPlatformRim(platformTop, platformTopY + 0.004, 0.001),
+    [platformTop, platformTopY],
+  )
 
   return (
     <group>
+      {/* 场景底座：薄切片 + 地层剖面侧壁 */}
       <mesh geometry={skirtGeometry} material={strataMaterial} />
 
-      {/* 顶面：给内容当台面；比 top 略低一点，避免与场景地面共面闪烁 */}
+      {/* 切片顶面：给内容当台面；比 top 略低，避免与地形共面闪烁 */}
       <mesh position={[0, top - 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[halfSize * 2, halfSize * 2]} />
         <meshStandardMaterial color="#0d1117" roughness={0.92} metalness={0.05} />
       </mesh>
 
-      {/* 底面：从外侧看不到，补上避免从下方穿帮 */}
+      {/* 切片底面：从外侧看不到，补上避免从下方穿帮 */}
       <mesh position={[0, bottom - 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[halfSize * 2, halfSize * 2]} />
         <meshBasicMaterial color="#05070a" />
       </mesh>
 
-      {glow > 0 && (
-        <mesh position={[0, bottom - 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial}>
-          <planeGeometry args={[halfSize * 3.4, halfSize * 3.4]} />
-        </mesh>
-      )}
+      {/* 展示平台：薄方板，微收底，深色哑光 + 一点金属高光 */}
+      <mesh position={[0, (platformTopY + platformBottomY) / 2, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <cylinderGeometry
+          args={[platformTop * Math.SQRT2, platformBottom * Math.SQRT2, platformHeight, 4, 1]}
+        />
+        <meshStandardMaterial color="#0a0d12" roughness={0.46} metalness={0.3} flatShading />
+      </mesh>
 
-      {caseLines && (
-        <lineSegments geometry={caseLines}>
-          <lineBasicMaterial
-            color={layers[0]}
-            transparent
-            opacity={0.16}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </lineSegments>
+      {/* 平台顶面一圈极淡的棱线，勾出硬边 */}
+      <lineSegments geometry={rimGeometry}>
+        <lineBasicMaterial
+          color={glowColor ?? layers[0]}
+          transparent
+          opacity={0.22}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </lineSegments>
+
+      {glow > 0 && (
+        <mesh
+          position={[0, platformBottomY - 0.06, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          material={glowMaterial}
+        >
+          <planeGeometry args={[platformTop * 4.6, platformTop * 4.6]} />
+        </mesh>
       )}
     </group>
   )

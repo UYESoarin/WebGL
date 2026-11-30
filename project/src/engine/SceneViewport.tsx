@@ -70,7 +70,7 @@ export default function SceneViewport({
         gl.setClearColor(new THREE.Color(meta.postfx.clearColor ?? '#05070c'), 1)
       }}
     >
-      <CameraController config={meta.camera} stageRadius={meta.stage.halfSize} />
+      <CameraController config={meta.camera} stageRadius={meta.stage?.halfSize ?? 20} />
       <MetricsProbe onMetrics={onMetrics} />
       {SceneComponent && (
         <SceneComponent

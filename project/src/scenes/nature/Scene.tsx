@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
-import { createNatureTerrain, sampleHeight } from './terrain'
+import { createNatureTerrain, TERRAIN_SIZE, sampleHeight } from './terrain'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import SkyDome from './components/SkyDome'
 import GrassField from './components/GrassField'
@@ -40,6 +40,9 @@ const PRESETS = {
 
 export type TimePreset = keyof typeof PRESETS
 
+/** 内容作者尺度（地形边长 = 2 × 85）：内容整体按 halfSize / AUTHORED_HALF 缩放 */
+const AUTHORED_HALF = TERRAIN_SIZE / 2
+
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
   return Number.isFinite(n) ? n : fallback
@@ -72,7 +75,7 @@ export default function NatureScene({
   const windStrength = num(params.windStrength, 1)
   const windSpeed = num(params.windSpeed, 1)
   const vegetationDensity = num(params.vegetationDensity, 0.85)
-  const fogDensity = num(params.fogDensity, 0.0075)
+  const fogDensity = num(params.fogDensity, 0.005)
 
   const environment = useMemo(
     () => ({ background: look.horizon, fogExp2: [look.fog, fogDensity] as const }),
@@ -80,10 +83,14 @@ export default function NatureScene({
   )
   useSceneEnvironment(environment)
 
-  const terrainGeometry = useMemo(
-    () => createNatureTerrain({ size: stage.halfSize * 2 }),
-    [stage.halfSize],
+  const stageHalf = stage?.halfSize ?? AUTHORED_HALF
+  const k = stageHalf / AUTHORED_HALF
+  const silhouette = useMemo(
+    () => (x: number, z: number) => k * sampleHeight(x / k, z / k),
+    [k],
   )
+
+  const terrainGeometry = useMemo(() => createNatureTerrain({ size: TERRAIN_SIZE }), [])
   useEffect(() => () => terrainGeometry.dispose(), [terrainGeometry])
 
   useEffect(() => {
@@ -94,7 +101,7 @@ export default function NatureScene({
 
   return (
     <group>
-      <DioramaBase {...stage} silhouette={sampleHeight} />
+      {stage && <DioramaBase {...stage} silhouette={silhouette} />}
 
       <ambientLight intensity={look.ambient} color="#dfeaf5" />
       <hemisphereLight args={['#cfe3f5', '#4a5a3a', look.ambient * 0.7]} />
@@ -111,24 +118,26 @@ export default function NatureScene({
         sunDir={look.sunDir}
       />
 
-      <mesh geometry={terrainGeometry} receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.96} metalness={0} />
-      </mesh>
+      <group scale={k}>
+        <mesh geometry={terrainGeometry} receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.96} metalness={0} />
+        </mesh>
 
-      <Trees
-        active={active}
-        density={vegetationDensity}
-        windStrength={windStrength}
-        windSpeed={windSpeed}
-      />
+        <Trees
+          active={active}
+          density={vegetationDensity}
+          windStrength={windStrength}
+          windSpeed={windSpeed}
+        />
 
-      <GrassField
-        key={`${grassDensity}-${windStrength}-${windSpeed}`}
-        active={active}
-        density={grassDensity}
-        windStrength={windStrength}
-        windSpeed={windSpeed}
-      />
+        <GrassField
+          key={`${grassDensity}-${windStrength}-${windSpeed}`}
+          active={active}
+          density={grassDensity}
+          windStrength={windStrength}
+          windSpeed={windSpeed}
+        />
+      </group>
     </group>
   )
 }

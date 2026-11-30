@@ -38,6 +38,9 @@ const BOULDERS: readonly [number, number, number, number, number][] = [
  * 尚未实现（深化路线见 docs/effects/underwater.md）：Boids 三规则、体积光后处理、
  * 水面 Snell's window、真实焦散纹理、鱼体骨骼动画。
  */
+/** 内容作者尺度（海床边长 = 2 × 55）：场景内容整体按 halfSize / AUTHORED_HALF 缩放，保持与展台贴合 */
+const AUTHORED_HALF = 55
+
 export default function UnderwaterScene({
   active,
   quality,
@@ -45,17 +48,21 @@ export default function UnderwaterScene({
   stage,
   onReady,
 }: SceneRuntimeProps) {
+  // 内容整体缩放：作者尺度 → 展台尺度（底座尺寸由 stage 决定，内容跟着贴合）
+  const stageHalf = stage?.halfSize ?? AUTHORED_HALF
+  const k = stageHalf / AUTHORED_HALF
+  const seabedSize = AUTHORED_HALF * 2
+
   // 展台侧壁顶边沿海床轮廓（「把一段海床切下来放进展箱」的效果）
   const silhouette = useMemo(
     () =>
       (x: number, z: number) =>
-        sampleSeabedHeight(x, z, { size: stage.halfSize * 2 }),
-    [stage.halfSize],
+        k * sampleSeabedHeight(x / k, z / k, { size: seabedSize }),
+    [k, seabedSize],
   )
-  const seabedSize = stage.halfSize * 2
   const values = useMemo(
     () => ({
-      fogDensity: num(params.fogDensity, 0.045),
+      fogDensity: num(params.fogDensity, 0.008),
       causticsSpeed: num(params.causticsSpeed, 0.55),
       causticsScale: num(params.causticsScale, 0.32),
       causticsIntensity: num(params.causticsIntensity, 0.8),
@@ -87,20 +94,21 @@ export default function UnderwaterScene({
 
   return (
     <group>
-      <DioramaBase {...stage} silhouette={silhouette} />
+      {stage && <DioramaBase {...stage} silhouette={silhouette} />}
 
       {/* 光照：水下以散射为主，环境光给底，平行光模拟穿透水面的主光 */}
       <ambientLight intensity={0.6} color="#8fd6ff" />
       <hemisphereLight args={['#c8f2ff', '#04202f', 0.55]} />
       <directionalLight position={[9, 20, 7]} intensity={2.1} color="#e2f7ff" />
 
-      <Seabed
-        active={active}
-        speed={values.causticsSpeed}
-        scale={values.causticsScale}
-        intensity={values.causticsIntensity}
-        size={seabedSize}
-      />
+      <group scale={k}>
+        <Seabed
+          active={active}
+          speed={values.causticsSpeed}
+          scale={values.causticsScale / k}
+          intensity={values.causticsIntensity}
+          size={seabedSize}
+        />
 
       {/* 岩块：给海床提供前中远景的剪影层次（占位，后续可换为更精细模型） */}
       {BOULDERS.map(([x, y, z, r, scaleY], i) => (
@@ -115,9 +123,9 @@ export default function UnderwaterScene({
         </mesh>
       ))}
 
-      <LightShafts active={active} intensity={values.beamIntensity} />
+        <LightShafts active={active} intensity={values.beamIntensity} />
 
-      <FishSchool
+        <FishSchool
         key={`${values.fishCount}-${values.fishMode}`}
         active={active}
         count={values.fishCount}
@@ -125,7 +133,8 @@ export default function UnderwaterScene({
         mode={values.fishMode}
       />
 
-      <MarineSnow key={particleCount} active={active} count={particleCount} />
+        <MarineSnow key={particleCount} active={active} count={particleCount} />
+      </group>
     </group>
   )
 }

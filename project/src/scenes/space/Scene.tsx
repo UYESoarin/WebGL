@@ -5,7 +5,6 @@ import StarField from './components/StarField'
 import Nebula from './components/Nebula'
 import AccretionDisk from './components/AccretionDisk'
 import BlackHoleCore from './components/BlackHoleCore'
-import DioramaBase from '../../engine/diorama/DioramaBase'
 
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
@@ -27,7 +26,6 @@ export default function SpaceScene({
   active,
   quality,
   params,
-  stage,
   onReady,
 }: SceneRuntimeProps) {
   const diskSpeed = num(params.diskSpeed, 0.8)
@@ -46,7 +44,7 @@ export default function SpaceScene({
 
   return (
     <group>
-      <DioramaBase {...stage} />
+      {/* 太空不设底座：主体直接悬浮在深空中 */}
 
       <ambientLight intensity={0.06} color="#8899ff" />
       {/* 提供极弱的定向光，让黑洞球体边缘有轮廓，但核心仍是纯黑 */}

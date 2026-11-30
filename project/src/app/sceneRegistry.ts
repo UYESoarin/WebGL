@@ -66,7 +66,7 @@ export const sceneRegistry: Record<SceneId, SceneMeta> = {
     accent: '#fbbf24',
     camera: spaceConfig.camera,
     params: spaceConfig.params,
-    stage: spaceConfig.stage,
+    // 太空不设底座
     postfx: spaceConfig.postfx,
     load: () => import('../scenes/space'),
   },
