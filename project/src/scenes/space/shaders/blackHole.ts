@@ -124,50 +124,50 @@ float fbm3(vec3 p, int octaves) {
 
 // 程序化星空：稀疏星点（点亮 + 十字星芒 + 闪烁）+ 缓慢转动的银河带
 //
-// 设计目标：像真实星空照片——大部分区域接近纯黑，星点少而亮、有冷暖色差、
-// 会缓慢闪烁；银河带是低对比度的云气，而不是均匀的灰雾。
+// 说明：这里刻意避免了几类在部分 ANGLE/D3D 编译路径上容易出问题的写法——
+//   * 不用 continue（改成 if 包裹）；
+//   * 不用反向边界的 smoothstep（改为 1.0 - smoothstep(小, 大, x)）；
+//   * 不用 mat2 构造旋转（解析展开）。
 vec3 sampleSky(vec3 dir) {
   vec3 col = vec3(0.0012, 0.0018, 0.0038);
 
-  // 星点：三层不同尺度/密度；用「网格内距中心的距离」做点核，
-  // 点核半径远小于格子 → 星点是锐利小点，而不是糊开的色块。
   for (int layer = 0; layer < 3; layer++) {
     float scale = 55.0 + float(layer) * 95.0;
     vec3 p = dir * scale;
     vec3 cell = floor(p);
     float h = hash13(cell + float(layer) * 23.7);
 
-    float density = (layer == 0) ? 0.0022 : ((layer == 1) ? 0.006 : 0.016);
+    float density = 0.0022;
+    if (layer == 1) density = 0.006;
+    if (layer == 2) density = 0.016;
     density *= clamp(uStarDensity, 0.15, 3.0);
-    if (h >= density) continue;
 
-    vec3 f = fract(p) - 0.5;
-    float d = length(f);
-    float core = smoothstep(0.20, 0.0, d);
-    float halo = smoothstep(0.46, 0.0, d) * 0.22;
+    if (h < density) {
+      vec3 f = fract(p) - 0.5;
+      float d = length(f);
+      float core = 1.0 - smoothstep(0.0, 0.20, d);
+      float halo = (1.0 - smoothstep(0.0, 0.46, d)) * 0.22;
 
-    // 闪烁：每颗星有自己的频率与相位（h 派生），缓慢呼吸
-    float twinkle = 0.70 + 0.30 * sin(uTime * (0.7 + h * 2.4) + h * 43.0);
-    // 星等：少数亮星 + 大量暗星
-    float mag = (1.0 - float(layer) * 0.26) * (0.45 + 2.2 * pow(fract(h * 97.3), 3.0));
-    // 色温：蓝白 ↔ 暖黄
-    vec3 tint = mix(vec3(0.70, 0.80, 1.00), vec3(1.00, 0.84, 0.64), fract(h * 31.7));
+      float twinkle = 0.70 + 0.30 * sin(uTime * (0.7 + h * 2.4) + h * 43.0);
+      float mag = (1.0 - float(layer) * 0.26) * (0.45 + 2.2 * pow(fract(h * 97.3), 3.0));
+      vec3 tint = mix(vec3(0.70, 0.80, 1.00), vec3(1.00, 0.84, 0.64), fract(h * 31.7));
 
-    col += tint * (core * 8.0 + halo * 2.4) * mag * twinkle;
+      col += tint * (core * 8.0 + halo * 2.4) * mag * twinkle;
 
-    // 最亮的一层给四角星芒（相机镜头的衍射十字）
-    if (layer == 0) {
-      vec2 sp = abs(f);
-      float spikeX = smoothstep(0.50, 0.0, sp.x) * smoothstep(0.030, 0.0, sp.y);
-      float spikeY = smoothstep(0.50, 0.0, sp.y) * smoothstep(0.030, 0.0, sp.x);
-      col += vec3(0.85, 0.92, 1.0) * (spikeX + spikeY) * 0.55 * mag * twinkle;
+      if (layer == 0) {
+        vec2 sp = abs(f);
+        float sx = (1.0 - smoothstep(0.0, 0.50, sp.x)) * (1.0 - smoothstep(0.0, 0.030, sp.y));
+        float sy = (1.0 - smoothstep(0.0, 0.50, sp.y)) * (1.0 - smoothstep(0.0, 0.030, sp.x));
+        col += vec3(0.85, 0.92, 1.0) * (sx + sy) * 0.55 * mag * twinkle;
+      }
     }
   }
 
-  // 银河带：整体极缓慢自转（uTime 驱动），叠加 fbm 云气与尘埃暗带
+  // 银河带：绕 Y 轴缓慢自转，叠加 fbm 云气与尘埃暗带
   float ang = uTime * 0.008;
-  mat2 rot = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
-  vec2 rxz = rot * dir.xz;
+  float ca = cos(ang);
+  float sa = sin(ang);
+  vec2 rxz = vec2(ca * dir.x - sa * dir.z, sa * dir.x + ca * dir.z);
   vec3 rd = vec3(rxz.x, dir.y, rxz.y);
 
   float band = exp(-pow(rd.y * 3.0, 2.0));
@@ -176,7 +176,6 @@ vec3 sampleSky(vec3 dir) {
   vec3 neb = vec3(0.26, 0.32, 0.58) * cloud * 0.20 + vec3(0.42, 0.24, 0.36) * pow(cloud, 3.0) * 0.09;
   col += neb * band * uNebula * (1.0 - dust * 0.78);
 
-  // 银河带之外压到接近纯黑，避免整屏发灰
   col *= mix(0.55, 1.0, smoothstep(0.0, 0.5, band));
   return col;
 }
