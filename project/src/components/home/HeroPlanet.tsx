@@ -45,12 +45,12 @@ function fbm(x: number, y: number, octaves = 4): number {
 }
 
 /**
- * 程序化「气态巨行星」贴图：纬向条带 + 湍流扰动 + 一枚风暴斑 + 黯淡纹线。
- * 刻意不做大陆/海岸/冰盖，避免像地球；条带对比度高，自转时动效清晰。
+ * 程序化「冰巨星」贴图（天王星/海王星风格）：整体近乎均匀的青蓝色，
+ * 只有极低对比的纬向带和几缕被拉长的淡云，不做大陆/风暴/冰盖。
  */
-function createGasGiantTexture(): THREE.CanvasTexture {
-  const width = 1024
-  const height = 512
+function createIceGiantTexture(): THREE.CanvasTexture {
+  const width = 768
+  const height = 384
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -60,51 +60,39 @@ function createGasGiantTexture(): THREE.CanvasTexture {
   const image = ctx.createImageData(width, height)
   const data = image.data
 
-  // 条带调的两种基色：深靛蓝 ↔ 淡紫青
-  const deep = [38, 30, 74]
-  const light = [158, 146, 216]
+  // 两极略深、赤道略亮的青蓝基色
+  const pole = [30, 74, 104]
+  const equator = [92, 168, 196]
 
   for (let y = 0; y < height; y += 1) {
     const v = (y / height) * 2 - 1
     const lat = Math.abs(v)
     for (let x = 0; x < width; x += 1) {
       const u = x / width
-      // 球面采样：让条带在球上不出现极点挤压纹
       const lon = u * Math.PI * 2
-      const sx = Math.cos(lon) * 2.6 + 5.1
-      const sy = v * 2.6 + 3.4
+      // 球面采样，横向拉伸的噪声 → 细长纬向云缕
+      const sx = Math.cos(lon) * 2.0 + 7.3
+      const sy = v * 5.2 + 1.9
 
-      // 纬向条带 + 湍流让它不是死板的等高线
-      const turb = fbm(sx * 1.1, sy * 3.4, 4) - 0.5
-      const band = Math.sin(v * Math.PI * 6.4 + turb * 4.2)
-      const t = smooth(0.5 + 0.5 * band)
+      // 极弱条带：幅度只有 ~8%，停在「看得出是气体球」的程度
+      const band = Math.sin(v * Math.PI * 3.1 + (fbm(sx * 0.7, sy * 0.9, 3) - 0.5) * 0.9)
+      const t = Math.pow(0.5 + 0.5 * band, 1.6) * 0.18
 
-      let r = deep[0] + (light[0] - deep[0]) * t
-      let g = deep[1] + (light[1] - deep[1]) * t
-      let b = deep[2] + (light[2] - deep[2]) * t
+      // 被拉长的淡云缕：只有很轻的明暗变化
+      const cloud = (fbm(sx * 1.6, sy * 0.5, 3) - 0.5) * 0.10
 
-      // 细亮纹（条带交界处的高光）
-      const hair = Math.max(0, band - 0.88) / 0.12
-      r += hair * 52
-      g += hair * 46
-      b += hair * 44
+      const latT = 1 - lat * lat * 0.55
+      let r = pole[0] + (equator[0] - pole[0]) * latT
+      let g = pole[1] + (equator[1] - pole[1]) * latT
+      let b = pole[2] + (equator[2] - pole[2]) * latT
 
-      // 一条更暗的纬向暗带，增加层次
-      const darkBand = Math.exp(-Math.pow((v + 0.34) / 0.06, 2))
-      r *= 1 - darkBand * 0.42
-      g *= 1 - darkBand * 0.42
-      b *= 1 - darkBand * 0.42
+      const mix = t + cloud
+      r += (equator[0] - r) * mix
+      g += (equator[1] - g) * mix
+      b += (equator[2] - b) * mix
 
-      // 风暴斑：暖色椭圆，稍微被条带拉扯成长条
-      const du = ((u - 0.63 + 1) % 1) - 0.5
-      const dv = v + 0.18
-      const storm = Math.exp(-((du * du) / 0.0022 + (dv * dv) / 0.0068))
-      r = r + (246 - r) * storm * 0.85
-      g = g + (166 - g) * storm * 0.75
-      b = b + (138 - b) * storm * 0.7
-
-      // 两极略暗，增强球体体积感
-      const shade = 1 - lat * lat * 0.22
+      // 极区再压暗一点，球体感更明确
+      const shade = 1 - lat * lat * 0.12
 
       const idx = (y * width + x) * 4
       data[idx] = Math.max(0, Math.min(255, r * shade))
@@ -129,7 +117,7 @@ const AXIS_TILT_X = 0.12
 
 function PlanetMesh({ accent }: HeroPlanetProps) {
   const spin = useRef<THREE.Group>(null)
-  const map = useMemo(() => createGasGiantTexture(), [])
+  const map = useMemo(() => createIceGiantTexture(), [])
 
   useFrame((_, delta) => {
     if (!spin.current) return
@@ -142,7 +130,7 @@ function PlanetMesh({ accent }: HeroPlanetProps) {
       <group ref={spin}>
         <mesh>
           <sphereGeometry args={[1, 72, 48]} />
-          <meshStandardMaterial map={map} roughness={0.86} metalness={0.04} />
+          <meshStandardMaterial map={map} roughness={0.7} metalness={0.04} />
         </mesh>
       </group>
       {/* 大气边缘（不随自转，避免贴图错位观感） */}
@@ -151,7 +139,7 @@ function PlanetMesh({ accent }: HeroPlanetProps) {
         <meshBasicMaterial
           color={accent}
           transparent
-          opacity={0.13}
+          opacity={0.18}
           side={THREE.BackSide}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
@@ -162,7 +150,7 @@ function PlanetMesh({ accent }: HeroPlanetProps) {
 }
 
 /**
- * 首页轻量 3D 星球：气态巨行星风格、斜轴纯自转（无拖拽）。
+ * 首页轻量 3D 星球：冰巨星（天王星/海王星）风格、斜轴纯自转（无拖拽）。
  * 相机距离留余量：球半径 1、fov 30 → 半视角 15°，球张角 atan(1/4.3) ≈ 13.1°，完整入画。
  */
 export default function HeroPlanet({ accent }: HeroPlanetProps) {
