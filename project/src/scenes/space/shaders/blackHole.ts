@@ -155,7 +155,7 @@ vec3 sampleSky(vec3 dir) {
       col += tint * (core * 8.0 + halo * 2.4) * mag * twinkle;
 
       if (layer == 0) {
-        vec2 sp = abs(f);
+        vec2 sp = abs(f.xy);
         float sx = (1.0 - smoothstep(0.0, 0.50, sp.x)) * (1.0 - smoothstep(0.0, 0.030, sp.y));
         float sy = (1.0 - smoothstep(0.0, 0.50, sp.y)) * (1.0 - smoothstep(0.0, 0.030, sp.x));
         col += vec3(0.85, 0.92, 1.0) * (sx + sy) * 0.55 * mag * twinkle;
