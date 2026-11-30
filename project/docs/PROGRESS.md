@@ -40,6 +40,10 @@
 | 2026-12-01 | P4-C7 | 城市：屋顶灯带与湿地重做 | 屋顶发光盖板改为檐口细灯带（4 条/栋，1 draw call）；地面/道路改为自管 ShaderMaterial（简化光照 + 程序化积水 + 稀疏雨滴涟漪 + 车道线），修复「无环境贴图 + 低 roughness 高 metalness → 地面全黑」 | Done | `scenes/city/components/Buildings.tsx`、`components/Roads.tsx`、`shaders/groundMaterial.ts`、`components/WetReflections.tsx` |
 | 2026-12-01 | P4-D1 | 太空：史瓦西零测地线黑洞 | 全屏测地线追踪：h² 守恒 + 速度 Verlet + 自适应步长 + 多次穿盘采样（正面像/二次像/光子环）；盘温度渐变 + 开普勒旋转 + 尘埃条带 + 多普勒增亮；背景程序化星空/银河带/星云 | Done | `scenes/space/shaders/blackHole.ts`、`components/BlackHole.tsx`、`Scene.tsx` |
 | 2026-12-01 | P4-D2 | 太空：参数与画质档 | 新增 `exposure`、`stepQuality`（步数倍率）；画质档 low/medium/high 对应最大步数 110/170/240 | Done | `scenes/space/config.ts`、`components/BlackHole.tsx` |
+| 2026-12-01 | P4-E1 | 参数卡 v2 | 滑条 + 数值输入双向同步（失焦/回车夹紧提交，↑↓ 步进）、分组标题、说明文字、单位、重置、底部快捷键提示；开关改为自绘 switch | Done | `components/scene/SceneParamPanel.tsx`、`styles/global.css` |
+| 2026-12-01 | P4-E2 | 场景卡片与列表 | 卡片加技术标签 chips、hover/`--scene-accent` 变量、键盘 ←/→ 切换 + ↵ 进入、序号 x / total | Done | `components/home/{SceneCard,SceneSelector}.tsx` |
+| 2026-12-01 | P4-E3 | 首页 3D 星球 | 独立轻量 Canvas：3D 值噪声大陆/云层/极冠、菲涅尔大气边、拖拽旋转 + 惯性 + 自动自转 | Done | `components/home/HeroPlanet.tsx`、`HomePage.tsx` |
+| 2026-12-01 | P4-E4 | 开发期 GLSL 校验 | `scripts/check-glsl.mjs`：模板插值展开 + glsl-parser 语法解析 + vec3→vec2 维度启发式；接入 `npm run check` | Done | `scripts/check-glsl.mjs`、`package.json` |
 
 ## 当前可运行状态
 - 启动命令：`npm run dev`（开发）、`npm run build`（类型检查 + 构建）、`npm run preview`（生产包）

@@ -756,3 +756,322 @@ button {
   word-break: break-all;
   pointer-events: none;
 }
+
+/* ---------- Sprint E：首页 hero + 轻量 3D 星球 ---------- */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 32px;
+  align-items: center;
+  text-align: left;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 88px 32px 64px;
+  min-height: 72vh;
+}
+
+.hero-content {
+  max-width: 560px;
+}
+
+.hero-eyebrow {
+  display: inline-block;
+  margin-bottom: 22px;
+  padding: 5px 12px;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.08);
+  color: #7dd3fc;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+}
+
+.hero-title {
+  text-align: left;
+  font-size: clamp(72px, 9vw, 132px);
+}
+
+.hero-tagline {
+  margin: 14px 0 10px;
+}
+
+.hero-desc {
+  margin: 0 0 30px;
+  max-width: 520px;
+  text-align: left;
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.hero-link {
+  color: #93c5fd;
+  font-size: 14px;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.15s;
+}
+
+.hero-link:hover {
+  border-color: #93c5fd;
+}
+
+.hero-planet {
+  position: relative;
+  height: min(46vw, 480px);
+}
+
+.hero-planet::after {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22), transparent 62%);
+  filter: blur(30px);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.hero-planet canvas {
+  position: relative;
+  z-index: 1;
+  cursor: grab;
+}
+
+.hero-planet canvas:active {
+  cursor: grabbing;
+}
+
+/* ---------- Sprint E：场景卡片补充 ---------- */
+.scene-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.scene-card-tags {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+}
+
+.scene-tag {
+  padding: 3px 8px;
+  border: 1px solid rgba(140, 190, 225, 0.26);
+  border-radius: 999px;
+  background: rgba(6, 14, 22, 0.72);
+  color: #cfe6f5;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  backdrop-filter: blur(6px);
+}
+
+.scene-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.scene-card-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.scene-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.scene-card-hint {
+  color: #5f7f94;
+  font-size: 11px;
+}
+
+.scene-route-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 720px;
+  margin: 20px auto 0;
+}
+
+.scene-counter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #8fb4cc;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+
+.scene-counter-hint {
+  color: #5f7f94;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- Sprint E：参数卡（滑条 + 数值输入双向同步） ---------- */
+.param-panel {
+  width: 300px;
+}
+
+.param-panel-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.param-panel-title em {
+  font-style: normal;
+  color: #7dd3fc;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.param-panel-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.param-item {
+  padding: 2px 0 4px;
+}
+
+.param-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0 2px;
+}
+
+.param-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.param-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.param-number input {
+  width: 60px;
+  padding: 2px 6px;
+  border: 1px solid rgba(120, 180, 220, 0.28);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #e8f4fc;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.param-number input:focus {
+  outline: none;
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.param-unit {
+  color: #7f9db3;
+  font-size: 10px;
+  font-style: normal;
+}
+
+.param-slider {
+  width: 100%;
+  height: 4px;
+  accent-color: #38bdf8;
+}
+
+.param-select {
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid rgba(120, 180, 220, 0.3);
+  border-radius: 6px;
+  background: rgba(8, 18, 28, 0.9);
+  color: #cfe6f5;
+  font-size: 12px;
+}
+
+.param-switch {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border: 1px solid rgba(120, 180, 220, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.param-switch.on {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.55);
+}
+
+.param-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #cfe6f5;
+  transition: transform 0.15s;
+}
+
+.param-switch.on .param-switch-knob {
+  transform: translateX(16px);
+  background: #eaf7ff;
+}
+
+.param-panel-foot {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(120, 180, 220, 0.16);
+  color: #5f7f94;
+  font-size: 10px;
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding: 64px 24px 40px;
+  }
+
+  .hero-content {
+    max-width: none;
+  }
+
+  .hero-title,
+  .hero-desc {
+    text-align: center;
+  }
+
+  .hero-actions {
+    justify-content: center;
+  }
+
+  .hero-planet {
+    height: min(70vw, 380px);
+  }
+}

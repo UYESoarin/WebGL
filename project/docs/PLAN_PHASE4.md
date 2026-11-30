@@ -132,6 +132,17 @@
 
 已知取舍：光子环依赖步数，low 档会略微变糊；盘的内缘最亮处依赖 Bloom，`multisampling` 固定 0（见 `docs/BACKLOG.md` E2）。
 
+## 11. Sprint E 实施记录（2026-12-01）
+
+| 项 | 计划 | 实际落地 | 差异 / 原因 |
+|---|---|---|---|
+| E1 参数卡 | 滑条 + 数值输入双向同步、区间/单位提示、分组、玻璃边框 | `SceneParamPanel` 重写：`NumberField` 组件（受控 draft、聚焦时不回写、失焦/回车夹紧提交、↑↓ 按 step 步进）；分组标题、`description` 作行内说明、单位后缀、底部「D 关闭 · R 重置视角」；toggle 改自绘 switch | 数值输入用「草稿态 + 提交时夹紧」而不是逐字符校验，避免输入 `0.` 时被强行改写 |
+| E2 场景列表 | 缩略图 + 技术标签 + 一句话原理、hover 反馈 | 卡片显示 `meta.tags` 前 4 项 chips；`--scene-accent` CSS 变量驱动 hover 光晕；←/→ 切换、↵ 进入、`02 / 04` 序号 | 未做真正的分页/轮播动画（一次只显示一张卡 + 箭头），保持轻量 |
+| E3 首页 3D 星球 | 独立轻量 Canvas，程序化噪声球 + 拖拽旋转 + 自动自转 | `HeroPlanet.tsx`：单球 3D 值噪声 fbm（大陆/沙滩/极冠）+ 云层 + 菲涅尔大气边 + BackSide 加色辉光壳；canvas DOM 级指针拖拽 + 惯性 + 自动自转；`dpr [1,1.6]` | 未做贴图/法线细节，保持「封面图」定位；独立 Canvas 与场景 Canvas 不共享上下文 |
+| E4 加载/错误/快捷键 | 骨架屏、错误覆盖层、提示统一 | 保留既有 LoadingScreen/ErrorScreen（已在上轮验证可用）；本次把「GLSL 离线校验」补进 `npm run check` | 骨架屏未落地（加载通常 <300ms，收益低），列入 BACKLOG |
+
+验收：`npm run check`（tsc + GLSL 语法/维度检查）通过、`npm run build` 通过、`/`、`/scene/{underwater,nature,city,space}` 全部 200。
+
 ---
 
 ## 3. 时间不够时的取舍（优先级从高到低）
