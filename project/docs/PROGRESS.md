@@ -48,6 +48,7 @@
 | 2026-12-01 | P4-E6 | 场景卡片改版 | 预览图铺满整卡（object-fit cover + hover 微缩放），底部渐变压层只留序号/标题/副标题/进入按钮；删除技术标签、描述文字与快捷键提示；轨道箭头改圆形按钮 | Done | `components/home/SceneCard.tsx`、`styles/global.css` |
 | 2026-12-01 | P4-E7 | 首页星球修订 | 相机后退到 4.3 / fov 30 让球完整入画（此前球张角大于半视角被画布裁成八角形）；撤销拖拽层改纯自转；新增 1024×512 程序化等距圆柱贴图（fBm 大陆/浅滩/冰盖/纬向云带，CanvasTexture，无外部资源） | Done | `components/home/HeroPlanet.tsx`、`styles/global.css` |
 | 2026-12-01 | P4-E8 | 场景选择器精简 | 移除右下角「02 / 04 · ← → 切换 · ↵ 进入」计数与快捷键说明，只保留居中的圆点指示器 | Done | `components/home/SceneSelector.tsx`、`styles/global.css` |
+| 2026-12-01 | P4-E9 | 首页星球改风格 | 自转轴倾斜（X 0.12 / Z −0.35 rad ≈ 20°），贴图换成气态巨行星：纬向条带 + fBm 湍流 + 细亮纹 + 暗带 + 暖色风暴斑，去掉大陆/海岸/冰盖；自转组与倾角组分离 | Done | `components/home/HeroPlanet.tsx` |
 
 ## 当前可运行状态
 - 启动命令：`npm run dev`（开发）、`npm run build`（类型检查 + 构建）、`npm run preview`（生产包）
