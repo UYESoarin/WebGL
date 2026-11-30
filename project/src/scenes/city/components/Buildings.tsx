@@ -192,6 +192,8 @@ varying vec3 vFaceNormal;
     const boxGeometry = new THREE.BoxGeometry(1, 1, 1)
     const boxInstanced = new THREE.InstancedMesh(boxGeometry, bodyMaterial, Math.max(1, boxes.length))
     boxInstanced.frustumCulled = false
+    boxInstanced.castShadow = true
+    boxInstanced.receiveShadow = true
     const seeds = new Float32Array(boxes.length)
     const floors = new Float32Array(boxes.length)
     const warms = new Float32Array(boxes.length)
@@ -227,6 +229,8 @@ varying vec3 vFaceNormal;
       Math.max(1, cylinders.length),
     )
     cylinderInstanced.frustumCulled = false
+    cylinderInstanced.castShadow = true
+    cylinderInstanced.receiveShadow = true
     const cSeeds = new Float32Array(cylinders.length)
     const cFloors = new Float32Array(cylinders.length)
     const cWarms = new Float32Array(cylinders.length)
@@ -261,6 +265,8 @@ varying vec3 vFaceNormal;
       Math.max(1, pyramids.length),
     )
     pyramidInstanced.frustumCulled = false
+    pyramidInstanced.castShadow = true
+    pyramidInstanced.receiveShadow = true
     pyramids.forEach((p, i) => {
       dummy.position.set(p.x, p.y, p.z)
       dummy.rotation.set(0, 0, 0)
@@ -312,6 +318,8 @@ varying vec3 vFaceNormal;
     })
     const roofInstanced = new THREE.InstancedMesh(roofGeometry, roofMat, Math.max(1, roofs.length))
     roofInstanced.frustumCulled = false
+    roofInstanced.castShadow = true
+    roofInstanced.receiveShadow = true
     roofs.forEach((r, i) => {
       dummy.position.set(r.x, r.y, r.z)
       dummy.rotation.set(0, r.blink * 0.6, 0)

@@ -95,6 +95,7 @@ export default function SceneViewport({
   return (
     <Canvas
       className="scene-canvas"
+      shadows
       dpr={dpr}
       gl={VIEWPORT_GL}
       camera={VIEWPORT_CAMERA}

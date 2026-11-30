@@ -31,6 +31,8 @@ export default function Rocks({ density, colored = true }: RocksProps) {
     const instanced = new THREE.InstancedMesh(geometry, material, count)
     instanced.instanceMatrix.setUsage(THREE.StaticDrawUsage)
     instanced.frustumCulled = false
+    instanced.castShadow = true
+    instanced.receiveShadow = true
 
     const rand = mulberry32(913)
     const dummy = new THREE.Object3D()

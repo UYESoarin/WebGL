@@ -3,6 +3,7 @@ import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
 import { createNatureTerrain, TERRAIN_SIZE, sampleHeight } from './terrain'
 import DioramaBase from '../../engine/diorama/DioramaBase'
+import StageLight from '../../engine/diorama/StageLight'
 import SkyDome from './components/SkyDome'
 import CloudSea from './components/CloudSea'
 import CloudPuffs from './components/CloudPuffs'
@@ -139,10 +140,12 @@ export default function NatureScene({
 
       <ambientLight intensity={look.ambient} color="#dfeaf5" />
       <hemisphereLight args={['#cfe3f5', '#4a5a3a', look.ambient * 0.7]} />
-      <directionalLight
-        position={[look.sunDir[0] * 60, look.sunDir[1] * 60, look.sunDir[2] * 60]}
+      <StageLight
+        half={stageHalf}
+        direction={look.sunDir}
         intensity={look.sunIntensity}
         color={look.sun}
+        quality={quality}
       />
 
       <SkyDome
@@ -154,7 +157,7 @@ export default function NatureScene({
       />
 
       <group scale={k}>
-        <mesh geometry={terrainGeometry} receiveShadow>
+        <mesh geometry={terrainGeometry} castShadow receiveShadow>
           <meshStandardMaterial vertexColors roughness={0.96} metalness={0} />
         </mesh>
 

@@ -11,6 +11,7 @@ import NeonSigns from './components/NeonSigns'
 import Skyway from './components/Skyway'
 import WetReflections from './components/WetReflections'
 import DioramaBase from '../../engine/diorama/DioramaBase'
+import StageLight from '../../engine/diorama/StageLight'
 import Backdrop from '../../engine/Backdrop'
 
 /** 内容作者尺度：街区只保留中心一半（半径 CITY_HALF），内容按 halfSize / CITY_HALF 缩放 */
@@ -94,7 +95,13 @@ export default function CityScene({
 
       <ambientLight intensity={0.34} color="#5b78a8" />
       <hemisphereLight args={['#2c3f63', '#05070c', 0.5]} />
-      <directionalLight position={[26, 48, -18]} intensity={0.55} color="#9fc0ff" />
+      <StageLight
+        half={stageHalf}
+        direction={[26, 48, -18]}
+        intensity={0.55}
+        color="#9fc0ff"
+        quality={quality}
+      />
       {/* 市中心霓虹补光：两盏低强度点光把楼体下缘与地面提亮，避免只靠自发光显得平板 */}
       <pointLight position={[0, 6, 0]} intensity={22} distance={34} decay={2} color="#59d4ff" />
       <pointLight position={[0, 4, -14]} intensity={16} distance={28} decay={2} color="#ff8a5c" />

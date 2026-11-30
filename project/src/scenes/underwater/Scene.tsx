@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
 import DioramaBase from '../../engine/diorama/DioramaBase'
+import StageLight from '../../engine/diorama/StageLight'
 import Backdrop from '../../engine/Backdrop'
 import { SEABED_SIZE, sampleSeabedHeight } from './terrain'
 import Seabed from './components/Seabed'
@@ -103,7 +104,13 @@ export default function UnderwaterScene({
       {/* 光照：水下以散射为主，环境光给底，平行光模拟穿透水面的主光 */}
       <ambientLight intensity={0.6} color="#8fd6ff" />
       <hemisphereLight args={['#c8f2ff', '#04202f', 0.55]} />
-      <directionalLight position={[9, 20, 7]} intensity={2.1} color="#e2f7ff" />
+      <StageLight
+        half={stageHalf}
+        direction={[9, 20, 7]}
+        intensity={2.1}
+        color="#e2f7ff"
+        quality={quality}
+      />
 
       <group scale={k}>
         <Seabed

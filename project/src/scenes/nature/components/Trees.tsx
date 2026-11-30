@@ -74,6 +74,10 @@ uniform float uWindSpeed;
     canopyMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage)
     trunkMesh.frustumCulled = false
     canopyMesh.frustumCulled = false
+    trunkMesh.castShadow = true
+    trunkMesh.receiveShadow = true
+    canopyMesh.castShadow = true
+    canopyMesh.receiveShadow = true
 
     const dummy = new THREE.Object3D()
     const color = new THREE.Color()
