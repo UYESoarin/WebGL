@@ -76,10 +76,6 @@ export default function SceneSelector() {
             />
           ))}
         </div>
-        <span className="scene-counter">
-          {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-          <span className="scene-counter-hint">← → 切换 · ↵ 进入</span>
-        </span>
       </div>
     </section>
   )

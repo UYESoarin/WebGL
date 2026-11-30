@@ -1274,3 +1274,14 @@ button {
   background: rgba(56, 189, 248, 0.18);
   border-color: rgba(56, 189, 248, 0.5);
 }
+
+/* 场景选择：只保留圆点指示器，居中显示（移除右下角计数/快捷键说明） */
+.scene-route-bar {
+  justify-content: center;
+  gap: 0;
+}
+
+.scene-counter,
+.scene-counter-hint {
+  display: none;
+}
