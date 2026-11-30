@@ -3,6 +3,14 @@ import { sceneRegistry, sceneList } from '../../app/sceneRegistry'
 import { useSceneController } from '../../app/sceneController'
 import { resetCamera } from '../../engine/camera'
 import SceneParamPanel from './SceneParamPanel'
+import type { Quality } from '../../types/scene'
+
+const QUALITY_ORDER: Quality[] = ['low', 'medium', 'high']
+const QUALITY_LABEL: Record<Quality, string> = {
+  low: '低',
+  medium: '中',
+  high: '高',
+}
 
 export default function HUD() {
   const sceneId = useSceneController((s) => s.sceneId)
@@ -14,6 +22,8 @@ export default function HUD() {
   const setParam = useSceneController((s) => s.setParam)
   const resetParams = useSceneController((s) => s.resetParams)
   const metrics = useSceneController((s) => s.metrics)
+  const quality = useSceneController((s) => s.quality)
+  const setQuality = useSceneController((s) => s.setQuality)
   const [switcherOpen, setSwitcherOpen] = useState(false)
 
   const meta = sceneId ? sceneRegistry[sceneId] : null
@@ -27,6 +37,13 @@ export default function HUD() {
       const key = e.key.toLowerCase()
       if (key === 'r') resetCamera()
       if (key === 'd') setDebugEnabled(!useSceneController.getState().debugEnabled)
+      // Q：低 → 中 → 高 循环切换画质档（DPR、粒子密度、步数、泛光都跟着变）
+      if (key === 'q') {
+        const state = useSceneController.getState()
+        const next =
+          QUALITY_ORDER[(QUALITY_ORDER.indexOf(state.quality) + 1) % QUALITY_ORDER.length]
+        state.setQuality(next)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -45,6 +62,18 @@ export default function HUD() {
           <span className="hud-title-sub">{meta.subtitle}</span>
         </div>
         <div className="hud-top-right">
+          <div className="hud-quality" role="group" aria-label="画质档（Q 切换）">
+            {QUALITY_ORDER.map((q) => (
+              <button
+                key={q}
+                className={`hud-quality-item${q === quality ? ' active' : ''}`}
+                onClick={() => setQuality(q)}
+                title={`画质：${QUALITY_LABEL[q]}（影响 DPR/粒子/步数/泛光）`}
+              >
+                {QUALITY_LABEL[q]}
+              </button>
+            ))}
+          </div>
           <button
             className="hud-btn"
             onClick={() => setSwitcherOpen((v) => !v)}
@@ -94,6 +123,7 @@ export default function HUD() {
         <span>滚轮：缩放</span>
         <span>R：重置视角</span>
         <span>D：参数面板</span>
+        <span>Q：画质档</span>
       </div>
 
       {debugEnabled && (

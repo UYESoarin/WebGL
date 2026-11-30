@@ -27,9 +27,9 @@ export const underwaterConfig: SceneConfig = {
     cutColor: '#1d2f38',
   },
   postfx: {
-    bloom: { intensity: 0.55, luminanceThreshold: 0.62, luminanceSmoothing: 0.3, radius: 0.7 },
-    vignette: 0.22,
-    saturation: 0.06,
+    bloom: { intensity: 0.4, luminanceThreshold: 0.88, luminanceSmoothing: 0.26, radius: 0.65 },
+    vignette: 0.24,
+    saturation: 0.05,
     clearColor: '#02121c',
   },
   params: [

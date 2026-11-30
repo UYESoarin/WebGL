@@ -27,16 +27,21 @@ export default function ScenePostFx({ config, quality }: ScenePostFxProps) {
   const bloomConfig = config.bloom
   const bloomEnabled = Boolean(bloomConfig) && quality !== 'low'
 
+  // 画质档对泛光的影响：medium 少一圈降采样、强度略收；high 维持作者设定。
+  // 泛光是最贵的一步（多级降采样 + 模糊），也是「画面变糊」的主要来源，
+  // 所以阈值默认压在 0.9 附近——只有真正的自发光/高光才会溢出。
+  const bloomScale = quality === 'medium' ? 0.78 : 1
+
   const effects: ReactElement[] = []
 
   if (bloomEnabled && bloomConfig) {
     effects.push(
       <Bloom
         key="bloom"
-        intensity={bloomConfig.intensity ?? 0.6}
-        luminanceThreshold={bloomConfig.luminanceThreshold ?? 0.72}
-        luminanceSmoothing={bloomConfig.luminanceSmoothing ?? 0.3}
-        radius={bloomConfig.radius ?? 0.7}
+        intensity={(bloomConfig.intensity ?? 0.5) * bloomScale}
+        luminanceThreshold={bloomConfig.luminanceThreshold ?? 0.9}
+        luminanceSmoothing={bloomConfig.luminanceSmoothing ?? 0.25}
+        radius={bloomConfig.radius ?? 0.65}
         mipmapBlur
       />,
     )

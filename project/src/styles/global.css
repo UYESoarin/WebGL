@@ -1285,3 +1285,39 @@ button {
 .scene-counter-hint {
   display: none;
 }
+
+/* ---- 画质档分段控件（HUD 右上） ---- */
+.hud-quality {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(10, 16, 24, 0.72);
+  border: 1px solid rgba(148, 197, 255, 0.16);
+  backdrop-filter: blur(8px);
+}
+
+.hud-quality-item {
+  min-width: 30px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(214, 232, 255, 0.62);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.hud-quality-item:hover {
+  color: rgba(226, 240, 255, 0.92);
+  background: rgba(126, 178, 255, 0.12);
+}
+
+.hud-quality-item.active {
+  color: #06131f;
+  background: linear-gradient(135deg, #8ecbff, #6ea8ff);
+  box-shadow: 0 0 12px rgba(110, 168, 255, 0.35);
+}

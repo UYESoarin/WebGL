@@ -24,7 +24,7 @@ export const natureConfig: SceneConfig = {
     cutColor: '#3a3327',
   },
   postfx: {
-    bloom: { intensity: 0.3, luminanceThreshold: 0.85, luminanceSmoothing: 0.25, radius: 0.6 },
+    bloom: { intensity: 0.24, luminanceThreshold: 0.92, luminanceSmoothing: 0.22, radius: 0.6 },
     vignette: 0.18,
     contrast: 0.04,
     clearColor: '#0a1219',

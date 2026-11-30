@@ -16,7 +16,7 @@ export const spaceConfig: SceneConfig = {
     maxPolarAngle: 1.45,
   },
   postfx: {
-    bloom: { intensity: 0.7, luminanceThreshold: 0.5, luminanceSmoothing: 0.3, radius: 0.75 },
+    bloom: { intensity: 0.5, luminanceThreshold: 0.9, luminanceSmoothing: 0.26, radius: 0.7 },
     vignette: 0.3,
     clearColor: '#010104',
   },

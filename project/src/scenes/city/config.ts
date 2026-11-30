@@ -23,9 +23,9 @@ export const cityConfig: SceneConfig = {
     cutColor: '#1a2230',
   },
   postfx: {
-    bloom: { intensity: 0.85, luminanceThreshold: 0.55, luminanceSmoothing: 0.35, radius: 0.8 },
-    vignette: 0.26,
-    saturation: 0.1,
+    bloom: { intensity: 0.5, luminanceThreshold: 0.9, luminanceSmoothing: 0.28, radius: 0.7 },
+    vignette: 0.28,
+    saturation: 0.06,
     clearColor: '#04060d',
   },
   params: [
