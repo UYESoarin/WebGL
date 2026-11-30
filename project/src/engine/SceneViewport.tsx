@@ -59,6 +59,14 @@ export default function SceneViewport({
     [quality],
   )
 
+  // 排查开关：`?fx=off` 跳过整条后处理链（Bloom/调色/暗角）。
+  // 用途——把「画面异常」区分为「场景内容问题」还是「后处理链问题」，
+  // 不需要改代码即可二分；正式使用时可保留（无副作用）。
+  const postFxEnabled = useMemo(
+    () => new URLSearchParams(window.location.search).get('fx') !== 'off',
+    [],
+  )
+
   return (
     <Canvas
       className="scene-canvas"
@@ -83,7 +91,7 @@ export default function SceneViewport({
           onError={onError}
         />
       )}
-      <ScenePostFx config={meta.postfx} quality={quality} />
+      {postFxEnabled && <ScenePostFx config={meta.postfx} quality={quality} />}
     </Canvas>
   )
 }

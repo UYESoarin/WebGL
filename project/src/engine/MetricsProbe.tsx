@@ -20,9 +20,21 @@ export default function MetricsProbe({ onMetrics }: MetricsProbeProps) {
     callback.current = onMetrics
   }, [onMetrics])
 
+  // EffectComposer 每渲染一个 pass 都会重置 renderer.info，
+  // 若沿用默认的 autoReset，采样到的就只剩最后一个全屏 pass（DRAW 1 / TRI 0k）。
+  // 这里改为手动重置：整帧所有 pass 的 draw call 累加后再统计。
+  useEffect(() => {
+    const previous = gl.info.autoReset
+    gl.info.autoReset = false
+    return () => {
+      gl.info.autoReset = previous
+    }
+  }, [gl])
+
   useFrame((_, delta) => {
     const sample = sampleFrame(delta, gl)
     if (sample && callback.current) callback.current(sample)
+    gl.info.reset()
   })
 
   return null
