@@ -92,28 +92,47 @@ function gauss(u: number, v: number, cu: number, cv: number, r: number): number 
  * 刻意不做「四周环山」：那会形成盆地式地基（中间薄、四周厚）。
  */
 function height(x: number, z: number): number {
-  // 特征（主山体/次山脊）的位置定义在「作者坐标」±85 里，裁剪只改变采样范围，
+  // 特征（主山体/次峰）的位置定义在「作者坐标」±85 里，裁剪只改变采样范围，
   // 不改变山体自身的尺寸与位置，这样缩小的只是展台范围，内容仍保持原有细节尺度。
   const half = 85
   const u = x / half
   const v = z / half
 
   // 1) 草甸缓起伏
-  const meadow = (fbm(x * 0.012 + 1.3, z * 0.012 + 5.7, 4) - 0.47) * 1.6
+  const meadow = (fbm(x * 0.012 + 1.3, z * 0.012 + 5.7, 4) - 0.47) * 1.9
 
-  // 2) 主山体：局部高斯 + ridged 山脊
-  const massifMask = gauss(u, v, -0.58, -0.62, 0.5)
-  const massif = massifMask * (6 + ridged(x * 0.02 + 3.7, z * 0.02 + 9.1) * 13)
+  // 2) 主山体：大尺度高斯包络 × ridged 山脊，最高约 34（作者尺度）
+  const massifMask = gauss(u, v, -0.30, -0.36, 0.40)
+  const ridge = ridged(x * 0.019 + 3.7, z * 0.019 + 9.1)
+  const massif = massifMask * (14 + ridge * 20)
 
-  // 3) 次山脊
-  const spurMask = gauss(u, v, 0.34, 0.42, 0.24)
-  const spur = spurMask * (2 + ridged(x * 0.03 + 7.3, z * 0.03 + 2.9) * 5)
+  // 3) 尖锐主峰：在主山体中心再叠一个窄高斯锥，形成「高海拔峰顶」
+  const summit = Math.exp(-(((u + 0.30) * (u + 0.30) + (v + 0.36) * (v + 0.36)) / 0.010)) * 13
 
-  // 4) 河谷：沿蛇形线浅下切（只在草甸区明显，山体附近减弱）
+  // 4) 次山脊（画面另一侧，形成夹峙）
+  const spurMask = gauss(u, v, 0.46, 0.30, 0.22)
+  const spur = spurMask * (5 + ridged(x * 0.03 + 7.3, z * 0.03 + 2.9) * 10)
+
+  // 5) 第三座小尖峰（靠近边界，拉开远景层次）
+  const farMask = gauss(u, v, 0.02, 0.58, 0.16)
+  const farPeak = farMask * (7 + ridged(x * 0.045 + 1.9, z * 0.045 + 4.4) * 9)
+
+  // 6) 河谷：沿蛇形线浅下切（只在草甸区明显，山体附近减弱）
   const d = Math.abs(z - riverCenter(x))
-  const valley = -(1 - smoothstep(2.5, 12, d)) * 1.2 * (1 - massifMask * 0.85)
+  const valley = -(1 - smoothstep(2.5, 12, d)) * 1.6 * (1 - massifMask * 0.9)
 
-  return meadow + massif + spur + valley
+  let y = meadow + massif + summit + spur + farPeak + valley
+
+  // 7) 崖壁台阶化：只在「山体 + 山脊」都强的陡壁区域量化高度，
+  //    制造一层层岩壁的横向纹理；草甸/河谷不受影响（避免平地出现台阶）。
+  const cliff = smoothstep(0.30, 0.62, massifMask * ridge) * smoothstep(0.35, 0.7, spurMask + massifMask)
+  if (cliff > 0.01) {
+    const step = 2.4
+    const terraced = Math.round(y / step) * step
+    y = y + (terraced - y) * cliff * 0.6
+  }
+
+  return y
 }
 
 export function sampleHeight(x: number, z: number): number {
@@ -133,6 +152,7 @@ const C_GRASS_HIGH = new THREE.Color('#7fa356')
 const C_ROCK = new THREE.Color('#6d6558')
 const C_SNOW = new THREE.Color('#dde8ee')
 const C_SAND = new THREE.Color('#8c7f62')
+const C_SCREE = new THREE.Color('#5a544b')
 
 export function createNatureTerrain(options?: {
   size?: number
@@ -154,13 +174,14 @@ export function createNatureTerrain(options?: {
     position.setY(i, y)
 
     const slope = sampleSlope(x, z)
-    const hNorm = THREE.MathUtils.clamp((y + 2) / 26, 0, 1)
+    const hNorm = THREE.MathUtils.clamp((y + 2) / 36, 0, 1)
     const riverDist = Math.abs(z - riverCenter(x))
 
     // 草 → 岩（坡度）→ 雪（高度）；河谷底沙色
     color.copy(C_GRASS_LOW).lerp(C_GRASS_HIGH, Math.min(1, hNorm * 2.4))
     color.lerp(C_ROCK, smoothstep(0.32, 0.62, slope))
-    color.lerp(C_SNOW, smoothstep(0.62, 0.86, hNorm) * (1 - smoothstep(0.55, 0.8, slope)))
+    color.lerp(C_SNOW, smoothstep(0.58, 0.82, hNorm) * (1 - smoothstep(0.52, 0.78, slope)))
+    color.lerp(C_SCREE, smoothstep(16, 26, y) * 0.35)
     color.lerp(C_SAND, (1 - smoothstep(4, 9, riverDist)) * 0.85)
 
     // 轻微明暗扰动，避免大片纯色

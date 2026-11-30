@@ -27,6 +27,9 @@
 | 2026-12-01 | P4-B3 | 自然：河谷水面 | 沿 `riverCenter` 160 段条带（贴地形高度/法线）+ 菲涅尔天空反射 + 双层噪声法线 + 太阳镜面 + 岸线/波峰泡沫；`off/basic/full` 三档 | Done（无反射 RT，见 PLAN S 系列） | `components/Water.tsx` |
 | 2026-12-01 | P4-B4 | 自然：岩石散布 | InstancedMesh 220 颗，按坡度 / 河岸距 / 海拔加权，1 draw call | Done | `components/Rocks.tsx` |
 | 2026-12-01 | P4-B5 | 自然：预设与参数 | 新增 `morning` 预设；新增 `cloudAmount`、`waterQuality` 参数；四场景参数 key 与 Scene 读取一致 | Done | `Scene.tsx`、`config.ts` |
+| 2026-12-01 | P4-B6 | 自然：高海拔山峰与崖壁台阶 | 主峰移到展台内并抬高到作者尺度 ~34（包络×ridges + 窄高斯峰顶），次脊/第三尖峰分层；陡壁按 2.4 台阶化；雪线抬到 y≈22、加碎石色 | Done | `terrain.ts` |
+| 2026-12-01 | P4-B7 | 自然：云海三层 + 峰间云团 | `CloudSea` 三层（尺度/流速/透明度各不相同）+ `CloudPuffs` 34 个 billboard 实例（1 draw call）聚在主峰周围 | Done | `components/CloudSea.tsx`、`components/CloudPuffs.tsx` |
+| 2026-12-01 | P4-B8 | 自然：灌木层与云参数 | 新增 `Shrubs`（380 株、1 draw call）补齐四层植被；参数面板新增 `cloudHeight`/`cloudThickness`（共 9 项） | Done | `components/Shrubs.tsx`、`config.ts` |
 
 ## 当前可运行状态
 - 启动命令：`npm run dev`（开发）、`npm run build`（类型检查 + 构建）、`npm run preview`（生产包）

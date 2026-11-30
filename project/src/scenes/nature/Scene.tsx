@@ -5,6 +5,8 @@ import { createNatureTerrain, TERRAIN_SIZE, sampleHeight } from './terrain'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import SkyDome from './components/SkyDome'
 import CloudSea from './components/CloudSea'
+import CloudPuffs from './components/CloudPuffs'
+import Shrubs from './components/Shrubs'
 import Water from './components/Water'
 import Rocks from './components/Rocks'
 import GrassField from './components/GrassField'
@@ -101,6 +103,8 @@ export default function NatureScene({
   const vegetationDensity = num(params.vegetationDensity, 0.85)
   const fogDensity = num(params.fogDensity, 0.005)
   const cloudAmount = num(params.cloudAmount, 0.45)
+  const cloudHeight = num(params.cloudHeight, 22)
+  const cloudThickness = num(params.cloudThickness, 1)
   const waterQualityParam = str(params.waterQuality, 'full')
   const waterQuality: 'off' | 'basic' | 'full' =
     waterQualityParam === 'off' ? 'off' : waterQualityParam === 'basic' ? 'basic' : 'full'
@@ -167,13 +171,25 @@ export default function NatureScene({
         />
 
         <CloudSea
-          height={10.5}
+          baseHeight={cloudHeight}
+          thickness={cloudThickness}
           radius={AUTHORED_HALF}
           amount={cloudAmount}
           color={look.cloud}
           shadowColor={look.cloudShadow}
           sunDir={look.sunDir}
         />
+
+        <CloudPuffs
+          amount={cloudAmount}
+          baseHeight={cloudHeight}
+          thickness={cloudThickness}
+          color={look.cloud}
+          shadowColor={look.cloudShadow}
+          sunDir={look.sunDir}
+        />
+
+        <Shrubs density={vegetationDensity} />
 
         <Trees
           active={active}

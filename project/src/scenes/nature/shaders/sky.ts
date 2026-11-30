@@ -81,6 +81,9 @@ uniform vec3 uSunDir;
 uniform float uTime;
 uniform float uAmount;
 uniform float uRadius;
+uniform float uScale;
+uniform float uSpeed;
+uniform float uOpacity;
 varying vec2 vUv;
 varying vec3 vWorld;
 ${NOISE_GLSL}
@@ -90,15 +93,17 @@ void main() {
   float r = length(p);
 
   // 域扭曲：先用低频噪声偏移采样坐标，得到「翻滚」的云团而不是均匀噪点
+  vec2 flow = vec2(uTime * 0.014 * uSpeed, uTime * 0.006 * uSpeed);
+  vec2 uv = vUv * uScale;
   vec2 warp = vec2(
-    view_fbm(vUv * 2.6 + vec2(uTime * 0.010, uTime * 0.004), 3),
-    view_fbm(vUv * 2.6 + vec2(5.2, 1.7) - vec2(uTime * 0.008, 0.0), 3)
+    view_fbm(uv * 2.6 + flow, 3),
+    view_fbm(uv * 2.6 + vec2(5.2, 1.7) - flow * 0.8, 3)
   );
-  float n = view_fbm(vUv * 4.2 + warp * 1.35 + vec2(uTime * 0.02, 0.0), 5);
+  float n = view_fbm(uv * 4.2 + warp * 1.35 + flow, 5);
 
   float body = smoothstep(0.34, 0.78, n);
   float edge = 1.0 - smoothstep(0.72, 1.0, r);
-  float alpha = body * edge * uAmount * 0.85;
+  float alpha = body * edge * uAmount * uOpacity;
   if (alpha < 0.004) discard;
 
   // 假光照：云团朝太阳的一侧更亮，低频噪声当作厚度
