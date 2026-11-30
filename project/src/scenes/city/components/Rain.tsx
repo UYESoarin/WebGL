@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { CITY_HALF } from '../layout'
 
 interface RainProps {
   active: boolean
@@ -9,7 +10,8 @@ interface RainProps {
 }
 
 const MAX_DROPS = 2400
-const AREA = 70
+// 雨区不能超出展台：跟随街区半径
+const AREA = CITY_HALF - 1
 const HEIGHT = 34
 
 /** 城市夜雨（instruction/04 §4 初级版）：Points 向下运动 + 轻微横向风 */

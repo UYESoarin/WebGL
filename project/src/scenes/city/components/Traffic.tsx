@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { CITY_HALF } from '../layout'
 
 interface TrafficProps {
   active: boolean
@@ -9,6 +10,8 @@ interface TrafficProps {
 }
 
 const VEHICLE_COUNT = 26
+/** 车道长度跟着街区半径走：写死 76 会让车开出展览台 */
+const LANE_END = CITY_HALF - 1.5
 
 interface Lane {
   curve: THREE.CatmullRomCurve3
@@ -20,10 +23,10 @@ interface Lane {
 function createLanes(): Lane[] {
   const mk = (x: number, dir: number, offset: number): Lane => {
     const points = [
-      new THREE.Vector3(x, 0.32, -76),
-      new THREE.Vector3(x + 0.6, 0.32, -24),
-      new THREE.Vector3(x - 0.5, 0.32, 22),
-      new THREE.Vector3(x, 0.32, 76),
+      new THREE.Vector3(x, 0.32, -LANE_END),
+      new THREE.Vector3(x + 0.6, 0.32, -LANE_END / 3.2),
+      new THREE.Vector3(x - 0.5, 0.32, LANE_END / 3.4),
+      new THREE.Vector3(x, 0.32, LANE_END),
     ]
     return { curve: new THREE.CatmullRomCurve3(points), dir, offset }
   }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { mulberry32, sampleHeight, sampleSlope, riverCenter } from '../terrain'
+import { TERRAIN_SIZE, mulberry32, sampleHeight, sampleSlope, riverCenter } from '../terrain'
 
 interface GrassFieldProps {
   active: boolean
@@ -14,7 +14,8 @@ interface GrassFieldProps {
 }
 
 const BASE_COUNT = 6500
-const SPREAD = 62
+// 散布半径必须由地形边长推导：写死常量会在「裁到一半范围」后让草长到展台外
+const SPREAD = (TERRAIN_SIZE / 2) * 0.99
 
 /** 两片交叉四边形组成一株草，基部在 y=0（便于按高度做风动权重） */
 function createBladeGeometry(): THREE.BufferGeometry {

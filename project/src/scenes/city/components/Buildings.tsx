@@ -50,17 +50,21 @@ export default function Buildings({ buildings, neonIntensity }: BuildingsProps) 
 attribute float aSeed;
 varying float vSeed;
 varying vec2 vBuildingUv;
+varying vec3 vFaceNormal;
 ` + shader.vertexShader.replace(
           '#include <begin_vertex>',
           /* glsl */ `#include <begin_vertex>
   vSeed = aSeed;
-  vBuildingUv = uv;`,
+  vBuildingUv = uv;
+  // 对象空间法线：楼体轴对齐无旋转，y 分量可直接判断「这是不是顶/底面」
+  vFaceNormal = normal;`,
         )
       shader.fragmentShader =
         /* glsl */ `
 uniform float uNeonIntensity;
 varying float vSeed;
 varying vec2 vBuildingUv;
+varying vec3 vFaceNormal;
 ${WINDOW_GLSL}
 ` + shader.fragmentShader.replace(
           '#include <emissivemap_fragment>',
@@ -72,10 +76,12 @@ ${WINDOW_GLSL}
   float win = step(0.16, cell.x) * step(cell.x, 0.84) * step(0.2, cell.y) * step(cell.y, 0.8);
   float lit = step(0.52, cityHash(cellId + vSeed * 61.7));
   vec3 winColor = mix(vec3(0.42, 0.86, 1.0), vec3(1.0, 0.66, 0.32), step(0.45, cityHash(cellId.yx + vSeed * 13.3)));
+  // 顶面/底面（|n.y|≈1）不应该是窗户，否则霓虹会「爬」到屋顶上
+  win *= 1.0 - step(0.5, abs(vFaceNormal.y));
   totalEmissiveRadiance += win * lit * winColor * uNeonIntensity * 1.5;`,
         )
     }
-    material.customProgramCacheKey = () => 'view-city-windows-v1'
+    material.customProgramCacheKey = () => 'view-city-windows-v2'
 
     const instanced = new THREE.InstancedMesh(geometry, material, count)
     instanced.instanceMatrix.setUsage(THREE.StaticDrawUsage)
