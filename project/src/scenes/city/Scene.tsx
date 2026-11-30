@@ -4,13 +4,14 @@ import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
 import { createCityLayout } from './layout'
 import Buildings from './components/Buildings'
 import Roads from './components/Roads'
+import { CITY_HALF } from './layout'
 import Traffic from './components/Traffic'
 import Rain from './components/Rain'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import Backdrop from '../../engine/Backdrop'
 
-/** 内容作者尺度（街区范围半径 ≈ 78）：内容整体按 halfSize / AUTHORED_HALF 缩放 */
-const AUTHORED_HALF = 78
+/** 内容作者尺度：街区只保留中心一半（半径 CITY_HALF），内容按 halfSize / CITY_HALF 缩放 */
+const AUTHORED_HALF = CITY_HALF
 
 const SKY_DARK = '#04060d'
 const FOG_COLOR = '#121c2c'

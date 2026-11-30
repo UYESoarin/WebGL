@@ -10,7 +10,7 @@ interface TreesProps {
   windSpeed: number
 }
 
-const BASE_COUNT = 420
+const BASE_COUNT = 300
 
 /**
  * 树（instruction/03 §2 的分布规则 + §3 风动）。

@@ -8,19 +8,19 @@ import type { SceneConfig } from '../../types/scene'
 export const underwaterConfig: SceneConfig = {
   camera: {
     // 手办视角：俯 20°、方位 35°，距离约 2.6 × halfSize，整件展品刚好铺满画面高度
-    position: [31, 25, 31],
-    target: [0, -1.4, 0],
-    minDistance: 8,
-    maxDistance: 90,
+    position: [15, 12, 15],
+    target: [0, -1.2, 0],
+    minDistance: 5,
+    maxDistance: 60,
     minPolarAngle: 0.1,
     maxPolarAngle: 1.5,
   },
   stage: {
-    halfSize: 20,
-    // 海底基准面：作者尺度 −3.4 × 缩放 20/55
+    halfSize: 10,
+    // 海底基准面：作者尺度 −3.4 × 缩放 0.3636
     surfaceY: -1.24,
-    groundThickness: 2.4,
-    pedestalHeight: 4.2,
+    groundThickness: 2,
+    pedestalHeight: 3,
     edgeSegments: 128,
     pedestalColor: '#151b24',
     groundColor: '#0e1a22',

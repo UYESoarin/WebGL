@@ -3,7 +3,7 @@ import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import Backdrop from '../../engine/Backdrop'
-import { sampleSeabedHeight } from './terrain'
+import { SEABED_SIZE, sampleSeabedHeight } from './terrain'
 import Seabed from './components/Seabed'
 import LightShafts from './components/LightShafts'
 import MarineSnow from './components/MarineSnow'
@@ -39,8 +39,8 @@ const BOULDERS: readonly [number, number, number, number, number][] = [
  * 尚未实现（深化路线见 docs/effects/underwater.md）：Boids 三规则、体积光后处理、
  * 水面 Snell's window、真实焦散纹理、鱼体骨骼动画。
  */
-/** 内容作者尺度（海床边长 = 2 × 55）：场景内容整体按 halfSize / AUTHORED_HALF 缩放，保持与展台贴合 */
-const AUTHORED_HALF = 55
+/** 内容作者尺度：海床只取中心一半（边长 SEABED_SIZE），内容按 halfSize / (SEABED_SIZE / 2) 缩放 */
+const AUTHORED_HALF = SEABED_SIZE / 2
 
 export default function UnderwaterScene({
   active,
@@ -52,13 +52,13 @@ export default function UnderwaterScene({
   // 内容整体缩放：作者尺度 → 展台尺度（底座尺寸由 stage 决定，内容跟着贴合）
   const stageHalf = stage?.halfSize ?? AUTHORED_HALF
   const k = stageHalf / AUTHORED_HALF
-  const seabedSize = AUTHORED_HALF * 2
+  const seabedSize = SEABED_SIZE
 
   // 展台侧壁顶边沿海床轮廓（「把一段海床切下来放进展箱」的效果）
   const silhouette = useMemo(
     () =>
       (x: number, z: number) =>
-        k * sampleSeabedHeight(x / k, z / k, { size: seabedSize }),
+        k * sampleSeabedHeight(x / k, z / k),
     [k, seabedSize],
   )
   const values = useMemo(

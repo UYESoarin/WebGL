@@ -46,6 +46,12 @@ function fbm(x: number, y: number, octaves: number): number {
   return sum
 }
 
+/** 只生成「以场景中心为基准的一半范围」：边长 55（原 110 的中心裁剪） */
+export const SEABED_SIZE = 55
+
+/** 高度场的归一化半尺度：礁脊/浅沟的位置定义在这套「作者坐标」里 */
+const AUTHORED_HALF = 55
+
 export interface SeabedOptions {
   /** 地形边长（世界单位） */
   size?: number
@@ -79,28 +85,27 @@ function gauss(u: number, v: number, cu: number, cv: number, r: number): number 
 export function sampleSeabedHeight(
   x: number,
   z: number,
-  { size = 110, baseHeight = -3.4, amplitude = 0.55 }: SeabedOptions = {},
+  { baseHeight = -3.4, amplitude = 0.55 }: Omit<SeabedOptions, 'size' | 'segments'> = {},
 ): number {
-  const half = size / 2
-  const u = x / half
-  const v = z / half
+  const u = x / AUTHORED_HALF
+  const v = z / AUTHORED_HALF
 
   // 1) 低频沙丘（薄起伏）+ 细沙波纹
   const dunes = (fbm(x * 0.05, z * 0.05, 4) - 0.48) * amplitude * 2
   const ripples = (valueNoise(x * 1.6, z * 1.6) - 0.5) * 0.05
 
   // 2) 局部礁脊：只在一侧边缘，形成局部加厚（被底座切开的礁岩剖面）
-  const reef = gauss(u, v, -0.6, 0.52, 0.34) * 3.6
-  const reefEast = gauss(u, v, 0.62, -0.5, 0.24) * 2.1
+  const reef = gauss(u, v, -0.42, 0.36, 0.3) * 3.4
+  const reefEast = gauss(u, v, 0.4, -0.34, 0.22) * 2.0
 
   // 3) 浅沟：略微下切，增加层次但不形成盆地
-  const trench = -gauss(u, v, 0.28, 0.12, 0.4) * 0.55
+  const trench = -gauss(u, v, 0.18, 0.06, 0.34) * 0.5
 
   return baseHeight + dunes + ripples + reef + reefEast + trench
 }
 
 export function createSeabedGeometry({
-  size = 110,
+  size = SEABED_SIZE,
   segments = 128,
   baseHeight = -3.4,
   amplitude = 0.55,

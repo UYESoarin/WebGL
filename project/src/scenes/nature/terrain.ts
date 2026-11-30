@@ -11,7 +11,8 @@ import * as THREE from 'three'
  *   - 河谷底 → 沙色。
  */
 
-export const TERRAIN_SIZE = 170
+/** 只生成「以场景中心为基准的一半范围」：边长 85（原 170 的中心裁剪） */
+export const TERRAIN_SIZE = 85
 
 /** 确定性伪随机（mulberry32），用于植被散布 */
 export function mulberry32(seed: number): () => number {
@@ -91,7 +92,9 @@ function gauss(u: number, v: number, cu: number, cv: number, r: number): number 
  * 刻意不做「四周环山」：那会形成盆地式地基（中间薄、四周厚）。
  */
 function height(x: number, z: number): number {
-  const half = TERRAIN_SIZE / 2
+  // 特征（主山体/次山脊）的位置定义在「作者坐标」±85 里，裁剪只改变采样范围，
+  // 不改变山体自身的尺寸与位置，这样缩小的只是展台范围，内容仍保持原有细节尺度。
+  const half = 85
   const u = x / half
   const v = z / half
 
@@ -103,7 +106,7 @@ function height(x: number, z: number): number {
   const massif = massifMask * (6 + ridged(x * 0.02 + 3.7, z * 0.02 + 9.1) * 13)
 
   // 3) 次山脊
-  const spurMask = gauss(u, v, 0.55, 0.68, 0.26)
+  const spurMask = gauss(u, v, 0.34, 0.42, 0.24)
   const spur = spurMask * (2 + ridged(x * 0.03 + 7.3, z * 0.03 + 2.9) * 5)
 
   // 4) 河谷：沿蛇形线浅下切（只在草甸区明显，山体附近减弱）

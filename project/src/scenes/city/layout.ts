@@ -18,8 +18,11 @@ export interface CityLayout {
   avenueLength: number
 }
 
+/** 只保留以场景中心为基准的一半范围：街区半径 39 */
+export const CITY_HALF = 39
+
 export const AVENUE_HALF = 7
-export const AVENUE_LENGTH = 150
+export const AVENUE_LENGTH = 76
 
 /**
  * 程序化城市布局（instruction/04 §1：先道路与地标，再建筑）。
@@ -49,8 +52,13 @@ export function createCityLayout(seed = 51): CityLayout {
         // 越靠近大道与中心，楼越高
         const central = 1 - Math.min(1, Math.abs(centerZ) / (AVENUE_LENGTH / 2))
         const height = 7 + rand() * 14 + central * central * 24 + (rand() > 0.9 ? 14 : 0)
+        const bx = side * (cursor + width / 2)
+        if (Math.abs(bx) + width / 2 > CITY_HALF - 1) {
+          cursor += width + 1.2
+          continue
+        }
         buildings.push({
-          x: side * (cursor + width / 2),
+          x: bx,
           z: centerZ,
           width,
           depth,
@@ -66,6 +74,7 @@ export function createCityLayout(seed = 51): CityLayout {
         const width = 4 + rand() * 5
         const depth = 4 + rand() * 5
         const x = side * (cursor + 3 + i * 6 + rand() * 2)
+        if (Math.abs(x) + width / 2 > CITY_HALF - 1) continue
         const h = 5 + rand() * 10
         buildings.push({
           x,

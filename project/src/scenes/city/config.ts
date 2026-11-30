@@ -6,18 +6,18 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const cityConfig: SceneConfig = {
   camera: {
-    position: [36, 32, 36],
-    target: [0, -1, 0],
-    minDistance: 10,
-    maxDistance: 110,
+    position: [19, 16, 19],
+    target: [0, -0.8, 0],
+    minDistance: 6,
+    maxDistance: 70,
     minPolarAngle: 0.15,
     maxPolarAngle: 1.5,
   },
   stage: {
-    halfSize: 26,
+    halfSize: 13,
     surfaceY: 0,
-    groundThickness: 2.2,
-    pedestalHeight: 4.5,
+    groundThickness: 2,
+    pedestalHeight: 3.4,
     pedestalColor: '#10141c',
     groundColor: '#0b1017',
     cutColor: '#1a2230',
