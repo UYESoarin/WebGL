@@ -88,7 +88,7 @@ export const cityConfig: SceneConfig = {
       key: 'fogDensity',
       label: '雾浓度',
       type: 'slider',
-      default: 0.005,
+      default: 0.011,
       min: 0.0005,
       max: 0.015,
       step: 0.0005,

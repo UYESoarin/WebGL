@@ -21,13 +21,16 @@ const WATER_VERTEX = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vWorld;
 varying vec3 vNormalW;
+#include <fog_pars_vertex>
 
 void main() {
   vUv = uv;
   vNormalW = normalize(mat3(modelMatrix) * normal);
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xyz;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  vec4 mvPosition = viewMatrix * world;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
 }
 `
 
@@ -45,6 +48,7 @@ uniform vec3 uShallow;
 varying vec2 vUv;
 varying vec3 vWorld;
 varying vec3 vNormalW;
+#include <fog_pars_fragment>
 ${NOISE_GLSL}
 
 void main() {
@@ -87,6 +91,7 @@ void main() {
 
   float alpha = clamp(mix(0.82, 0.97, refl) * uAmount + foam * 0.35, 0.0, 1.0);
   gl_FragColor = vec4(water, alpha);
+  #include <fog_fragment>
 }
 `
 
@@ -166,6 +171,12 @@ export default function Water({
       uSkyHorizon: { value: new THREE.Color(skyHorizon) },
       uDeep: { value: new THREE.Color('#123c46') },
       uShallow: { value: new THREE.Color('#2f7b73') },
+      // fog: true 时 three 会调用 refreshFogUniforms 写入这四个 uniform，
+      // 自定义 ShaderMaterial 必须自己提供（内置材质由 UniformsLib.fog 提供）。
+      fogColor: { value: new THREE.Color('#c9dce8') },
+      fogDensity: { value: 0.0 },
+      fogNear: { value: 1 },
+      fogFar: { value: 2000 },
     }),
     // 时间/速度之外的颜色在预设切换时重建
     [sunDir, sunColor, skyTop, skyHorizon],
@@ -187,7 +198,9 @@ export default function Water({
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
-        fog: false,
+        // 大气透视：水面是自然场景里最长的一条面，必须与地形一起被雾衰减，
+        // 否则远处河面会比两岸更「清晰」，一眼看出是叠上去的。
+        fog: true,
       }),
     [uniforms],
   )

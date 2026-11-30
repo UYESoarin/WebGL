@@ -107,7 +107,7 @@ export default function NatureScene({
   const windStrength = num(params.windStrength, 1)
   const windSpeed = num(params.windSpeed, 1)
   const vegetationDensity = num(params.vegetationDensity, 0.85)
-  const fogDensity = num(params.fogDensity, 0.005)
+  const fogDensity = num(params.fogDensity, 0.013)
   const cloudAmount = num(params.cloudAmount, 0.45)
   const cloudHeight = num(params.cloudHeight, 22)
   const cloudThickness = num(params.cloudThickness, 1)

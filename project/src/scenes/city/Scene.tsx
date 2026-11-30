@@ -49,7 +49,7 @@ export default function CityScene({
   const neonIntensity = num(params.neonIntensity, 1.2)
   const trafficSpeed = num(params.trafficSpeed, 1)
   const rainAmount = num(params.rainAmount, 0.45)
-  const fogDensity = num(params.fogDensity, 0.005)
+  const fogDensity = num(params.fogDensity, 0.011)
   const wetness = num(params.wetness, 1)
   const skywaySpeed = num(params.skywaySpeed, 1)
 

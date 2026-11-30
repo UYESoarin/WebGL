@@ -20,13 +20,16 @@ const VERTEX = /* glsl */ `
 varying vec3 vWorldPos;
 varying vec3 vNormalW;
 varying vec2 vUvG;
+#include <fog_pars_vertex>
 
 void main() {
   vUvG = uv;
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorldPos = world.xyz;
   vNormalW = normalize(mat3(modelMatrix) * normal);
-  gl_Position = projectionMatrix * viewMatrix * world;
+  vec4 mvPosition = viewMatrix * world;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
 }
 `
 
@@ -44,6 +47,7 @@ uniform vec3 uPointB;
 varying vec3 vWorldPos;
 varying vec3 vNormalW;
 varying vec2 vUvG;
+#include <fog_pars_fragment>
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -148,6 +152,7 @@ void main() {
   color += vec3(0.55, 0.85, 1.0) * ripple * puddle * 0.12 * uNeon;
 
   gl_FragColor = vec4(color, 1.0);
+  #include <fog_fragment>
 }
 `
 
@@ -172,6 +177,8 @@ export function createGroundMaterial({
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
+    // 大气透视：地面是画面里最远延伸的面，必须和楼体一起被 FogExp2 衰减。
+    fog: true,
     uniforms: {
       uTime: uniforms.uTime,
       uWetness: uniforms.uWetness,
@@ -182,6 +189,12 @@ export function createGroundMaterial({
       uSunColor: { value: new THREE.Color('#7f97bf') },
       uPointA: { value: new THREE.Vector3(0, 6, 0) },
       uPointB: { value: new THREE.Vector3(0, 4, -14) },
+      // fog: true 时 three 会调用 refreshFogUniforms 写入这四个 uniform，
+      // 自定义 ShaderMaterial 必须自己提供（内置材质由 UniformsLib.fog 提供）。
+      fogColor: { value: new THREE.Color('#c9dce8') },
+      fogDensity: { value: 0.0 },
+      fogNear: { value: 1 },
+      fogFar: { value: 2000 },
     },
   })
 
