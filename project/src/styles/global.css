@@ -1140,3 +1140,145 @@ button {
     height: min(70vw, 380px);
   }
 }
+
+/* ---------- 场景卡片：预览图铺满 + 底部渐变压层 ---------- */
+.scene-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: clamp(280px, 42vw, 440px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(120, 180, 220, 0.22);
+  border-radius: 16px;
+  background: #0a121b;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.scene-card:hover {
+  border-color: color-mix(in srgb, var(--scene-accent, #38bdf8) 55%, transparent);
+  transform: translateY(-2px);
+}
+
+.scene-card-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.01);
+  transition: transform 0.4s ease;
+}
+
+.scene-card:hover .scene-card-cover {
+  transform: scale(1.045);
+}
+
+.scene-card-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(4, 8, 13, 0.92) 0%,
+    rgba(4, 8, 13, 0.55) 26%,
+    rgba(4, 8, 13, 0.08) 52%,
+    rgba(4, 8, 13, 0) 70%
+  );
+  pointer-events: none;
+}
+
+.scene-card-order {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  min-width: 26px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #04121a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.scene-card-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 20px;
+}
+
+.scene-card-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.scene-card-title {
+  margin: 0;
+  color: #f2f9ff;
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.scene-card-subtitle {
+  color: rgba(198, 224, 240, 0.68);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.scene-card-enter {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: rgba(6, 14, 22, 0.55);
+  backdrop-filter: blur(6px);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+}
+
+.scene-card-enter:hover {
+  background: rgba(56, 189, 248, 0.16);
+}
+
+/* 轨道箭头：圆形按钮，垂直居中，不再拉成整列高块 */
+.scene-track {
+  align-items: center;
+}
+
+.track-arrow {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(10, 18, 27, 0.72);
+  border: 1px solid rgba(120, 180, 220, 0.24);
+  color: #cfe6f5;
+  font-size: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.track-arrow:hover {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.5);
+}

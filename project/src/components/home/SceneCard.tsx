@@ -6,41 +6,37 @@ interface SceneCardProps {
   onEnter: (id: SceneId) => void
 }
 
+/**
+ * 场景卡片：预览图铺满整张卡片，信息以底部渐变压层呈现。
+ * 只保留「序号 / 标题 / 进入按钮」，其余说明性文字由场景页承担。
+ */
 export default function SceneCard({ meta, onEnter }: SceneCardProps) {
   return (
-    <article className="scene-card" style={{ '--scene-accent': meta.accent } as CSSProperties}>
-      <div className="scene-card-thumb">
-        <img src={meta.thumbnail} alt={`${meta.title} 缩略图`} />
-        <span className="scene-card-order" style={{ backgroundColor: meta.accent }}>
-          0{meta.order + 1}
-        </span>
-        <div className="scene-card-tags">
-          {meta.tags.slice(0, 4).map((tag) => (
-            <span key={tag} className="scene-tag">
-              {tag}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="scene-card-body">
+    <article
+      className="scene-card"
+      style={{ '--scene-accent': meta.accent } as CSSProperties}
+      onClick={() => onEnter(meta.id)}
+    >
+      <img className="scene-card-cover" src={meta.thumbnail} alt={`${meta.title} 预览`} />
+      <span className="scene-card-order" style={{ backgroundColor: meta.accent }}>
+        0{meta.order + 1}
+      </span>
+      <div className="scene-card-shade" />
+      <div className="scene-card-overlay">
         <div className="scene-card-heading">
           <h3 className="scene-card-title">{meta.title}</h3>
           <span className="scene-card-subtitle">{meta.subtitle}</span>
         </div>
-        <p className="scene-card-desc">{meta.description}</p>
-        <div className="scene-card-foot">
-          <button
-            className="scene-card-enter"
-            style={{ borderColor: meta.accent, color: meta.accent }}
-            onClick={(e) => {
-              e.stopPropagation()
-              onEnter(meta.id)
-            }}
-          >
-            进入场景 →
-          </button>
-          <span className="scene-card-hint">点击卡片或按 ↵ 进入</span>
-        </div>
+        <button
+          className="scene-card-enter"
+          style={{ borderColor: meta.accent, color: meta.accent }}
+          onClick={(e) => {
+            e.stopPropagation()
+            onEnter(meta.id)
+          }}
+        >
+          进入场景 →
+        </button>
       </div>
     </article>
   )
