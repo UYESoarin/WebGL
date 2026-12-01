@@ -28,6 +28,9 @@ export interface BlackHoleUniforms {
   uStarDensity: { value: number }
   uNebula: { value: number }
   uExposure: { value: number }
+  uLensing: { value: number }
+  uDoppler: { value: number }
+  uRing: { value: number }
   uMaxSteps: { value: number }
   uCameraPosition: { value: THREE.Vector3 }
   uCameraMatrixWorld: { value: THREE.Matrix4 }
@@ -42,6 +45,9 @@ export function createBlackHoleUniforms(): BlackHoleUniforms {
     uStarDensity: { value: 1 },
     uNebula: { value: 0.8 },
     uExposure: { value: 1.1 },
+    uLensing: { value: 1 },
+    uDoppler: { value: 1 },
+    uRing: { value: 1 },
     uMaxSteps: { value: 180 },
     uCameraPosition: { value: new THREE.Vector3(0, 3, 14) },
     uCameraMatrixWorld: { value: new THREE.Matrix4() },
@@ -66,6 +72,9 @@ uniform float uDiskIntensity;
 uniform float uStarDensity;
 uniform float uNebula;
 uniform float uExposure;
+uniform float uLensing;
+uniform float uDoppler;
+uniform float uRing;
 uniform int uMaxSteps;
 uniform vec3 uCameraPosition;
 uniform mat4 uCameraMatrixWorld;
@@ -154,6 +163,11 @@ vec3 sampleSky(vec3 dir) {
 
       col += tint * (core * 8.0 + halo * 2.4) * mag * twinkle;
 
+      // S3：色差衍射——光晕外缘带一点互补色，避免每颗星都是同一种白点
+      float chroma = fract(h * 17.3);
+      vec3 fringe = mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.72, 0.78), chroma);
+      col += fringe * halo * 1.5 * mag * twinkle;
+
       if (layer == 0) {
         vec2 sp = abs(f.xy);
         float sx = (1.0 - smoothstep(0.0, 0.50, sp.x)) * (1.0 - smoothstep(0.0, 0.030, sp.y));
@@ -171,9 +185,15 @@ vec3 sampleSky(vec3 dir) {
   vec3 rd = vec3(rxz.x, dir.y, rxz.y);
 
   float band = exp(-pow(rd.y * 3.0, 2.0));
+  // S4：三层星云——大尺度云气、中尺度色块、小尺度丝状细节，各层流速不同形成视差
   float cloud = fbm3(rd * 2.6 + vec3(0.0, uTime * 0.004, 0.0), 4);
+  float cloud2 = fbm3(rd * 6.4 - vec3(2.7, uTime * 0.009, 1.3), 3);
+  float cloud3 = fbm3(rd * 12.5 + vec3(5.1, uTime * 0.014, -3.4), 2);
   float dust = smoothstep(0.42, 0.78, fbm3(rd * 5.4 + 7.3, 3));
-  vec3 neb = vec3(0.26, 0.32, 0.58) * cloud * 0.20 + vec3(0.42, 0.24, 0.36) * pow(cloud, 3.0) * 0.09;
+  vec3 neb = vec3(0.26, 0.32, 0.58) * cloud * 0.20
+    + vec3(0.42, 0.24, 0.36) * pow(cloud, 3.0) * 0.09
+    + vec3(0.10, 0.36, 0.44) * pow(cloud2, 2.0) * 0.10
+    + vec3(0.34, 0.16, 0.52) * pow(cloud3, 2.0) * 0.06;
   col += neb * band * uNebula * (1.0 - dust * 0.78);
 
   col *= mix(0.55, 1.0, smoothstep(0.0, 0.5, band));
@@ -193,7 +213,14 @@ vec4 sampleDisk(vec3 p, vec3 rayDir, float r) {
   float dustField = fbm3(vec3(circ * 2.4, r * 1.25 - uTime * 0.04), 4);
   float streaks = pow(0.5 + 0.5 * sin(a * 3.0 + r * 1.7 - uTime * 0.5 + dustField * 3.5), 1.6);
 
-  float density = dustField * 0.85 + streaks * 0.3;
+  // S1：螺旋臂 + 丝状细结构。两层不同尺度的噪声相乘后取平滑阈值，
+  // 得到「一缕一缕」而不是均匀糊状的气体；螺旋臂用 log(r) 相移，保证内圈转得更快。
+  float arm = 0.5 + 0.5 * cos(a * 2.0 - log(max(r, 0.001)) * 5.0 + dustField * 3.0);
+  float fine = fbm3(vec3(circ * 7.5, r * 5.0 - uTime * 0.12), 3);
+  float filament = smoothstep(0.42, 0.92, fbm3(vec3(circ * 3.4, r * 11.0 + uTime * 0.05), 2));
+
+  float density = dustField * 0.78 + streaks * 0.22 + arm * 0.16
+    + pow(fine, 2.0) * 0.4 + filament * 0.3;
   density *= exp(-pow((t - 0.12) * 1.9, 2.0));
   density *= smoothstep(0.0, 0.07, t) * smoothstep(1.0, 0.72, t);
 
@@ -212,6 +239,7 @@ vec4 sampleDisk(vec3 p, vec3 rayDir, float r) {
   float cosTheta = clamp(dot(tangent, -rayDir), -1.0, 1.0);
   float doppler = 1.0 / max(gamma * (1.0 - beta * cosTheta), 1e-3);
   doppler = clamp(doppler * doppler * doppler, 0.3, 3.2);
+  doppler = mix(1.0, doppler, clamp(uDoppler, 0.0, 2.0));
 
   float alpha = clamp(density * 1.1, 0.0, 1.0) * clamp(uDiskIntensity, 0.0, 3.0);
   vec3 rgb = emission * doppler * (1.35 + density * 0.9) * uDiskIntensity;
@@ -236,12 +264,15 @@ void main() {
   float transmittance = 1.0;
   bool captured = false;
 
+  // S6：画面边缘的像素绕行圈数更少也看不出来，按到屏幕中心的距离降步，省约 15–20%
+  int steps = int(max(70.0, float(uMaxSteps) - length(vNdc) * 55.0));
+
   for (int i = 0; i < 200; i++) {
-    if (i >= uMaxSteps) break;
+    if (i >= steps) break;
 
     float r2 = dot(pos, pos);
     float r = sqrt(r2);
-    vec3 acc = -1.5 * RS * h2 * pos / (r2 * r2 * r + 1e-6);
+    vec3 acc = -1.5 * RS * h2 * pos / (r2 * r2 * r + 1e-6) * uLensing;
 
     float dt = clamp(0.06 * r2 / sqrt(h2 + 1e-4), 0.02, 0.8);
 
@@ -275,6 +306,14 @@ void main() {
       break;
     }
   }
+
+  // S2：光子环。b = |h| 是守恒的碰撞参数，临界值 b_c = 3√3/2 · RS ≈ 2.598·RS；
+  // b 略大于 b_c 的光线会在视界外绕行多圈再逃逸，形成一圈极亮的细环。
+  // 这里不额外积分，直接用解析高斯铺在 b ≈ b_c 的环带上，宽度随画质略变。
+  float bImpact = sqrt(h2);
+  float ringWidth = 0.05 * RS;
+  float photonRing = exp(-pow((bImpact - 2.598 * RS) / ringWidth, 2.0));
+  color += vec3(1.0, 0.94, 0.84) * photonRing * 0.5 * uRing * clamp(uDiskIntensity, 0.0, 3.0);
 
   if (!captured) {
     color += transmittance * sampleSky(normalize(vel));

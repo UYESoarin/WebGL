@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
@@ -85,6 +85,9 @@ export default function FishSchool({ active, count, speed, mode }: FishSchoolPro
     [count],
   )
 
+  // 鱼类材质的时间 uniform：材质在 useMemo 里创建，这里用 ref 跨渲染持有，便于每帧推进
+  const fishTimeRef = useRef<{ value: number } | null>(null)
+
   const mesh = useMemo(() => {
     // 低多边形鱼：五点锥体（头朝 +Z），压扁 28% 形成侧扁体形
     const geometry = new THREE.ConeGeometry(0.13, 0.5, 5)
@@ -98,6 +101,23 @@ export default function FishSchool({ active, count, speed, mode }: FishSchoolPro
       emissive: new THREE.Color('#123c4a'),
       emissiveIntensity: 0.5,
     })
+    // R2-U3 基础版：鱼尾摆动。GLSL ES 1.0 拿不到 gl_InstanceID，
+    // 用实例矩阵的平移分量推一个「每鱼不同」的相位，摆幅随局部 -z（尾部）增大。
+    const timeUniform = { value: 0 }
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uFishTime = timeUniform
+      shader.vertexShader =
+        /* glsl */ `uniform float uFishTime;
+` + shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          /* glsl */ `#include <begin_vertex>
+  float fishPhase = (instanceMatrix[3].x + instanceMatrix[3].z) * 1.7 + uFishTime * 6.0;
+  float fishTail = pow(clamp(-position.z / 0.42, 0.0, 1.0), 1.4);
+  transformed.x += sin(fishPhase) * fishTail * 0.055;`,
+        )
+    }
+    material.customProgramCacheKey = () => 'view-fish-sway-v1'
+    fishTimeRef.current = timeUniform
 
     const instanced = new THREE.InstancedMesh(
       geometry,
@@ -133,6 +153,7 @@ export default function FishSchool({ active, count, speed, mode }: FishSchoolPro
   useFrame((state) => {
     if (!active || count === 0) return
     const t = state.clock.elapsedTime
+    if (fishTimeRef.current) fishTimeRef.current.value = t
 
     for (let i = 0; i < count; i += 1) {
       const seed = seeds[i]
@@ -144,7 +165,9 @@ export default function FishSchool({ active, count, speed, mode }: FishSchoolPro
 
       tmp.dummy.position.copy(tmp.a)
       tmp.dummy.quaternion.copy(tmp.quat)
-      tmp.dummy.scale.setScalar(seed.scale)
+      // R2-U3：前两条当作「大鱼」放大，给鱼群一个视觉焦点
+      const sizeBoost = count > 24 && i < 2 ? 2.3 : 1
+      tmp.dummy.scale.setScalar(seed.scale * sizeBoost)
       tmp.dummy.updateMatrix()
       mesh.setMatrixAt(i, tmp.dummy.matrix)
     }

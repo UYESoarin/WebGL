@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import * as THREE from 'three'
+import { useFrame } from '@react-three/fiber'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
 import { createNatureTerrain, TERRAIN_SIZE, sampleHeight } from './terrain'
@@ -14,6 +14,7 @@ import Water from './components/Water'
 import Rocks from './components/Rocks'
 import GrassField from './components/GrassField'
 import Trees from './components/Trees'
+import { createTerrainMaterial } from './terrainMaterial'
 
 /**
  * 时间预设：天空色 / 太阳方向 / 光强 / 雾色 / 云色一起切换。
@@ -72,7 +73,6 @@ export type TimePreset = keyof typeof PRESETS
 const AUTHORED_HALF = TERRAIN_SIZE / 2
 
 /** 地形细节法线强度（模块级 Vector2，避免每帧/每次渲染新建对象） */
-const TERRAIN_NORMAL_SCALE = new THREE.Vector2(0.55, 0.55)
 
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
@@ -139,6 +139,14 @@ export default function NatureScene({
   }, [])
   useEffect(() => () => terrainDetail.dispose(), [terrainDetail])
 
+  // R2-N1/N3：在标准材质上打补丁（splat 细节染色 + 云影），不重写 PBR 管线
+  const terrain = useMemo(() => createTerrainMaterial(terrainDetail), [terrainDetail])
+  useEffect(() => () => terrain.material.dispose(), [terrain])
+
+  useFrame((state) => {
+    terrain.uniforms.uCloudTime.value = state.clock.elapsedTime * 0.6
+  })
+
   useEffect(() => {
     onReady?.()
   }, [onReady])
@@ -170,15 +178,7 @@ export default function NatureScene({
       />
 
       <group scale={k}>
-        <mesh geometry={terrainGeometry} castShadow receiveShadow>
-          <meshStandardMaterial
-            vertexColors
-            roughness={0.96}
-            metalness={0}
-            normalMap={terrainDetail}
-            normalScale={TERRAIN_NORMAL_SCALE}
-          />
-        </mesh>
+        <mesh geometry={terrainGeometry} material={terrain.material} castShadow receiveShadow />
 
         <Rocks density={rockDensity} colored={!lowQuality} />
 

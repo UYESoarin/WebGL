@@ -8,6 +8,10 @@ import Roads from './components/Roads'
 import { CITY_HALF } from './layout'
 import Traffic from './components/Traffic'
 import Rain from './components/Rain'
+import RainScreen from './components/RainScreen'
+import RainSplashes from './components/RainSplashes'
+import GroundFog from './components/GroundFog'
+import LightCones from './components/LightCones'
 import NeonSigns from './components/NeonSigns'
 import Skyway from './components/Skyway'
 import WetReflections from './components/WetReflections'
@@ -152,7 +156,17 @@ export default function CityScene({
           />
         )}
         {show('rain') && <Rain active={active} amount={rainAmountScaled} />}
+        {show('splash') && (
+          <RainSplashes active={active} amount={rainAmountScaled} quality={quality} />
+        )}
+        {show('fog') && (
+          <GroundFog amount={rainAmountScaled * 1.6} halfSize={AUTHORED_HALF} quality={quality} />
+        )}
+        {show('cones') && <LightCones intensity={neonIntensity * 0.9} quality={quality} />}
       </group>
+
+      {/* 屏幕空间雨幕：必须在缩放 group 之外（它按相机世界坐标摆放） */}
+      {show('rainscreen') && <RainScreen active={active} amount={rainAmountScaled} />}
     </group>
   )
 }

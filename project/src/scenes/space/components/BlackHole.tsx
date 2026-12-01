@@ -20,6 +20,12 @@ interface BlackHoleProps {
   nebulaIntensity: number
   /** 曝光 */
   exposure: number
+  /** 引力透镜强度倍率（1 = 物理值） */
+  lensing: number
+  /** 多普勒增亮强度倍率（1 = 物理值，0 = 关闭） */
+  doppler: number
+  /** 光子环亮度倍率 */
+  ring: number
   /** 步数质量（1 = 默认） */
   stepQuality: number
   quality: Quality
@@ -51,6 +57,9 @@ export default function BlackHole({
   starDensity,
   nebulaIntensity,
   exposure,
+  lensing,
+  doppler,
+  ring,
   stepQuality,
   quality,
 }: BlackHoleProps) {
@@ -82,7 +91,10 @@ export default function BlackHole({
     uniforms.uStarDensity.value = starDensity
     uniforms.uNebula.value = nebulaIntensity
     uniforms.uExposure.value = exposure
-  }, [uniforms, diskSpeed, diskIntensity, starDensity, nebulaIntensity, exposure])
+    uniforms.uLensing.value = lensing
+    uniforms.uDoppler.value = doppler
+    uniforms.uRing.value = ring
+  }, [uniforms, diskSpeed, diskIntensity, starDensity, nebulaIntensity, exposure, lensing, doppler, ring])
 
   useFrame((_, delta) => {
     if (!active) return

@@ -25,6 +25,9 @@ export default function SpaceScene({ active, quality, params, onReady }: SceneRu
   const nebulaIntensity = num(params.nebulaIntensity, 0.8)
   const exposure = num(params.exposure, 1.1)
   const stepQuality = num(params.stepQuality, 1)
+  const lensing = num(params.lensing, 1)
+  const doppler = num(params.doppler, 1)
+  const ring = num(params.ring, 1)
 
   useEffect(() => {
     onReady?.()
@@ -40,6 +43,9 @@ export default function SpaceScene({ active, quality, params, onReady }: SceneRu
         starDensity={quality === 'low' ? starDensity * 0.6 : starDensity}
         nebulaIntensity={nebulaIntensity}
         exposure={exposure}
+        lensing={lensing}
+        doppler={doppler}
+        ring={ring}
         stepQuality={stepQuality}
       />
     </group>
