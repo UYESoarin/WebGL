@@ -38,9 +38,7 @@ export function useSceneRouter() {
   // 2. store → URL：sceneId 变化时同步地址栏（进入→/scene/:id，退出→/）
   //    注意保留现有 query（`?fx=off`、`?solo=`、`?debug=1` 等排查开关）
   useEffect(() => {
-    // 退出场景时带上 #explore，让首页挂载后滚到「场景选择」区块，
-    // 而不是停在 hero 首屏（用户点「返回」的预期是回到选择处）。
-    const target = sceneId ? `/scene/${sceneId}` : '/#explore'
+    const target = sceneId ? `/scene/${sceneId}` : '/'
     const search = window.location.search
     const next = `${target}${search}`
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
