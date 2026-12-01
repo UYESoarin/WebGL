@@ -93,7 +93,6 @@ function NumberField({
  * 含义、取值范围、调参建议都写在各场景 config.ts 的 description 里。
  */
 export default function SceneParamPanel({
-  title,
   schema,
   values,
   onChange,
@@ -183,7 +182,7 @@ export default function SceneParamPanel({
     return (
       <aside className={`param-panel${dragging ? ' dragging' : ''}`} ref={panelRef} style={panelStyle}>
         <header className="param-panel-head" {...headProps}>
-          <span>{title} · 参数</span>
+          <span>参数</span>
           <button className="param-panel-close" onClick={onClose} aria-label="关闭">
             ×
           </button>
@@ -199,11 +198,25 @@ export default function SceneParamPanel({
     <aside className={`param-panel${dragging ? ' dragging' : ''}`} ref={panelRef} style={panelStyle}>
       <header className="param-panel-head" {...headProps}>
         <div className="param-panel-title">
-          <span>{title}</span>
-          <em>参数</em>
+          <span>参数</span>
         </div>
         <div className="param-panel-actions">
-          <button onClick={onReset}>重置</button>
+          <button className="param-panel-reset" onClick={onReset} aria-label="重置参数">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" />
+              <path d="M23 4v6h-6" />
+            </svg>
+          </button>
           <button onClick={onClose} aria-label="关闭">
             ×
           </button>

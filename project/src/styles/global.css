@@ -471,6 +471,24 @@ button {
   transition: transform 0.18s ease;
 }
 
+/* `?nomask` 排查开关：关掉顶部渐变压层，用于确认顶部灰带是否来自这条渐变。 */
+.hud-top--nomask {
+  background: none;
+}
+
+.param-panel-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+
+.param-panel-reset > svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
 .hud-title-caret > svg {
   display: block;
   width: 16px;

@@ -72,7 +72,7 @@ export default function HUD() {
 
   return (
     <div className="hud">
-      <div className="hud-top">
+      <div className={`hud-top${typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('nomask') ? ' hud-top--nomask' : ''}`}>
         {/* 左：返回（仅图标） + 重置视角 */}
         <div className="hud-left">
           <button
@@ -101,21 +101,19 @@ export default function HUD() {
             aria-label="重置视角（R）"
           >
             <svg
-              width="26"
-              height="26"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M20.2 9.4A8.4 8.4 0 0 0 5.9 6.1L3.4 8.6" />
-              <path d="M3.4 4.1v4.5h4.5" />
-              <path d="M3.8 14.6a8.4 8.4 0 0 0 14.3 3.3l2.5-2.5" />
-              <path d="M20.6 20v-4.5h-4.5" />
-            </svg>
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" />
+                <path d="M23 4v6h-6" />
+              </svg>
           </button>
         </div>
 
@@ -160,7 +158,6 @@ export default function HUD() {
                     {String(s.order).padStart(2, '0')}
                   </span>
                   <span className="hud-scene-name">{s.title}</span>
-                  <span className="hud-scene-sub">{s.subtitle}</span>
                 </button>
               ))}
             </div>
