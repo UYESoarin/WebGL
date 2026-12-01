@@ -90,19 +90,20 @@ export default function HUD() {
             data-tip="重置视角（R）"
           >
             <svg
-              width="18"
-              height="18"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.7"
+              strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <rect x="3" y="4.5" width="18" height="15" rx="2.2" />
-              <path d="M9.2 4.5v15" />
-              <path d="M13.4 9.6 15.8 12l-2.4 2.4" />
+              <path d="M20.2 9.4A8.4 8.4 0 0 0 5.9 6.1L3.4 8.6" />
+              <path d="M3.4 4.1v4.5h4.5" />
+              <path d="M3.8 14.6a8.4 8.4 0 0 0 14.3 3.3l2.5-2.5" />
+              <path d="M20.6 20v-4.5h-4.5" />
             </svg>
           </button>
         </div>
@@ -118,7 +119,20 @@ export default function HUD() {
           >
             <span className="hud-title-main">{meta.title}</span>
             <span className="hud-title-sub">{meta.subtitle}</span>
-            <span className="hud-title-caret" aria-hidden="true">▾</span>
+            <span className="hud-title-caret" aria-hidden="true">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M9 5l7 7-7 7" />
+              </svg>
+            </span>
           </button>
 
           {switcherOpen && (
@@ -166,19 +180,16 @@ export default function HUD() {
             data-tip="参数面板（D）"
           >
             <svg
-              width="18"
-              height="18"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.8"
+              strokeWidth="2.6"
               strokeLinecap="round"
               aria-hidden="true"
             >
-              <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h13M20 17h0" />
-              <circle cx="16" cy="7" r="2" />
-              <circle cx="10" cy="12" r="2" />
-              <circle cx="19" cy="17" r="2" />
+              <path d="M4 7.5h16M4 12h16M4 16.5h12" />
             </svg>
           </button>
         </div>

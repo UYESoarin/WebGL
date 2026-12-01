@@ -456,13 +456,15 @@ button {
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
   color: var(--text-dim);
   transition: transform 0.18s ease;
 }
 
 .hud-title.open .hud-title-caret {
-  transform: translateY(-50%) rotate(180deg);
+  /* 「>」展开后转成「v」，一眼看出菜单是开着的 */
+  transform: translateY(-50%) rotate(90deg);
 }
 
 .hud-scene-menu {
@@ -784,6 +786,12 @@ button {
   cursor: help;
 }
 
+/* 说明已收进悬浮卡片：虚线下划线给出「可悬浮」的affordance */
+.param-label-tip {
+  border-bottom: 1px dashed rgba(120, 180, 220, 0.34);
+  padding-bottom: 1px;
+}
+
 .param-row input[type='range'] {
   width: 100%;
   accent-color: #38bdf8;
@@ -810,12 +818,6 @@ button {
   text-align: right;
 }
 
-.param-desc {
-  margin: 0 0 6px 78px;
-  color: #7f9db3;
-  font-size: 11px;
-  line-height: 1.45;
-}
 
 /* ---------- Phase 4：性能探针（极简，Sprint E 再统一重做 UI） ---------- */
 .hud-perf {
@@ -1077,10 +1079,6 @@ button {
   text-align: left;
 }
 
-.param-desc {
-  margin: 0 0 4px;
-  text-align: left;
-}
 
 .param-row-head {
   display: flex;
@@ -1442,7 +1440,6 @@ button {
 .param-panel .param-row,
 .param-panel .param-item,
 .param-panel .param-label,
-.param-panel .param-desc,
 .param-panel .param-select,
 .param-panel .param-panel-empty,
 .param-panel .param-panel-foot,
@@ -1539,4 +1536,21 @@ button {
 .tip-up::after {
   top: auto;
   bottom: calc(100% + 8px);
+}
+
+/* ---------- 参数面板：悬浮提示卡片（与 HUD 的 .tip 同风格） ---------- */
+.tip-card {
+  position: fixed;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 180, 220, 0.22);
+  background: rgba(8, 12, 20, 0.94);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 80;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import type {
   SceneParamSchema,
@@ -105,6 +106,23 @@ export default function SceneParamPanel({
   const dragRef = useRef<{ offsetX: number; offsetY: number } | null>(null)
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
   const [dragging, setDragging] = useState(false)
+  // 参数说明改为「悬浮在标签上才出现的提示卡片」：
+  // 面板自身是 overflow:auto，绝对定位的伪元素会被裁掉，所以用 portal 挂到 body 上。
+  const [hint, setHint] = useState<{ text: string; x: number; y: number; up: boolean } | null>(
+    null,
+  )
+  const hideHint = () => setHint(null)
+  const showHint = (e: ReactPointerEvent<HTMLElement>, text: string) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    // 上方空间不足时（靠近屏幕顶部）改放到标签下方
+    const up = rect.top > 96
+    setHint({
+      text,
+      x: rect.left + rect.width / 2,
+      y: up ? rect.top - 8 : rect.bottom + 8,
+      up,
+    })
+  }
 
   useEffect(() => {
     const el = panelRef.current
@@ -121,6 +139,7 @@ export default function SceneParamPanel({
     const rect = el.getBoundingClientRect()
     dragRef.current = { offsetX: e.clientX - rect.left, offsetY: e.clientY - rect.top }
     setDragging(true)
+    hideHint()
     e.currentTarget.setPointerCapture(e.pointerId)
   }
 
@@ -206,7 +225,11 @@ export default function SceneParamPanel({
 
               {param.type === 'slider' && (
                 <div className="param-row">
-                  <span className="param-label">
+                  <span
+                    className="param-label param-label-tip"
+                    onPointerEnter={(e) => param.description && showHint(e, param.description)}
+                    onPointerLeave={hideHint}
+                  >
                     {param.label}
                   </span>
                   <div className="param-slider-line">
@@ -234,7 +257,13 @@ export default function SceneParamPanel({
 
               {param.type === 'toggle' && (
                 <div className="param-row">
-                  <span className="param-label">{param.label}</span>
+                  <span
+                    className="param-label param-label-tip"
+                    onPointerEnter={(e) => param.description && showHint(e, param.description)}
+                    onPointerLeave={hideHint}
+                  >
+                    {param.label}
+                  </span>
                   <button
                     className={`param-switch${Boolean(raw ?? param.default) ? ' on' : ''}`}
                     onClick={() => onChange(param.key, !Boolean(raw ?? param.default))}
@@ -247,7 +276,13 @@ export default function SceneParamPanel({
 
               {param.type === 'select' && (
                 <div className="param-row">
-                  <span className="param-label">{param.label}</span>
+                  <span
+                    className="param-label param-label-tip"
+                    onPointerEnter={(e) => param.description && showHint(e, param.description)}
+                    onPointerLeave={hideHint}
+                  >
+                    {param.label}
+                  </span>
                   <select
                     className="param-select"
                     value={String(raw ?? param.default)}
@@ -262,7 +297,6 @@ export default function SceneParamPanel({
                 </div>
               )}
 
-              {param.description && <p className="param-desc">{param.description}</p>}
             </div>
           )
         })}
@@ -271,6 +305,21 @@ export default function SceneParamPanel({
       <footer className="param-panel-foot">
         <span>D 关闭 · R 重置视角</span>
       </footer>
+
+      {hint &&
+        createPortal(
+          <div
+            className="tip-card"
+            style={{
+              left: hint.x,
+              top: hint.y,
+              transform: hint.up ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
+            }}
+          >
+            {hint.text}
+          </div>,
+          document.body,
+        )}
     </aside>
   )
 }
