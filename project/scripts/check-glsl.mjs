@@ -75,12 +75,21 @@ for (const b of blocks) {
   const lines = code.split('\n')
   lines.forEach((line, i) => {
     const decl = line.match(/\bvec2\s+(\w+)\s*=\s*(.+)$/)
-    if (!decl) return
-    const rhs = decl[2]
-    if (VEC3_CALLS.test(rhs) && !/\b(vec2|float)\s*\(/.test(rhs)) {
+    if (decl) {
+      const rhs = decl[2]
+      if (VEC3_CALLS.test(rhs) && !/\b(vec2|float)\s*\(/.test(rhs)) {
+        failed++
+        console.log(`✗ 维度 ${label}:${i + 1}  ${line.trim()}`)
+        console.log('   提示：abs/normalize/cross/vec3 返回 vec3，赋给 vec2 前要用 .xy')
+      }
+    }
+    // const 初始化必须是「常量表达式」；一旦里面出现 pow/sin/mix 这类函数调用，
+    // 几乎必然是编译错误（表现为该材质整块消失，控制台才有 Shader Error）。
+    const constDecl = line.match(/\bconst\s+\w+\s+\w+\s*=\s*(.+)$/)
+    if (constDecl && /\b(pow|sin|cos|tan|exp|log|sqrt|mix|clamp|smoothstep|step|abs|normalize|dot|cross|length|reflect|texture2D|texture)\s*\(/.test(constDecl[1])) {
       failed++
-      console.log(`✗ 维度 ${label}:${i + 1}  ${line.trim()}`)
-      console.log('   提示：abs/normalize/cross/vec3 返回 vec3，赋给 vec2 前要用 .xy')
+      console.log(`✗ 常量 ${label}:${i + 1}  ${line.trim()}`)
+      console.log('   提示：const 初始化里不能调用函数，改成普通局部变量（去掉 const）')
     }
   })
 }

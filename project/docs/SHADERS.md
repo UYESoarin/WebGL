@@ -22,7 +22,7 @@
 | 天空 | 视线方向做天顶→地平线渐变 + 太阳盘，卷云把视线方向**投影到平面**后采样 fBm | `shaders/sky.ts` |
 | 云海 | 多层半透明水平面，uv 域扭曲的 fBm 做云絮，越远越淡 | `components/CloudSea.tsx` |
 | 峰间云团 | billboard 实例（顶点里用视图矩阵构造朝向），径向软边 | `components/CloudPuffs.tsx` |
-| 水面 | Schlick 菲涅尔混合「深水色 ↔ 天空反射」+ Blinn 高光 + 噪声扰动法线 + 岸边泡沫 | `components/Water.tsx` |
+| 水面 | Schlick 菲涅尔（指数 3、F0 0.10）+ 折射项（水深指数吸收）+ 平面反射 RT + Blinn 高光 + 噪声扰动法线 | `components/Water.tsx` |
 | 风动植被 | 顶点正弦位移，相位取实例矩阵位置，树冠按高度加权 | `components/GrassField.tsx` · `Trees.tsx` |
 
 ## 城市 Neon City（`src/scenes/city/`）

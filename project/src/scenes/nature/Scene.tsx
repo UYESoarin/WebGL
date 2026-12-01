@@ -90,7 +90,7 @@ function str(value: unknown, fallback: string): string {
  *   - 地形：CPU fBm + ridged 山脊 + 河谷下切，顶点色按高度/坡度混合（草/岩/雪/沙）
  *   - 天空：渐变 + 太阳盘 + Mie 晕 + 卷云（fBm），四种时间预设
  *   - 云海：单层 fBm 域扭曲面片，边缘淡出，铺在山腰形成水平分层
- *   - 水面：沿河道的条带几何 + 菲涅尔天空反射 + 噪声法线 + 波光 + 岸线泡沫
+ *   - 水面：沿河道的条带几何 + 菲涅尔天空反射 + 噪声法线 + 波光 + 折射/反射平滑混合
  *   - 植被：树 / 草 InstancedMesh + 顶点风动；岩石按坡度/河岸/海拔散布
  */
 export default function NatureScene({

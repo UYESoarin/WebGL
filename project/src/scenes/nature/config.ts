@@ -121,7 +121,7 @@ export const natureConfig: SceneConfig = {
       options: [
         { value: 'off', label: '关闭' },
         { value: 'basic', label: '基础（菲涅尔）' },
-        { value: 'full', label: '完整（+泡沫/波光）' },
+        { value: 'full', label: '完整（倒影/波光）' },
       ],
       description: '水面逐片元开销不大，但 low 画质建议 basic 或 off',
       group: '水体',

@@ -8,11 +8,11 @@ import type { Quality } from '../../../types/scene'
 import { TERRAIN_SIZE, WATER_LEVEL, riverCenter, sampleHeight } from '../terrain'
 
 interface WaterProps {
-  /** 0 = 关闭（不渲染），>0 为水量系数（影响透明度与泡沫） */
+  /** 0 = 关闭（不渲染），>0 为水量系数（影响透明度与反射强度） */
   amount: number
   /** 0..3 波动速度倍率 */
   speed: number
-  /** 0/1：basic 只做菲涅尔；full 再叠加泡沫与波光 */
+  /** off/basic/full：basic 只有菲涅尔+折射，full 再叠平面反射与波光 */
   quality: 'off' | 'basic' | 'full'
   sunDir: readonly [number, number, number]
   sunColor: string
@@ -96,8 +96,8 @@ void main() {
   // 菲涅尔用 Schlick 近似，指数取 3（水的物理值约 5，但 5 次方在中低角度几乎是 0，
   // 观感上会变成「只有贴着水面才反射」）。F0 取 0.10：真实水是 0.02，
   // 但这里没有环境探针，抬一点让正视时也能读到水面而不是一块贴纸。
-  const float F0 = 0.10;
-  const float fres = F0 + (1.0 - F0) * pow(1.0 - ndv, 3.0);
+  float F0 = 0.10;
+  float fres = F0 + (1.0 - F0) * pow(1.0 - ndv, 3.0);
   vec3 skyCol = mix(uSkyHorizon, uSkyTop, clamp(reflect(-V, N).y, 0.0, 1.0));
   vec3 body = mix(uShallow, uDeep, depthT * 0.85 + h1 * 0.15);
 
@@ -145,7 +145,7 @@ void main() {
  * 几何：沿 `riverCenter(x)` 采样 160 段生成条带，左右各半宽（随 x 有粗细变化），
  *       顶点高度贴合地形（`sampleHeight`）+ 2cm，法线用地形有限差分，整条河 1 draw call。
  * 着色：菲涅尔混合「深水色 ↔ 天空反射色」+ 太阳镜面 + 噪声法线扰动
- *       + 岸线泡沫（uv 边缘 × 噪声阈值），不依赖反射 RT，低画质也能保底。
+ *       + 折射项（水深指数吸收）与平滑的反射/折射权重，不依赖反射 RT 也有保底观感。
  *
  * 深化（反射 RT / 折射屏采 / Gerstner 波）见 docs/ROADMAP.md 的 R2-N4。
  */
