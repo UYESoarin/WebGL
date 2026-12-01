@@ -8,8 +8,9 @@ import type { SceneConfig } from '../../types/scene'
 export const underwaterConfig: SceneConfig = {
   camera: {
     // 手办视角：俯 20°、方位 35°，距离约 2.6 × halfSize，整件展品刚好铺满画面高度
-    position: [13, 10.5, 13],
-    target: [0, -1.2, 0],
+    // V2.2：相机后退到约 3.0×halfSize，展台占画面 2/3，四周留出水体背景
+    position: [16, 13, 16],
+    target: [0, -1.0, 0],
     minDistance: 5,
     maxDistance: 60,
     minPolarAngle: 0.1,
@@ -52,9 +53,9 @@ export const underwaterConfig: SceneConfig = {
       key: 'fishCount',
       label: '鱼群数量',
       type: 'slider',
-      default: 28,
+      default: 56,
       min: 0,
-      max: 160,
+      max: 200,
       step: 4,
       unit: ' 条',
       description: 'InstancedMesh 实例数；0 关闭鱼群',
@@ -114,6 +115,28 @@ export const underwaterConfig: SceneConfig = {
       step: 0.05,
       description: '亮斑滚动速度倍率',
       group: '焦散',
+    },
+    {
+      key: 'waveHeight',
+      label: '浪高',
+      type: 'slider',
+      default: 1.3,
+      min: 0,
+      max: 2.5,
+      step: 0.05,
+      description: 'Gerstner 四组波的陡度倍率：1.3 约等于 0.35 单位浪高，2.0 以上会开始翻卷',
+      group: '海面',
+    },
+    {
+      key: 'waveSpeed',
+      label: '浪速',
+      type: 'slider',
+      default: 1,
+      min: 0.2,
+      max: 2.2,
+      step: 0.05,
+      description: '海浪相位推进速度倍率；0.6 接近静水，1.6 以上偏急',
+      group: '海面',
     },
     {
       key: 'beamIntensity',

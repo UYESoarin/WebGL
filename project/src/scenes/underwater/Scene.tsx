@@ -70,8 +70,10 @@ export default function UnderwaterScene({
       causticsScale: num(params.causticsScale, 0.2),
       causticsIntensity: num(params.causticsIntensity, 0.5),
       beamIntensity: num(params.beamIntensity, 1),
+      waveHeight: num(params.waveHeight, 1.3),
+      waveSpeed: num(params.waveSpeed, 1),
       particleCount: num(params.particleCount, 320),
-      fishCount: num(params.fishCount, 28),
+      fishCount: num(params.fishCount, 56),
       fishSpeed: num(params.fishSpeed, 1),
       fishMode: (params.fishMode === 'wave' ? 'wave' : 'orbit') as FishMode,
       coralAmount: num(params.coralAmount, 0.6),
@@ -106,7 +108,8 @@ export default function UnderwaterScene({
   return (
     <group>
       {/* 深水渐变背景（纯色会压扁轮廓；后续换 HDR 环境光时替换这里） */}
-      <Backdrop top="#02101a" horizon="#0a3a56" bottom="#01080f" exponent={1.5} />
+      {/* 天空盒：高处趋天光（透过水面看到的天色），低处趋深海；远近层次靠 FogExp2 */}
+      <Backdrop top="#4f83a0" horizon="#12384f" bottom="#020c14" exponent={1.35} />
 
       {stage && <DioramaBase {...stage} silhouette={silhouette} />}
 
@@ -158,6 +161,8 @@ export default function UnderwaterScene({
           surfaceY={SURFACE_Y}
           radius={AUTHORED_HALF * 0.95}
           intensity={values.beamIntensity}
+          waveHeight={values.waveHeight}
+          waveSpeed={values.waveSpeed}
         />
         <Bubbles
           active={active}

@@ -59,7 +59,12 @@ for (const file of files) {
   }
 }
 
-const VEC3_CALLS = /\b(abs|normalize|cross|reflect|vec3)\s*\(/
+// 只对「确定返回 vec3/vec4」的写法告警：cross/reflect 恒为 vec3；
+// abs/normalize 只有在参数是 vec3(...)/vec4(...) 或已知 vec3 变量时才是 vec3，
+// 否则 normalize(vec2) 本身完全合法（曾因此误报 WaterSurface 的 `vec2 d = normalize(dir)`）。
+const VEC3_SURE = /\b(cross|reflect|refract|faceforward)\s*\(/
+const VEC3_FROM_CTOR = /\b(abs|normalize|max|min|mix|clamp|smoothstep|step)\s*\(\s*vec[34]\s*\(/
+const VEC3_FROM_VEC3_IDENT = /\b(abs|normalize)\s*\(\s*(vNormalW|vWorld|vWorldPos|vCausticWorldPos|position|normal|transformed|instanceMatrix)\s*\)/
 
 let failed = 0
 for (const b of blocks) {
@@ -77,7 +82,8 @@ for (const b of blocks) {
     const decl = line.match(/\bvec2\s+(\w+)\s*=\s*(.+)$/)
     if (decl) {
       const rhs = decl[2]
-      if (VEC3_CALLS.test(rhs) && !/\b(vec2|float)\s*\(/.test(rhs)) {
+      const sureVec3 = VEC3_SURE.test(rhs) || VEC3_FROM_CTOR.test(rhs) || VEC3_FROM_VEC3_IDENT.test(rhs)
+      if (sureVec3 && !/\b(vec2|float)\s*\(/.test(rhs)) {
         failed++
         console.log(`✗ 维度 ${label}:${i + 1}  ${line.trim()}`)
         console.log('   提示：abs/normalize/cross/vec3 返回 vec3，赋给 vec2 前要用 .xy')

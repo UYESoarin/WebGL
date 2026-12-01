@@ -10,38 +10,77 @@ interface WaterSurfaceProps {
   /** 半径（作者尺度） */
   radius: number
   intensity: number
+  /** 浪高倍率：1 = 校准值（约 0.35 个作者单位） */
+  waveHeight?: number
+  /** 浪速倍率 */
+  waveSpeed?: number
 }
 
 /**
- * 水体表面（R2-U5 修订版）。
+ * 水体表面（V1-U 第二轮：Gerstner 海浪 + 动态斯涅尔窗）
  *
- * 之前只画了一个「斯涅尔窗」亮环，问题有三：
- *   1. 相机默认在水面上方俯视，那块加法混合的大平面盖住海床，整片发灰；
- *   2. 窗口是穿透式的亮圈，看起来不像「水面」，像一块贴纸；
- *   3. 完全没有水面本体。
+ * 上一版的问题（用户截图指出）：顶部是一个**又大又静的白色光圈**，
+ * 边缘是几何硬边，完全不像水面。方案要求「海面要有波动性、不做大而静的光环」，
+ * 所以这一版把「水面」真正当成有形状的波动面来做：
  *
- * 现在改成一张真正的半透明水面片，按相机在水面之上/之下切换观感：
- *   - 从上方看（默认）：只叠很淡的波纹高光（alpha 0.08–0.24），海床清清楚楚，
- *     水面靠「高光带 + 边缘掠射增亮」被读出来；
- *   - 从下方看：水面变成全反射的亮顶 + 头顶的斯涅尔窗 + 临界角亮环。
- * 判定用内置 `cameraPosition.y` 与 uniform `uSurfaceY`（世界坐标）比较。
+ *   1. 顶点：4 组 Gerstner 波（方向/波长/陡度/速度各不相同）叠加。
+ *      Gerstner 与普通正弦的区别是波峰会变尖、波谷变宽——这正是「波涛」的手感；
+ *      位移是水平 + 垂直同时发生，所以从侧面看是涌动的海面而不是一块波纹板。
+ *   2. 法线：用各组波的解析偏导累加得到（不用差分、没有额外采样），
+ *      供菲涅尔、窗内高光与焦散斑使用。
+ *   3. 从水下往上看：斯涅尔窗的边界随波面法线**实时抖动**，
+ *      临界角亮环变窄、强度随波峰起伏，窗内是天空色、窗外是全反射的深蓝。
+ *   4. 从水上往下看：只保留很淡的水面高光与波峰碎光，不遮挡海床。
+ *
+ * 上一轮已修：uv 采样（避免每像素跨多格产生平行纹）、径向软边 rimFade（去掉矩形硬边）。
  */
 const VERTEX = /* glsl */ `
 uniform float uTime;
+uniform float uWaveHeight;
+uniform float uWaveSpeed;
 varying vec2 vUv;
 varying vec3 vWorld;
-varying float vWave;
+varying vec3 vNormalW;
+varying float vCrest;
+
+// 单组 Gerstner：返回位移向量，并把 ∂y/∂x、∂y/∂z 累加进 slope
+vec3 gerstner(vec2 p, vec2 dir, float steep, float wavelength, float speed, float t, inout vec2 slope) {
+  float k = 6.2831853 / wavelength;
+  float c = sqrt(9.81 / k) * speed;
+  vec2 d = normalize(dir);
+  float f = k * (dot(d, p) - c * t);
+  float a = steep / k;
+  // ∂y/∂x = steep * cos(f) * d.x，∂y/∂z 同理
+  slope += d * (steep * cos(f));
+  return vec3(d.x * a * cos(f), a * sin(f), d.y * a * cos(f));
+}
+
 void main() {
   vUv = uv;
-  vec3 p = position;
-  // 顶点动画：三组不同方向/频率的正弦叠加，形成缓慢起伏的水面。
-  // 幅度按世界尺度给（0.1 左右），过大就会让整块水面像一块飘动的布。
-  float w1 = sin(p.x * 0.30 + uTime * 1.05) * 0.14;
-  float w2 = cos(p.z * 0.37 - uTime * 0.88) * 0.12;
-  float w3 = sin((p.x + p.z) * 0.16 + uTime * 0.52) * 0.09;
-  p.y += w1 + w2 + w3;
-  vWave = w1 + w2 + w3;
-  vec4 world = modelMatrix * vec4(p, 1.0);
+
+  // 局部坐标：几何已 rotateX(-90°)，所以 xz 是水平面
+  vec2 p = position.xz;
+  float t = uTime * uWaveSpeed;
+  float h = clamp(uWaveHeight, 0.0, 2.5);
+
+  vec2 slope = vec2(0.0);
+  vec3 offset = vec3(0.0);
+
+  // 大涌 → 中浪 → 碎浪，四组方向交错，避免整齐的平行浪脊
+  offset += gerstner(p, vec2( 0.92,  0.38), 0.24 * h, 13.0, 0.9, t, slope);
+  offset += gerstner(p, vec2(-0.42,  0.91), 0.17 * h,  8.4, 1.05, t, slope);
+  offset += gerstner(p, vec2( 0.66, -0.75), 0.12 * h,  5.1, 1.25, t, slope);
+  offset += gerstner(p, vec2(-0.88,  0.18), 0.08 * h,  3.2, 1.5, t, slope);
+
+  vec3 displaced = vec3(p.x, 0.0, p.y) + offset;
+
+  // 法线由解析偏导得到：n = normalize(-∂y/∂x, 1, -∂y/∂z)
+  vNormalW = normalize(vec3(-slope.x, 1.0, -slope.y));
+
+  // 波峰强度（0..1）：给泡沫与高光用
+  vCrest = smoothstep(0.25, 1.0, offset.y / max(0.12 * h, 0.02));
+
+  vec4 world = modelMatrix * vec4(displaced, 1.0);
   vWorld = world.xyz;
   gl_Position = projectionMatrix * viewMatrix * world;
 }
@@ -51,61 +90,90 @@ const FRAGMENT = /* glsl */ `
 uniform float uTime;
 uniform float uIntensity;
 uniform float uSurfaceY;
-uniform vec3 uColor;
+uniform vec3 uSkyColor;
+uniform vec3 uDeepColor;
+uniform vec3 uSunDir;
 varying vec2 vUv;
 varying vec3 vWorld;
-varying float vWave;
+varying vec3 vNormalW;
+varying float vCrest;
+
 ${NOISE_GLSL}
+
 void main() {
-  // 注意：必须用 uv（0..1）而不是网格局部坐标——局部坐标是世界尺度的几十个单位，
-  // 乘上噪声频率后会变成每像素跨好几格的高频采样，直接表现为满屏平行条纹/摩尔纹。
   vec2 p = vUv * 2.0 - 1.0;
   float r = length(p);
 
-  float ripple = view_noise(vec2(p.x * 3.4 + uTime * 0.05, p.y * 2.4 - uTime * 0.035));
-  ripple = ripple * 0.62 + view_noise(vec2(p.x * 6.2 - uTime * 0.07, p.y * 4.4)) * 0.38;
+  // 波面自身的法线扰动：细碎涟漪叠在 Gerstner 法线上
+  float ripple = view_noise(vec2(p.x * 4.2 + uTime * 0.06, p.y * 3.1 - uTime * 0.045));
+  ripple = ripple * 0.62 + view_noise(vec2(p.x * 8.5 - uTime * 0.09, p.y * 5.6)) * 0.38;
+  vec3 n = normalize(vNormalW + vec3((ripple - 0.5) * 0.35, 0.0, (ripple - 0.5) * 0.3));
 
-  // 径向软边：让水面在接触展台边缘之前就淡出，避免出现「矩形硬边顶板」的几何轮廓
-  // （方案 §4.1：水面窗口边缘必须用径向软边/雾化隐藏，默认镜头不能正对几何边界）
-  float rimFade = smoothstep(1.0, 0.55, r);
+  // 径向软边：水面在到达展台边缘之前淡出，避免出现矩形硬边
+  float rimFade = smoothstep(1.0, 0.52, r);
 
   bool eyeBelow = cameraPosition.y < uSurfaceY;
 
   if (eyeBelow) {
-    // —— 从水下往上看：全反射的暗顶 + 斯涅尔窗 + 临界角亮环
-    float window = smoothstep(0.86, 0.24, r + (ripple - 0.5) * 0.05 + vWave * 0.6);
-    float crit = exp(-pow((r - 0.62) / 0.05, 2.0));
-    vec3 skyish = vec3(0.70, 0.92, 1.0);
-    vec3 tir = vec3(0.05, 0.22, 0.32);
-    vec3 col = mix(tir * (0.7 + 0.6 * ripple), skyish, window);
-    col += uColor * crit * (0.55 + 0.45 * ripple) * 0.8;
-    col *= mix(0.55, 1.0, rimFade);
-    float alpha = clamp(mix(0.82, 0.95, window) + crit * 0.25, 0.0, 1.0) * uIntensity * rimFade;
+    // —— 水下仰视：全反射深色顶 + 斯涅尔窗（边界随波法线抖动）+ 临界角窄环
+    vec3 v = normalize(cameraPosition - vWorld);
+    float ndv = clamp(dot(n, v), 0.0, 1.0);
+
+    // 窗的半径不再固定：由波法线的水平分量推动，波峰经过时窗口会「呼吸」
+    float wobble = dot(n.xz, vec2(0.9, 0.55)) * 0.22 + (ripple - 0.5) * 0.05;
+    float window = smoothstep(0.62, 0.10, r + wobble);
+
+    // 临界角亮环：窄、随波峰增强，而不是一大圈静态白光
+    float crit = exp(-pow((r + wobble * 0.6 - 0.40) / 0.045, 2.0));
+    crit *= 0.35 + 0.65 * vCrest;
+
+    vec3 tir = uDeepColor * (0.65 + 0.5 * ripple);
+    vec3 sky = uSkyColor * (0.85 + 0.35 * ndv);
+    vec3 col = mix(tir, sky, window);
+    col += uSkyColor * crit * 0.9;
+    // 波峰处的碎光：让水面有「白帽子」的通透感
+    col += vec3(0.55, 0.85, 1.0) * smoothstep(0.55, 1.0, vCrest) * 0.16;
+
+    col *= mix(0.6, 1.0, rimFade);
+    float alpha = clamp(mix(0.80, 0.94, window) + crit * 0.3, 0.0, 1.0) * uIntensity * rimFade;
     gl_FragColor = vec4(col, alpha);
   } else {
-    // —— 从上方俯视：只看波纹高光与掠射增亮，不能遮住海床
-    vec3 base = mix(vec3(0.03, 0.14, 0.20), vec3(0.16, 0.42, 0.52), ripple);
-    // 波纹「亮脊」：用噪声导数近似，让水面有起伏的镜面感
-    float crest = smoothstep(0.55, 0.85, ripple);
-    vec3 col = base + vec3(0.55, 0.85, 1.0) * crest * 0.35;
-    float alpha = (0.07 + 0.12 * ripple + 0.06 * crest + abs(vWave) * 0.18) * uIntensity
-      * rimFade;
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.24));
+    // —— 水上俯视：只留极淡的波面高光，不遮挡海床
+    vec3 v = normalize(cameraPosition - vWorld);
+    float fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
+    float sun = pow(clamp(dot(reflect(-v, n), normalize(uSunDir)), 0.0, 1.0), 90.0);
+    vec3 col = mix(uDeepColor * 0.55, uSkyColor * 0.8, 0.35 + 0.4 * fres);
+    col += vec3(1.0, 0.98, 0.92) * sun * 0.9;
+    col += vec3(0.6, 0.86, 1.0) * smoothstep(0.6, 1.0, vCrest) * 0.22;
+    float alpha = (0.06 + 0.16 * fres + 0.12 * vCrest) * uIntensity * rimFade;
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.26));
   }
 }
 `
 
-export default function WaterSurface({ active, surfaceY, radius, intensity }: WaterSurfaceProps) {
+export default function WaterSurface({
+  active,
+  surfaceY,
+  radius,
+  intensity,
+  waveHeight = 1.3,
+  waveSpeed = 1,
+}: WaterSurfaceProps) {
   const meshRef = useRef<THREE.Mesh>(null)
   const { geometry, material } = useMemo(() => {
-    // 半径放大到内容范围的 1.4 倍：配合 rimFade，硬边落在画面之外
-    const geometry = new THREE.PlaneGeometry(radius * 2.8, radius * 2.8, 56, 56).rotateX(-Math.PI / 2)
+    // 半径放大到内容范围的 1.4 倍：配合 rimFade，硬边落在画面之外；
+    // 96×96 细分是为了让 Gerstner 波峰有足够顶点撑起尖顶（56 段会明显削平）。
+    const geometry = new THREE.PlaneGeometry(radius * 2.8, radius * 2.8, 96, 96).rotateX(-Math.PI / 2)
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
         uIntensity: { value: 1 },
         uSurfaceY: { value: 0 },
-        uColor: { value: new THREE.Color('#d6f6ff') },
+        uWaveHeight: { value: 1.3 },
+        uWaveSpeed: { value: 1 },
+        uSkyColor: { value: new THREE.Color('#bfe4f2') },
+        uDeepColor: { value: new THREE.Color('#052a3c') },
+        uSunDir: { value: new THREE.Vector3(0.35, 0.8, 0.25).normalize() },
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -120,6 +188,14 @@ export default function WaterSurface({ active, surfaceY, radius, intensity }: Wa
   useEffect(() => {
     material.uniforms.uIntensity.value = intensity
   }, [material, intensity])
+
+  useEffect(() => {
+    material.uniforms.uWaveHeight.value = waveHeight
+  }, [material, waveHeight])
+
+  useEffect(() => {
+    material.uniforms.uWaveSpeed.value = waveSpeed
+  }, [material, waveSpeed])
 
   useEffect(
     () => () => {

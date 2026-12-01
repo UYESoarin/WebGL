@@ -37,15 +37,21 @@ function seedFor(index: number): FishSeed {
   }
   return {
     phase: r(1) * Math.PI * 2,
-    radius: 3.4 + r(2) * 4.6,
-    height: (r(3) - 0.5) * 3.4,
+    radius: 2.2 + r(2) * 2.6,
+    height: (r(3) - 0.5) * 2.2,
     scale: 0.7 + r(4) * 1.1,
     jitter: r(5),
   }
 }
 
 const FORWARD = new THREE.Vector3(0, 0, 1)
-const WAVE_SPAN = 42
+/**
+ * 体型放大系数（作者尺度）：展台边长 55，单条鱼 1 单位只有 1.8% 宽度，远看是碎屑。
+ * 2.1 后约 3.8%，配合更紧的队形，鱼群才会成为画面主体而不是点缀。
+ */
+const FISH_SIZE = 2.1
+/** 波浪模式沿 X 推进的总跨度（缩小到 26，让鱼群集中在中心区域） */
+const WAVE_SPAN = 26
 const VARIANT_ORDER: FishVariantId[] = ['slim', 'minnow', 'deep']
 
 /** 时刻 t 时第 i 条鱼的位置（纯函数，便于求导得到朝向） */
@@ -58,11 +64,11 @@ function positionAt(
 ): THREE.Vector3 {
   if (mode === 'orbit') {
     // 沿礁体环绕：半径/高度带一点个体差异，形成松散队形而不是一条线
-    const angular = 0.15 * speed * (0.8 + seed.jitter * 0.5)
+    const angular = 0.19 * speed * (0.8 + seed.jitter * 0.5)
     const theta = seed.phase + t * angular
     out.set(
       Math.cos(theta) * seed.radius,
-      -0.4 + seed.height * 0.6 + Math.sin(t * 0.8 + seed.phase * 2) * 0.6,
+      -0.2 + seed.height * 0.7 + Math.sin(t * 0.8 + seed.phase * 2) * 0.45,
       Math.sin(theta) * seed.radius,
     )
     return out
@@ -73,8 +79,8 @@ function positionAt(
   const x = ((travel % WAVE_SPAN) + WAVE_SPAN) % WAVE_SPAN - WAVE_SPAN / 2
   out.set(
     x,
-    -0.9 + Math.sin(x * 0.32 + t * 1.15 + seed.phase) * 0.55 + seed.height * 0.35,
-    -5 + Math.sin(seed.phase * 5.1) * 6.5 + Math.cos(t * 0.5 + seed.phase) * 1.1,
+    -0.6 + Math.sin(x * 0.42 + t * 1.15 + seed.phase) * 0.4 + seed.height * 0.3,
+    -2.8 + Math.sin(seed.phase * 5.1) * 3.6 + Math.cos(t * 0.5 + seed.phase) * 0.8,
   )
   return out
 }
@@ -244,7 +250,7 @@ export default function FishSchool({ active, count, speed, mode }: FishSchoolPro
       const index = counters[data.variant]
       tmp.dummy.position.copy(tmp.a)
       tmp.dummy.quaternion.copy(tmp.quat)
-      tmp.dummy.scale.setScalar(data.scale * seed.scale)
+      tmp.dummy.scale.setScalar(data.scale * seed.scale * FISH_SIZE)
       tmp.dummy.updateMatrix()
       mesh.setMatrixAt(index, tmp.dummy.matrix)
       counters[data.variant] += 1
