@@ -80,4 +80,7 @@
 4. R2 场景精修（城市 → 水下 → 自然 → 太空）
 5. R1-6 景深 + R1-5 大气透视收尾
 
-每批：`npm run check` + `vite build` + 截图对比 + 本表补一行里程碑 + 一次提交。
+每批：`npm run check` + `vite build` + 截图对比 + 本表补一行里程碑 + 一次提交。| HUD 图标显示成小点 | `.hud-btn-icon` 声明早于 `.hud-btn`，同特异性下 `padding: 8px 16px` 覆盖 `padding: 0`，38px 按钮内容盒只剩 4px，SVG 被压扁 | 选择器改 `.hud-btn.hud-btn-icon` 并显式约束 `svg` 尺寸 | `docs/PROGRESS.md` R5-1 |
+| 场景页顶部灰色长条 | 移除 HUD 各按钮的空 `.tip` 伪元素（`data-tip` 已删但 class 还在，`::after` 仍参与绘制/堆叠）后消失；仍保留 `?nomask` 开关备查 | 清理 `.tip`/`data-tip`，`.hud-top` 渐变保留但不再出现灰带 | `docs/PROGRESS.md` R5-2 |
+| 返回键回到首页顶部而非场景选择 | 退出场景时路由只写 `/`，未带锚点 | 退出目标改为 `/#explore`，`HomePage` 挂载后 rAF + 120ms 双保险滚到 `#explore` | `docs/PROGRESS.md` R5-3 |
+

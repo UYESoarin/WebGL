@@ -9,10 +9,17 @@ export default function HomePage() {
   useEffect(() => {
     const hash = window.location.hash.replace('#', '')
     if (!hash) return
-    const target = document.getElementById(hash)
-    if (target) {
-      requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }))
+    // hero 里的 <Canvas> 挂载后会再次改变布局高度，单次 rAF 可能被顶回顶部，
+    // 因此 rAF 与 120ms 各滚一次（幂等，只会滚到同一位置）。
+    const scroll = () => {
+      const target = document.getElementById(hash)
+      if (!target) return
+      const top = target.getBoundingClientRect().top + window.scrollY
+      window.scrollTo({ top, behavior: 'auto' })
     }
+    requestAnimationFrame(scroll)
+    const timer = window.setTimeout(scroll, 120)
+    return () => window.clearTimeout(timer)
   }, [])
 
   const scrollToExplore = () => {

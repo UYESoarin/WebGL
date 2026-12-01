@@ -43,7 +43,8 @@ export function useSceneRouter() {
     const target = sceneId ? `/scene/${sceneId}` : '/#explore'
     const search = window.location.search
     const next = `${target}${search}`
-    if (`${window.location.pathname}${window.location.search}` !== next) {
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    if (current !== next) {
       window.history.pushState({ sceneId }, '', next)
     }
   }, [sceneId])
