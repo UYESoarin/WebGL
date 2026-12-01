@@ -55,8 +55,8 @@ export default function Skyline() {
         x = depth
       }
       // 主干道走廊留空：十字路口前后不要挡视线
-      if (Math.abs(x) < AVENUE_HALF + 3 && Math.abs(z) < CITY_HALF * 0.9) continue
-      if (Math.abs(z) < AVENUE_HALF + 3 && Math.abs(x) < CITY_HALF * 0.9) continue
+      if (Math.abs(x) < AVENUE_HALF + 8 && Math.abs(z) < CITY_HALF * 0.92) continue
+      if (Math.abs(z) < AVENUE_HALF + 8 && Math.abs(x) < CITY_HALF * 0.92) continue
       const w = 2.6 + rand() * 3.4
       const d = 2.6 + rand() * 3.4
       if (Math.abs(x) + w / 2 > CITY_HALF - 0.8) continue

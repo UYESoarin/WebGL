@@ -28,6 +28,8 @@ export default function SpaceScene({ active, quality, params, onReady }: SceneRu
   const lensing = num(params.lensing, 1)
   const doppler = num(params.doppler, 1)
   const ring = num(params.ring, 1)
+  const ringWidth = num(params.ringWidth, 0.075)
+  const ringScale = num(params.ringScale, 1)
 
   useEffect(() => {
     onReady?.()
@@ -46,6 +48,8 @@ export default function SpaceScene({ active, quality, params, onReady }: SceneRu
         lensing={lensing}
         doppler={doppler}
         ring={ring}
+        ringWidth={ringWidth}
+        ringScale={ringScale}
         stepQuality={stepQuality}
       />
     </group>

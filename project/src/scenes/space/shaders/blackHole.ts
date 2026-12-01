@@ -31,6 +31,8 @@ export interface BlackHoleUniforms {
   uLensing: { value: number }
   uDoppler: { value: number }
   uRing: { value: number }
+  uRingWidth: { value: number }
+  uRingScale: { value: number }
   uMaxSteps: { value: number }
   uCameraPosition: { value: THREE.Vector3 }
   uCameraMatrixWorld: { value: THREE.Matrix4 }
@@ -48,6 +50,8 @@ export function createBlackHoleUniforms(): BlackHoleUniforms {
     uLensing: { value: 1 },
     uDoppler: { value: 1 },
     uRing: { value: 1 },
+    uRingWidth: { value: 0.075 },
+    uRingScale: { value: 1 },
     uMaxSteps: { value: 180 },
     uCameraPosition: { value: new THREE.Vector3(0, 3, 14) },
     uCameraMatrixWorld: { value: new THREE.Matrix4() },
@@ -75,6 +79,8 @@ uniform float uExposure;
 uniform float uLensing;
 uniform float uDoppler;
 uniform float uRing;
+uniform float uRingWidth;
+uniform float uRingScale;
 uniform int uMaxSteps;
 uniform vec3 uCameraPosition;
 uniform mat4 uCameraMatrixWorld;
@@ -190,10 +196,17 @@ vec3 sampleSky(vec3 dir) {
   float cloud2 = fbm3(rd * 6.4 - vec3(2.7, uTime * 0.009, 1.3), 3);
   float cloud3 = fbm3(rd * 12.5 + vec3(5.1, uTime * 0.014, -3.4), 2);
   float dust = smoothstep(0.42, 0.78, fbm3(rd * 5.4 + 7.3, 3));
-  vec3 neb = vec3(0.26, 0.32, 0.58) * cloud * 0.20
+  // 星云配色不固定：用一层低频噪声在「蓝紫 / 青绿 / 暗红」三色间过渡，
+  // 避免整片背景是同一个色相（用户反馈「颜色过于单调」）。
+  float hueMix = fbm3(rd * 1.3 + vec3(11.7, 0.0, -4.2), 2);
+  vec3 paletteA = vec3(0.24, 0.30, 0.62);
+  vec3 paletteB = vec3(0.10, 0.42, 0.46);
+  vec3 paletteC = vec3(0.52, 0.26, 0.30);
+  vec3 nebColor = mix(mix(paletteA, paletteB, smoothstep(0.35, 0.62, hueMix)), paletteC, smoothstep(0.62, 0.85, hueMix));
+  vec3 neb = nebColor * cloud * 0.22
     + vec3(0.42, 0.24, 0.36) * pow(cloud, 3.0) * 0.09
-    + vec3(0.10, 0.36, 0.44) * pow(cloud2, 2.0) * 0.10
-    + vec3(0.34, 0.16, 0.52) * pow(cloud3, 2.0) * 0.06;
+    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.0) * 0.11
+    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.0) * 0.07;
   col += neb * band * uNebula * (1.0 - dust * 0.78);
 
   col *= mix(0.55, 1.0, smoothstep(0.0, 0.5, band));
@@ -311,8 +324,10 @@ void main() {
   // b 略大于 b_c 的光线会在视界外绕行多圈再逃逸，形成一圈极亮的细环。
   // 这里不额外积分，直接用解析高斯铺在 b ≈ b_c 的环带上，宽度随画质略变。
   float bImpact = sqrt(h2);
-  float ringWidth = 0.05 * RS;
-  float photonRing = exp(-pow((bImpact - 2.598 * RS) / ringWidth, 2.0));
+  // 光子环的半径/粗细可调：物理值在 b_c ≈ 2.598·RS，但视觉上常希望它更大更粗一些
+  float ringWidth = clamp(uRingWidth, 0.01, 0.2) * RS;
+  float ringRadius = 2.598 * RS * clamp(uRingScale, 0.5, 1.8);
+  float photonRing = exp(-pow((bImpact - ringRadius) / ringWidth, 2.0));
   color += vec3(1.0, 0.94, 0.84) * photonRing * 0.5 * uRing * clamp(uDiskIntensity, 0.0, 3.0);
 
   if (!captured) {

@@ -129,7 +129,7 @@ export default function Water({
       const x = -half + t * half * 2
       const zc = riverCenter(x)
       // 河宽随位置变化，避免「水管」感
-      const width = 4.6 + 2.4 * (0.5 + 0.5 * Math.sin(x * 0.12 + 1.7)) + 1.2 * Math.sin(x * 0.05)
+      const width = 6.0 + 2.8 * (0.5 + 0.5 * Math.sin(x * 0.12 + 1.7)) + 1.4 * Math.sin(x * 0.05)
       for (let s = 0; s < 2; s += 1) {
         const z = zc + (s === 0 ? -1 : 1) * width * 0.5
         const y = sampleHeight(x, z) + 0.04

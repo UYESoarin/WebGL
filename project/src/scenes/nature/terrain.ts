@@ -117,20 +117,15 @@ function height(x: number, z: number): number {
   const farMask = gauss(u, v, 0.02, 0.58, 0.16)
   const farPeak = farMask * (7 + ridged(x * 0.045 + 1.9, z * 0.045 + 4.4) * 9)
 
-  // 6) 河谷：沿蛇形线浅下切（只在草甸区明显，山体附近减弱）
+  // 6) 河谷：沿蛇形线下切。u 里需要看见「河道是凹下去的」，所以切得比之前深（1.6 → 3.6），
+  //    并放宽影响范围，避免只有一条细缝。
   const d = Math.abs(z - riverCenter(x))
-  const valley = -(1 - smoothstep(2.5, 12, d)) * 1.6 * (1 - massifMask * 0.9)
+  const valley = -(1 - smoothstep(3.0, 15, d)) * 3.6 * (1 - massifMask * 0.9)
 
   let y = meadow + massif + summit + spur + farPeak + valley
 
-  // 7) 崖壁台阶化：只在「山体 + 山脊」都强的陡壁区域量化高度，
-  //    制造一层层岩壁的横向纹理；草甸/河谷不受影响（避免平地出现台阶）。
-  const cliff = smoothstep(0.30, 0.62, massifMask * ridge) * smoothstep(0.35, 0.7, spurMask + massifMask)
-  if (cliff > 0.01) {
-    const step = 2.4
-    const terraced = Math.round(y / step) * step
-    y = y + (terraced - y) * cliff * 0.6
-  }
+  // 7) 山体为连续曲面：按用户反馈去掉「崖壁台阶化」（量化高度会让山看起来像千层饼），
+  //    改为仅用 ridged 噪声本身的山脊起伏表现岩壁，不再做高度量化。
 
   return y
 }

@@ -6,7 +6,7 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const natureConfig: SceneConfig = {
   camera: {
-    position: [19, 16, 19],
+    position: [21, 23, 21],
     target: [0, -1, 0],
     minDistance: 6,
     maxDistance: 70,
@@ -95,7 +95,7 @@ export const natureConfig: SceneConfig = {
       key: 'cloudHeight',
       label: '云层高度',
       type: 'slider',
-      default: 22,
+      default: 12,
       min: 8,
       max: 36,
       step: 0.5,

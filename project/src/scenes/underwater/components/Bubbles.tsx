@@ -39,10 +39,10 @@ export default function Bubbles({ active, count, surfaceY, radius }: BubblesProp
 
     const material = new THREE.PointsMaterial({
       color: '#cfefff',
-      size: 0.1,
+      size: 0.06,
       sizeAttenuation: true,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.38,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     })

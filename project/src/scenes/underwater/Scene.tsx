@@ -9,7 +9,7 @@ import Seabed from './components/Seabed'
 import LightShafts from './components/LightShafts'
 import MarineSnow from './components/MarineSnow'
 import FishSchool, { type FishMode } from './components/FishSchool'
-import SurfaceWindow from './components/SurfaceWindow'
+import WaterSurface from './components/WaterSurface'
 import Bubbles from './components/Bubbles'
 
 /** 水面高度（作者尺度）：光束从上方打下来，水面在光束上三分之一处 */
@@ -152,7 +152,7 @@ export default function UnderwaterScene({
         <MarineSnow key={particleCount} active={active} count={particleCount} />
 
         {/* R2-U5：头顶的斯涅尔窗 + 上升气泡 */}
-        <SurfaceWindow
+        <WaterSurface
           active={active}
           surfaceY={SURFACE_Y}
           radius={AUTHORED_HALF * 0.95}
@@ -160,7 +160,7 @@ export default function UnderwaterScene({
         />
         <Bubbles
           active={active}
-          count={quality === 'low' ? 60 : 130}
+          count={quality === 'low' ? 26 : 54}
           surfaceY={SURFACE_Y}
           radius={AUTHORED_HALF * 0.72}
         />

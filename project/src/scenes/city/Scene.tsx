@@ -8,7 +8,7 @@ import Roads from './components/Roads'
 import { CITY_HALF } from './layout'
 import Traffic from './components/Traffic'
 import Rain from './components/Rain'
-import RainScreen from './components/RainScreen'
+import RainLines from './components/RainLines'
 import RainSplashes from './components/RainSplashes'
 import GroundFog from './components/GroundFog'
 import LightCones from './components/LightCones'
@@ -165,8 +165,8 @@ export default function CityScene({
         {show('cones') && <LightCones intensity={neonIntensity * 0.9} quality={quality} />}
       </group>
 
-      {/* 屏幕空间雨幕：必须在缩放 group 之外（它按相机世界坐标摆放） */}
-      {show('rainscreen') && <RainScreen active={active} amount={rainAmountScaled} />}
+      {/* R2-C5：世界空间雨丝（线段），配合地面溅射 */}
+      {show('rainscreen') && <RainLines active={active} amount={rainAmountScaled} />}
     </group>
   )
 }

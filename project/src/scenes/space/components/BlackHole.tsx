@@ -26,6 +26,10 @@ interface BlackHoleProps {
   doppler: number
   /** 光子环亮度倍率 */
   ring: number
+  /** 光子环粗细（相对 RS） */
+  ringWidth: number
+  /** 光子环半径倍率（1 = 物理临界值） */
+  ringScale: number
   /** 步数质量（1 = 默认） */
   stepQuality: number
   quality: Quality
@@ -60,6 +64,8 @@ export default function BlackHole({
   lensing,
   doppler,
   ring,
+  ringWidth,
+  ringScale,
   stepQuality,
   quality,
 }: BlackHoleProps) {
@@ -94,7 +100,9 @@ export default function BlackHole({
     uniforms.uLensing.value = lensing
     uniforms.uDoppler.value = doppler
     uniforms.uRing.value = ring
-  }, [uniforms, diskSpeed, diskIntensity, starDensity, nebulaIntensity, exposure, lensing, doppler, ring])
+    uniforms.uRingWidth.value = ringWidth
+    uniforms.uRingScale.value = ringScale
+  }, [uniforms, diskSpeed, diskIntensity, starDensity, nebulaIntensity, exposure, lensing, doppler, ring, ringWidth, ringScale])
 
   useFrame((_, delta) => {
     if (!active) return
