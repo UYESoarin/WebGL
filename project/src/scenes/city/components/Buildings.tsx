@@ -17,6 +17,12 @@ interface BoxSpec {
   d: number
   seed: number
   warm: number
+  /** 1 = 玻璃幕墙，0 = 混凝土（R2-C2） */
+  glass: number
+  /** 夜间亮灯比例（R2-C1） */
+  lit: number
+  /** 窗户色温细分（0 冷白 1 暖白） */
+  tone: number
   floors: number
 }
 
@@ -46,6 +52,9 @@ export default function Buildings({ buildings, neonIntensity }: BuildingsProps) 
         z: b.z,
         seed: b.seed,
         warm: b.warm,
+        glass: b.style === 'glass' ? 1 : 0,
+        lit: b.litRatio,
+        tone: b.tone,
       }
       if (b.kind === 'setback') {
         const lowerH = b.height * 0.66
@@ -139,9 +148,15 @@ export default function Buildings({ buildings, neonIntensity }: BuildingsProps) 
 attribute float aSeed;
 attribute float aFloors;
 attribute float aWarm;
+attribute float aGlass;
+attribute float aLit;
+attribute float aTone;
 varying float vSeed;
 varying float vFloors;
 varying float vWarm;
+varying float vGlass;
+varying float vLit;
+varying float vTone;
 varying vec2 vBuildingUv;
 varying vec3 vFaceNormal;
 ` + shader.vertexShader.replace(
@@ -150,6 +165,9 @@ varying vec3 vFaceNormal;
   vSeed = aSeed;
   vFloors = aFloors;
   vWarm = aWarm;
+  vGlass = aGlass;
+  vLit = aLit;
+  vTone = aTone;
   vBuildingUv = uv;
   vFaceNormal = normal;`,
           )
@@ -159,28 +177,47 @@ uniform float uNeonIntensity;
 varying float vSeed;
 varying float vFloors;
 varying float vWarm;
+varying float vGlass;
+varying float vLit;
+varying float vTone;
 varying vec2 vBuildingUv;
 varying vec3 vFaceNormal;
 ` + shader.fragmentShader.replace(
             '#include <emissivemap_fragment>',
             /* glsl */ `#include <emissivemap_fragment>
-  vec2 grid = vec2(5.0 + floor(vSeed * 3.0), max(2.0, vFloors));
+  float glass = step(0.5, vGlass);
+  // 玻璃幕墙窗格更细更密（整层玻璃带），混凝土窗洞更碎、留更多墙
+  vec2 grid = mix(
+    vec2(5.0 + floor(vSeed * 3.0), max(2.0, vFloors)),
+    vec2(8.0 + floor(vSeed * 4.0), max(2.0, vFloors)),
+    glass
+  );
   vec2 uvScaled = vBuildingUv * grid;
   vec2 cell = fract(uvScaled);
   vec2 cellId = floor(uvScaled);
-  float win = step(0.16, cell.x) * step(cell.x, 0.84) * step(0.2, cell.y) * step(cell.y, 0.8);
+  float winX = mix(0.16, 0.06, glass);
+  float winY = mix(0.20, 0.10, glass);
+  float win = step(winX, cell.x) * step(cell.x, 1.0 - winX) * step(winY, cell.y) * step(cell.y, 1.0 - winY);
   win *= 1.0 - step(0.5, abs(vFaceNormal.y));
-  float lit = step(0.52, fract(sin(dot(cellId + vSeed * 61.7, vec2(12.9898, 78.233))) * 43758.5453));
+  // R2-C1：每栋楼自己的亮灯比例（0.25–0.55）。整栋全亮很假，真实夜景是零散亮着
+  float ratio = clamp(vLit, 0.0, 0.9);
+  float lit = step(1.0 - ratio, fract(sin(dot(cellId + vSeed * 61.7, vec2(12.9898, 78.233))) * 43758.5453));
+  // R2-C1：色温冷白 → 中性 → 暖白连续插值
   vec3 cool = vec3(0.42, 0.86, 1.0);
+  vec3 neutral = vec3(0.86, 0.92, 1.0);
   vec3 warm = vec3(1.0, 0.66, 0.32);
-  vec3 winColor = mix(cool, warm, step(0.45, vWarm));
+  vec3 winColor = vTone < 0.5
+    ? mix(cool, neutral, vTone * 2.0)
+    : mix(neutral, warm, (vTone - 0.5) * 2.0);
+  // R2-C2：玻璃幕墙整面有一点冷色自发光，近似天光反射（无 envMap 的廉价替代）
+  totalEmissiveRadiance += glass * (1.0 - step(0.5, abs(vFaceNormal.y))) * vec3(0.02, 0.045, 0.075) * uNeonIntensity;
   totalEmissiveRadiance += win * lit * winColor * uNeonIntensity * 1.6;
   // 底商灯带：临街 1–2 层整段微亮，形成「街道被灯照亮」的底噪
   float shop = (1.0 - step(0.10, vBuildingUv.y)) * (1.0 - step(0.5, abs(vFaceNormal.y)));
-  totalEmissiveRadiance += shop * mix(cool, warm, step(0.5, vWarm)) * uNeonIntensity * 0.25;`,
+  totalEmissiveRadiance += shop * winColor * uNeonIntensity * 0.25;`,
           )
       }
-      material.customProgramCacheKey = () => 'view-city-facade-v3'
+      material.customProgramCacheKey = () => 'view-city-facade-v4'
       return material
     }
 
@@ -197,6 +234,9 @@ varying vec3 vFaceNormal;
     const seeds = new Float32Array(boxes.length)
     const floors = new Float32Array(boxes.length)
     const warms = new Float32Array(boxes.length)
+    const glasses = new Float32Array(boxes.length)
+    const lits = new Float32Array(boxes.length)
+    const tones = new Float32Array(boxes.length)
     const dummy = new THREE.Object3D()
     const color = new THREE.Color()
     boxes.forEach((b, i) => {
@@ -208,12 +248,23 @@ varying vec3 vFaceNormal;
       seeds[i] = b.seed
       floors[i] = b.floors
       warms[i] = b.warm
-      color.setHSL(0.58, 0.1, 0.09 + b.seed * 0.06)
+      glasses[i] = b.glass
+      lits[i] = b.lit
+      tones[i] = b.tone
+      // 玻璃幕墙：冷色、更暗的底色；混凝土：偏暖灰
+      if (b.glass > 0.5) {
+        color.setHSL(0.58, 0.14, 0.07 + b.seed * 0.04)
+      } else {
+        color.setHSL(0.07, 0.06, 0.09 + b.seed * 0.05)
+      }
       boxInstanced.setColorAt(i, color)
     })
     boxGeometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1))
     boxGeometry.setAttribute('aFloors', new THREE.InstancedBufferAttribute(floors, 1))
     boxGeometry.setAttribute('aWarm', new THREE.InstancedBufferAttribute(warms, 1))
+    boxGeometry.setAttribute('aGlass', new THREE.InstancedBufferAttribute(glasses, 1))
+    boxGeometry.setAttribute('aLit', new THREE.InstancedBufferAttribute(lits, 1))
+    boxGeometry.setAttribute('aTone', new THREE.InstancedBufferAttribute(tones, 1))
     boxInstanced.instanceMatrix.needsUpdate = true
     if (boxInstanced.instanceColor) boxInstanced.instanceColor.needsUpdate = true
     boxInstanced.count = boxes.length
@@ -234,6 +285,9 @@ varying vec3 vFaceNormal;
     const cSeeds = new Float32Array(cylinders.length)
     const cFloors = new Float32Array(cylinders.length)
     const cWarms = new Float32Array(cylinders.length)
+    const cGlasses = new Float32Array(cylinders.length)
+    const cLits = new Float32Array(cylinders.length)
+    const cTones = new Float32Array(cylinders.length)
     cylinders.forEach((b, i) => {
       dummy.position.set(b.x, b.height / 2, b.z)
       dummy.rotation.set(0, b.seed * Math.PI, 0)
@@ -243,10 +297,16 @@ varying vec3 vFaceNormal;
       cSeeds[i] = b.seed
       cFloors[i] = b.floors
       cWarms[i] = b.warm
+      cGlasses[i] = b.style === 'glass' ? 1 : 0
+      cLits[i] = b.litRatio
+      cTones[i] = b.tone
     })
     cylinderGeometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(cSeeds, 1))
     cylinderGeometry.setAttribute('aFloors', new THREE.InstancedBufferAttribute(cFloors, 1))
     cylinderGeometry.setAttribute('aWarm', new THREE.InstancedBufferAttribute(cWarms, 1))
+    cylinderGeometry.setAttribute('aGlass', new THREE.InstancedBufferAttribute(cGlasses, 1))
+    cylinderGeometry.setAttribute('aLit', new THREE.InstancedBufferAttribute(cLits, 1))
+    cylinderGeometry.setAttribute('aTone', new THREE.InstancedBufferAttribute(cTones, 1))
     cylinderInstanced.instanceMatrix.needsUpdate = true
     cylinderInstanced.count = cylinders.length
 

@@ -3,6 +3,7 @@ import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
 import { createCityLayout } from './layout'
 import Buildings from './components/Buildings'
+import Skyline from './components/Skyline'
 import Roads from './components/Roads'
 import { CITY_HALF } from './layout'
 import Traffic from './components/Traffic'
@@ -132,6 +133,7 @@ export default function CityScene({
         {show('buildings') && (
           <Buildings buildings={layout.buildings} neonIntensity={neonIntensity} />
         )}
+        {show('skyline') && <Skyline />}
         {show('neon') && <NeonSigns buildings={layout.buildings} intensity={neonIntensity} />}
         {show('wet') && (
           <WetReflections

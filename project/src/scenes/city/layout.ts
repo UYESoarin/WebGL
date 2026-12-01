@@ -13,6 +13,12 @@ export interface CityBuilding {
   seed: number
   /** 0 冷色霓虹 1 暖色霓虹 */
   warm: number
+  /** 立面风格（R2-C2）：玻璃幕墙整体偏冷、窗格更细长；混凝土偏暖灰、窗洞更碎 */
+  style: 'glass' | 'concrete'
+  /** 夜间亮灯比例（R2-C1）：整栋楼不是全亮，写字楼常见 25%–55% */
+  litRatio: number
+  /** 窗户色温细分（0 冷白 1 暖白），在 warm 的基础上再抖一点，避免整栋同一色 */
+  tone: number
 }
 
 export interface CityLayout {
@@ -80,6 +86,9 @@ export function createCityLayout(seed = 51): CityLayout {
           cursor += width + 1.2
           continue
         }
+        const warm = rand()
+        // 高楼更可能是玻璃幕墙（整片反光立面），街区后排多为混凝土
+        const glass = height > 14 ? rand() < 0.62 : rand() < 0.26
         buildings.push({
           kind: pickKind(rand, height),
           x: bx,
@@ -88,7 +97,10 @@ export function createCityLayout(seed = 51): CityLayout {
           depth,
           height,
           seed: rand(),
-          warm: rand(),
+          warm,
+          style: glass ? 'glass' : 'concrete',
+          litRatio: 0.25 + rand() * 0.3,
+          tone: warm * 0.7 + rand() * 0.3,
         })
         cursor += width + 1.2
       }
@@ -101,6 +113,7 @@ export function createCityLayout(seed = 51): CityLayout {
         const backZ = z + blockDepth / 2 + (rand() - 0.5) * 4
         if (!fitsSlab(x, backZ, width, depth)) continue
         const h = 5 + rand() * 10
+        const warmBack = rand()
         buildings.push({
           kind: 'slab',
           x,
@@ -109,7 +122,10 @@ export function createCityLayout(seed = 51): CityLayout {
           depth,
           height: h,
           seed: rand(),
-          warm: rand(),
+          warm: warmBack,
+          style: rand() < 0.18 ? 'glass' : 'concrete',
+          litRatio: 0.22 + rand() * 0.3,
+          tone: warmBack * 0.6 + rand() * 0.4,
         })
       }
     }
