@@ -1,32 +1,36 @@
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { sampleSeabedHeight } from '../terrain'
+import {
+  buildBranchSegments,
+  createMassiveCoralGeometry,
+  type CoralSegment,
+} from '../assets/placeholderCoral'
 
 /**
- * 珊瑚丛（R2-U4）
+ * 珊瑚 / 礁盘（V1-U 重做）
  *
- * 几何：一次递归生成「分形分支」——每根枝干是一条 unit cone（底面在原点、朝 +Y），
- * 子枝从父枝顶部按固定张角分叉、长度衰减。所有枝干汇总成一个 InstancedMesh，
- * 因此 40 丛珊瑚仍然只有 1 个 draw call。
+ * 方案要求：珊瑚要「扎根在礁石上」，并把块状珊瑚与枝状珊瑚区分开，
+ * 让礁区形成「块状礁盘垫底 + 枝状珊瑚点缀」的高低层次，而不是散落的枯枝。
  *
- * 为什么不用合并几何（BufferGeometryUtils.mergeGeometries）：
- *   - 合并后无法再用实例化做「每丛不同随机种子」，内存也会随珊瑚数量线性增长；
- *   - 实例化 + 每实例矩阵（旋转/缩放）天然表达枝干，且 CPU 只在挂载时算一次。
+ * 两种形态各一个 InstancedMesh（共 2 draw call）：
+ *   - branch：递归分叉枝段，每段一个实例（旋转/缩放表达枝干）
+ *   - massive：矮墩状礁盘，每丛一个实例，提供体积与落影
  *
- * 局限：枝干是锥体，近看仍是「棍子」；真正的珊瑚需要置换贴图或细分曲面，
- * 见 docs/STATUS.md R2-U4 的后续项。
+ * 分布规则（可解释，不是均匀撒点）：
+ *   - 只在「礁区」出现：海床高度高于基准线（−3.4）的隆起步，且坡度不过陡；
+ *   - 块状礁盘偏平坦、偏高处；枝状珊瑚偏礁缘（坡度中等、高度中等）；
+ *   - 每丛之间用拒绝采样保证最小间距，形成「群落 + 空隙」。
  */
 
-const CORAL_COUNT = 16
+const BASE_BRANCH_CLUSTERS = 12
+const BASE_MASSIVE_CLUSTERS = 9
+/** 海床基准高度（terrain.ts baseHeight） */
+const SEABED_BASE = -3.4
+/** 礁区下界：低于此高度视为沙地，不长珊瑚 */
+const REEF_MIN_HEIGHT = SEABED_BASE + 0.35
 
-interface Segment {
-  position: THREE.Vector3
-  quaternion: THREE.Quaternion
-  thickness: number
-  length: number
-}
-
-interface CoralInstance {
+interface InstanceData {
   matrix: THREE.Matrix4
   color: THREE.Color
 }
@@ -42,115 +46,129 @@ function mulberry32(seed: number): () => number {
   }
 }
 
-const UP = new THREE.Vector3(0, 1, 0)
-
-/** 在给定位置上，沿「向上偏一点随机」的方向生长一段，返回端点 */
-function growSegment(
-  base: THREE.Vector3,
-  direction: THREE.Vector3,
-  length: number,
-  thickness: number,
-  out: Segment[],
-): THREE.Vector3 {
-  const dir = direction.clone().normalize()
-  const quaternion = new THREE.Quaternion().setFromUnitVectors(UP, dir)
-  out.push({ position: base.clone(), quaternion, thickness, length })
-  return base.clone().addScaledVector(dir, length)
+function slopeAt(x: number, z: number): number {
+  const h = sampleSeabedHeight(x, z)
+  const dx = sampleSeabedHeight(x + 1, z) - h
+  const dz = sampleSeabedHeight(x, z + 1) - h
+  return Math.hypot(dx, dz)
 }
 
-/**
- * 递归分叉：depth 0 是主干，最多到 depth 3。
- * 每个节点派 2 个（少数 3 个）子枝，张角 30°–55°，长度 ×0.62、粗细 ×0.55。
- */
-function buildCoral(rand: () => number, size: number, out: Segment[]): void {
-  const trunkLength = size * (0.9 + rand() * 0.5)
-  const trunkThickness = size * 0.13
-  const start = new THREE.Vector3(0, 0, 0)
+const BRANCH_PALETTE = ['#d98a6a', '#c76e94', '#e0a878', '#a9709a'] as const
+const MASSIVE_PALETTE = ['#b98a72', '#9c7f74', '#a89a76', '#8f7f86'] as const
 
-  const rootDir = new THREE.Vector3(
-    (rand() - 0.5) * 0.18,
-    1,
-    (rand() - 0.5) * 0.18,
-  )
-  const tip = growSegment(start, rootDir, trunkLength, trunkThickness, out)
+interface ClusterSpec {
+  x: number
+  z: number
+  height: number
+  scale: number
+  yaw: number
+}
 
-  const recurse = (
-    base: THREE.Vector3,
-    direction: THREE.Vector3,
-    length: number,
-    thickness: number,
-    depth: number,
-  ): void => {
-    if (depth >= 3) return
-    const branches = rand() > 0.75 ? 3 : 2
-    for (let i = 0; i < branches; i += 1) {
-      // 在父方向上绕任意轴偏转 30°–55°，再随机转一圈方位角
-      const tilt = (0.52 + rand() * 0.44) * (i === 0 ? 1 : -1)
-      const spin = rand() * Math.PI * 2
-      const childDir = direction
-        .clone()
-        .applyAxisAngle(new THREE.Vector3(Math.cos(spin), 0, Math.sin(spin)), tilt)
-        .normalize()
-      const childLength = length * (0.52 + rand() * 0.22)
-      const childThickness = thickness * 0.58
-      const childTip = growSegment(base, childDir, childLength, childThickness, out)
-      recurse(childTip, childDir, childLength, childThickness, depth + 1)
+/** 在礁区里按「最小间距 + 坡度/高度约束」找位置 */
+function placeClusters(
+  rand: () => number,
+  count: number,
+  minDistance: number,
+  accept: (slope: number, height: number) => boolean,
+): ClusterSpec[] {
+  const placed: ClusterSpec[] = []
+  let guard = 0
+  while (placed.length < count && guard < count * 90) {
+    guard += 1
+    const angle = rand() * Math.PI * 2
+    const radius = 4.5 + rand() * 17
+    const x = Math.cos(angle) * radius
+    const z = Math.sin(angle) * radius
+    const height = sampleSeabedHeight(x, z)
+    if (height < REEF_MIN_HEIGHT) continue
+    const slope = slopeAt(x, z)
+    if (!accept(slope, height)) continue
+
+    let tooClose = false
+    for (const other of placed) {
+      if (Math.hypot(other.x - x, other.z - z) < minDistance) {
+        tooClose = true
+        break
+      }
     }
-  }
+    if (tooClose) continue
 
-  recurse(tip, rootDir.normalize(), trunkLength, trunkThickness, 0)
+    placed.push({
+      x,
+      z,
+      height,
+      scale: 0.75 + rand() * 0.9,
+      yaw: rand() * Math.PI * 2,
+    })
+  }
+  return placed
 }
 
-const CORAL_PALETTE = ['#c9745f', '#b45f86', '#d9a066', '#9c6b8e'] as const
-
-function buildInstances(count: number): CoralInstance[] {
+function buildBranchInstances(clusters: ClusterSpec[]): InstanceData[] {
   const rand = mulberry32(20240611)
-  const instances: CoralInstance[] = []
+  const instances: InstanceData[] = []
   const matrix = new THREE.Matrix4()
   const color = new THREE.Color()
   const scaleVec = new THREE.Vector3()
-  const segments: Segment[] = []
+  const segments: CoralSegment[] = []
 
-  let placed = 0
-  let guard = 0
-  while (placed < count && guard < count * 40) {
-    guard += 1
-    // 分布在中心到外圈的环带里，避开最外缘（那里是展台侧壁）
-    const angle = rand() * Math.PI * 2
-    const radius = 6 + rand() * 19
-    const x = Math.cos(angle) * radius
-    const z = Math.sin(angle) * radius
-
-    // 坡度过滤：珊瑚长在相对平缓的礁面上
-    const h = sampleSeabedHeight(x, z)
-    const dx = sampleSeabedHeight(x + 1, z) - h
-    const dz = sampleSeabedHeight(x, z + 1) - h
-    const slope = Math.hypot(dx, dz)
-    if (slope > 0.85) continue
-
+  for (const cluster of clusters) {
     segments.length = 0
-    const size = 0.7 + rand() * 1.5
-    buildCoral(rand, size, segments)
+    buildBranchSegments(rand, 0.55 + rand() * 0.75, segments)
     if (segments.length === 0) continue
 
-    const baseColor = new THREE.Color(CORAL_PALETTE[Math.floor(rand() * CORAL_PALETTE.length)])
-    const origin = new THREE.Vector3(x, h - 0.06, z)
+    const baseColor = new THREE.Color(
+      BRANCH_PALETTE[Math.floor(rand() * BRANCH_PALETTE.length)],
+    )
+    const origin = new THREE.Vector3(
+      cluster.x,
+      cluster.height - 0.08,
+      cluster.z,
+    )
+    const clusterQuat = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      cluster.yaw,
+    )
 
     for (const segment of segments) {
       scaleVec.set(segment.thickness, segment.length, segment.thickness)
+      const pos = origin.clone().add(segment.position.clone().applyQuaternion(clusterQuat))
       matrix.compose(
-        origin.clone().add(segment.position),
-        segment.quaternion,
+        pos,
+        segment.quaternion.clone().premultiply(clusterQuat),
         scaleVec,
       )
-      // 越靠枝梢越亮一点，模拟珊瑚尖端受光
-      const tipness = 1 - segment.length / (size * 1.4)
-      color.copy(baseColor).multiplyScalar(0.85 + tipness * 0.4)
+      // 枝梢提亮：模拟珊瑚尖端受光
+      const tipness = THREE.MathUtils.clamp(segment.thickness * 6, 0, 0.4)
+      color.copy(baseColor).multiplyScalar(0.82 + tipness)
       instances.push({ matrix: matrix.clone(), color: color.clone() })
     }
-    placed += 1
   }
+  return instances
+}
 
+function buildMassiveInstances(clusters: ClusterSpec[]): InstanceData[] {
+  const rand = mulberry32(77123)
+  const instances: InstanceData[] = []
+  const matrix = new THREE.Matrix4()
+  const quat = new THREE.Quaternion()
+  const scale = new THREE.Vector3()
+  const color = new THREE.Color()
+
+  for (const cluster of clusters) {
+    const radius = 0.55 + cluster.scale * 0.6
+    // 矮墩：横向放大、纵向压扁，贴地
+    scale.set(radius, radius * (0.55 + rand() * 0.25), radius * (0.85 + rand() * 0.3))
+    quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), cluster.yaw)
+    matrix.compose(
+      new THREE.Vector3(cluster.x, cluster.height - 0.06, cluster.z),
+      quat,
+      scale,
+    )
+    color.set(MASSIVE_PALETTE[Math.floor(rand() * MASSIVE_PALETTE.length)])
+    color.offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.05)
+    instances.push({ matrix: matrix.clone(), color: color.clone() })
+  }
   return instances
 }
 
@@ -161,62 +179,122 @@ export interface CoralProps {
 }
 
 export default function Coral({ amount = 0.6, active = true }: CoralProps) {
-  const meshRef = useRef<THREE.InstancedMesh>(null)
+  const branchMeshRef = useRef<THREE.InstancedMesh>(null)
+  const massiveMeshRef = useRef<THREE.InstancedMesh>(null)
 
-  // 几何：unit cone，底面在原点，沿 +Y 生长；实例矩阵负责摆位/朝向/粗细长度
-  const geometry = useMemo(() => {
+  // 枝状珊瑚的枝段几何：底面在原点、沿 +Y 生长（实例矩阵负责摆位）
+  const branchGeometry = useMemo(() => {
     const geo = new THREE.ConeGeometry(0.5, 1, 6, 1, true)
     geo.translate(0, 0.5, 0)
     return geo
   }, [])
 
-  const material = useMemo(
+  const branchMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         color: '#ffffff',
-        roughness: 0.72,
-        metalness: 0.04,
+        roughness: 0.78,
+        metalness: 0.02,
         flatShading: true,
         side: THREE.DoubleSide,
       }),
     [],
   )
 
-  const instances = useMemo(() => {
-    const count = Math.round(CORAL_COUNT * Math.min(Math.max(amount, 0), 1))
-    return count > 0 ? buildInstances(Math.min(count, CORAL_COUNT)) : []
+  const massiveGeometry = useMemo(() => createMassiveCoralGeometry(), [])
+
+  const massiveMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        roughness: 0.86,
+        metalness: 0.02,
+        flatShading: true,
+      }),
+    [],
+  )
+
+  const { branchInstances, massiveInstances } = useMemo(() => {
+    const ratio = Math.min(Math.max(amount, 0), 1)
+    const branchCount = Math.round(BASE_BRANCH_CLUSTERS * ratio)
+    const massiveCount = Math.round(BASE_MASSIVE_CLUSTERS * ratio)
+    if (branchCount === 0 && massiveCount === 0) {
+      return { branchInstances: [], massiveInstances: [] }
+    }
+    const rand = mulberry32(99137)
+
+    // 块状礁盘：偏平坦、偏高处（礁盘主体）
+    const massiveClusters = placeClusters(
+      rand,
+      massiveCount,
+      2.6,
+      (slope, height) => slope < 0.45 && height > REEF_MIN_HEIGHT + 0.15,
+    )
+    // 枝状珊瑚：礁缘，坡度中等
+    const branchClusters = placeClusters(
+      rand,
+      branchCount,
+      2.0,
+      (slope) => slope > 0.12 && slope < 0.8,
+    )
+
+    return {
+      branchInstances: buildBranchInstances(branchClusters),
+      massiveInstances: buildMassiveInstances(massiveClusters),
+    }
   }, [amount])
 
-  // 写实例矩阵 + 颜色（只在 amount 变化时执行一次）
   useEffect(() => {
-    const mesh = meshRef.current
+    const mesh = branchMeshRef.current
     if (!mesh) return
-    mesh.count = instances.length
-    for (let i = 0; i < instances.length; i += 1) {
-      mesh.setMatrixAt(i, instances[i].matrix)
-      mesh.setColorAt(i, instances[i].color)
+    mesh.count = branchInstances.length
+    for (let i = 0; i < branchInstances.length; i += 1) {
+      mesh.setMatrixAt(i, branchInstances[i].matrix)
+      mesh.setColorAt(i, branchInstances[i].color)
     }
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-  }, [instances])
+  }, [branchInstances])
+
+  useEffect(() => {
+    const mesh = massiveMeshRef.current
+    if (!mesh) return
+    mesh.count = massiveInstances.length
+    for (let i = 0; i < massiveInstances.length; i += 1) {
+      mesh.setMatrixAt(i, massiveInstances[i].matrix)
+      mesh.setColorAt(i, massiveInstances[i].color)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+  }, [massiveInstances])
 
   useEffect(
     () => () => {
-      geometry.dispose()
-      material.dispose()
+      branchGeometry.dispose()
+      branchMaterial.dispose()
+      massiveGeometry.dispose()
+      massiveMaterial.dispose()
     },
-    [geometry, material],
+    [branchGeometry, branchMaterial, massiveGeometry, massiveMaterial],
   )
 
-  if (!active || instances.length === 0) return null
+  if (!active) return null
+
+  const branchCapacity = Math.max(branchInstances.length, 1)
+  const massiveCapacity = Math.max(massiveInstances.length, 1)
 
   return (
-    <instancedMesh
-      ref={meshRef}
-      args={[geometry, material, Math.max(instances.length, 1)]}
-      frustumCulled={false}
-      castShadow
-      receiveShadow
-    />
+    <group>
+      <instancedMesh
+        ref={branchMeshRef}
+        args={[branchGeometry, branchMaterial, branchCapacity]}
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={massiveMeshRef}
+        args={[massiveGeometry, massiveMaterial, massiveCapacity]}
+        frustumCulled={false}
+      />
+    </group>
   )
 }

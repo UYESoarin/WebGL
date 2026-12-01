@@ -65,6 +65,10 @@ void main() {
   float ripple = view_noise(vec2(p.x * 3.4 + uTime * 0.05, p.y * 2.4 - uTime * 0.035));
   ripple = ripple * 0.62 + view_noise(vec2(p.x * 6.2 - uTime * 0.07, p.y * 4.4)) * 0.38;
 
+  // 径向软边：让水面在接触展台边缘之前就淡出，避免出现「矩形硬边顶板」的几何轮廓
+  // （方案 §4.1：水面窗口边缘必须用径向软边/雾化隐藏，默认镜头不能正对几何边界）
+  float rimFade = smoothstep(1.0, 0.55, r);
+
   bool eyeBelow = cameraPosition.y < uSurfaceY;
 
   if (eyeBelow) {
@@ -75,7 +79,8 @@ void main() {
     vec3 tir = vec3(0.05, 0.22, 0.32);
     vec3 col = mix(tir * (0.7 + 0.6 * ripple), skyish, window);
     col += uColor * crit * (0.55 + 0.45 * ripple) * 0.8;
-    float alpha = clamp(mix(0.82, 0.95, window) + crit * 0.25, 0.0, 1.0) * uIntensity;
+    col *= mix(0.55, 1.0, rimFade);
+    float alpha = clamp(mix(0.82, 0.95, window) + crit * 0.25, 0.0, 1.0) * uIntensity * rimFade;
     gl_FragColor = vec4(col, alpha);
   } else {
     // —— 从上方俯视：只看波纹高光与掠射增亮，不能遮住海床
@@ -83,8 +88,9 @@ void main() {
     // 波纹「亮脊」：用噪声导数近似，让水面有起伏的镜面感
     float crest = smoothstep(0.55, 0.85, ripple);
     vec3 col = base + vec3(0.55, 0.85, 1.0) * crest * 0.35;
-    float alpha = (0.10 + 0.16 * ripple + 0.08 * crest + abs(vWave) * 0.22) * uIntensity;
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.34));
+    float alpha = (0.07 + 0.12 * ripple + 0.06 * crest + abs(vWave) * 0.18) * uIntensity
+      * rimFade;
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.24));
   }
 }
 `
@@ -92,7 +98,8 @@ void main() {
 export default function WaterSurface({ active, surfaceY, radius, intensity }: WaterSurfaceProps) {
   const meshRef = useRef<THREE.Mesh>(null)
   const { geometry, material } = useMemo(() => {
-    const geometry = new THREE.PlaneGeometry(radius * 2, radius * 2, 56, 56).rotateX(-Math.PI / 2)
+    // 半径放大到内容范围的 1.4 倍：配合 rimFade，硬边落在画面之外
+    const geometry = new THREE.PlaneGeometry(radius * 2.8, radius * 2.8, 56, 56).rotateX(-Math.PI / 2)
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
