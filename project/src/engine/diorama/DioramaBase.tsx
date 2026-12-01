@@ -99,12 +99,26 @@ export default function DioramaBase({
       {/* 实心正方体底座：顶面 = 地基底面，所以地表以下永远只是一条薄剖面 */}
       <mesh position={[0, groundBottom - pedestalHeight / 2, 0]} receiveShadow>
         <boxGeometry args={[halfSize * 2, pedestalHeight, halfSize * 2]} />
-        <meshStandardMaterial color={pedestalColor} roughness={0.82} metalness={0.06} />
+        {/* 自发光极弱（≈0.35）：展台的四侧永远背光，只靠环境光会黑到和背景糊在一起，
+            看起来像「底座消失」；给一点同色自发光让轮廓始终读得出来 */}
+        <meshStandardMaterial
+          color={pedestalColor}
+          roughness={0.82}
+          metalness={0.06}
+          emissive={pedestalColor}
+          emissiveIntensity={0.35}
+        />
       </mesh>
 
       {/* 地基切片侧壁：剖面（纯色，后续换岩层材质） */}
       <mesh geometry={groundSideGeometry}>
-        <meshStandardMaterial color={cutColor} roughness={0.9} metalness={0.02} />
+        <meshStandardMaterial
+          color={cutColor}
+          roughness={0.9}
+          metalness={0.02}
+          emissive={cutColor}
+          emissiveIntensity={0.22}
+        />
       </mesh>
 
       {/* 地表底色：放在地基底面高度，只用来堵住地形网格与侧壁之间可能出现的

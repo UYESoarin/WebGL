@@ -68,6 +68,7 @@ export function usePlanarReflection({
   const scratch = useRef({
     mirror: new THREE.Matrix4(),
     biasProj: new THREE.Matrix4(),
+    clearColor: new THREE.Color(),
   })
 
   const urlDisabled = useRef(false)
@@ -128,6 +129,16 @@ export function usePlanarReflection({
     reflectionCamera.matrixWorldInverse.copy(reflectionCamera.matrixWorld).invert()
     reflectionCamera.matrixWorldAutoUpdate = false
 
+    // medium 档隔帧更新倒影：静止画面几乎看不出差别，却能省掉一半额外渲染。
+    // 注意必须先判断再隐藏——否则跳过帧会把接收面永久隐藏（历史上真出过这个 bug）。
+    if (quality === 'medium') {
+      frameSkipRef.current = (frameSkipRef.current + 1) % 2
+      if (frameSkipRef.current !== 0) {
+        uniforms.uReflStrength.value = maxStrength
+        return
+      }
+    }
+
     // 隐藏接收面，避免它出现在自己的倒影里
     const hidden: THREE.Object3D[] = []
     for (const ref of hide) {
@@ -138,17 +149,11 @@ export function usePlanarReflection({
       }
     }
 
-    // medium 档隔帧更新倒影：静止画面几乎看不出差别，却能省掉一半额外渲染
-    if (quality === 'medium') {
-      frameSkipRef.current = (frameSkipRef.current + 1) % 2
-      if (frameSkipRef.current !== 0) {
-        uniforms.uReflStrength.value = maxStrength
-        return
-      }
-    }
-
     const previousTarget = gl.getRenderTarget()
     const previousClearAlpha = gl.getClearAlpha()
+    // 清屏色也要一起还原：只还原 alpha 会把主渲染的 clearColor 变成黑色，
+    // 让没有背景几何的边角变成纯黑（视觉上像是「底座消失」）。
+    const previousClearColor = gl.getClearColor(scratch.current.clearColor).clone()
     // 倒影渲染复用上一帧的 shadow map：否则每帧会多跑一次阴影 pass
     const previousShadowAutoUpdate = gl.shadowMap.autoUpdate
     try {
@@ -162,7 +167,7 @@ export function usePlanarReflection({
     } finally {
       gl.shadowMap.autoUpdate = previousShadowAutoUpdate
       gl.setRenderTarget(previousTarget)
-      gl.setClearColor(0x000000, previousClearAlpha)
+      gl.setClearColor(previousClearColor, previousClearAlpha)
       for (const obj of hidden) obj.visible = true
     }
 

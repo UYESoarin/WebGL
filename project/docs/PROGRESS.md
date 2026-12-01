@@ -83,15 +83,21 @@
 
 ## 五、下一步
 
-按 [`ROADMAP.md`](./ROADMAP.md) 第五节排期推进：
+R1 通用地基已 8/8 收口；R2 场景精修进行中（城市 C1/C2/C4/C5/C6、自然 N1/N3/N5、水下 U1/U3、太空 S1–S6 的基础版已落地，平面反射 N4/C3 已落地）。下一步见 [`ROADMAP.md`](./ROADMAP.md) 第五节：
 
-1. R1-4 泛光/色调分级 + R1-7 画质 UI 入口
-2. R1-1 方向光阴影 + R1-2 接触阴影/AO
-3. R1-3 程序化法线/粗糙度 + R1-8 SMAA
-4. R2 场景精修（城市 → 水下 → 自然 → 太空）
-5. R1-6 景深 + R1-5 大气透视收尾
+1. R2-U2 屏幕空间光束（水下丁达尔升级）
+2. R2-U4 水下生态细节（珊瑚/海草实例化、鱼群分群）
+3. R3 实验项（体积云、AgX 色调映射）
 
-每批：`npm run check` + `vite build` + 截图对比 + 本表补一行里程碑 + 一次提交。| HUD 图标显示成小点 | `.hud-btn-icon` 声明早于 `.hud-btn`，同特异性下 `padding: 8px 16px` 覆盖 `padding: 0`，38px 按钮内容盒只剩 4px，SVG 被压扁 | 选择器改 `.hud-btn.hud-btn-icon` 并显式约束 `svg` 尺寸 | `docs/PROGRESS.md` R5-1 |
-| 场景页顶部灰色长条 | 移除 HUD 各按钮的空 `.tip` 伪元素（`data-tip` 已删但 class 还在，`::after` 仍参与绘制/堆叠）后消失；仍保留 `?nomask` 开关备查 | 清理 `.tip`/`data-tip`，`.hud-top` 渐变保留但不再出现灰带 | `docs/PROGRESS.md` R5-2 |
-| 返回键回到首页顶部而非场景选择 | 退出场景时路由只写 `/`，未带锚点 | 退出目标改为 `/#explore`，`HomePage` 挂载后 rAF + 120ms 双保险滚到 `#explore` | `docs/PROGRESS.md` R5-3 |
+每批：`npm run check` + `vite build` + 截图对比 + 本表补一行里程碑 + 一次提交。
 
+## 六、修复记录（续）
+
+| 现象 | 根因 | 修复 |
+| --- | --- | --- |
+| 2026-12-02 R1-6 修订 | 景深对焦固定在世界原点，效果不明显 | 改「相机视线落点」（`cameraHandle.getTarget` → OrbitControls.target），`bokehScale` 2.2–3.0 / `focusRange` 16–20，新增面板参数「景深强度 / 清晰范围」 |
+| 2026-12-02 UI 修订 | 图标太小、提示风格不统一 | 三枚 SVG 图标按参考图替换并适配 38px 按钮；参数说明改为 portal 悬浮卡片，删掉标签下方常驻说明行 |
+| 水下整片发灰、海床像消失、看不到水面 | 斯涅尔窗用了覆盖整张展台的加法混合大平面，默认相机在水面之上被整体提亮 | 换成半透明 `WaterSurface`：按 `cameraPosition.y` 与 `uSurfaceY` 判定，上方只叠 10–24% 波纹高光，下方才显示全反射顶 + 斯涅尔窗 |
+| 城市雨丝始终平行屏幕 | 屏幕空间 quad 贴在相机前 | 改世界空间 `RainLines`（LineSegments，端点随重力下落 + 风偏移） |
+| 太空光子环偏小、星云单色 | 环半径写死物理临界值、星云单一调色 | `ringScale`/`ringWidth` 参数化，星云按低频噪声在三套调色板间过渡 |
+| 城市展台「消失」 | 平面反射在 medium 档隔帧更新时**先隐藏接收面再 return**，跳过帧从不恢复（地面/道路被永久隐藏）；同时 `setClearColor` 只还原 alpha 不还原颜色 | 把跳过判断移到隐藏之前；保存并还原 `previousClearColor`；展台底座/剖面加极弱同色自发光（0.35/0.22）保证背光侧轮廓可读 |
