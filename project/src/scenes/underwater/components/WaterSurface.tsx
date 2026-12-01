@@ -27,11 +27,21 @@ interface WaterSurfaceProps {
  * 判定用内置 `cameraPosition.y` 与 uniform `uSurfaceY`（世界坐标）比较。
  */
 const VERTEX = /* glsl */ `
+uniform float uTime;
 varying vec2 vUv;
 varying vec3 vWorld;
+varying float vWave;
 void main() {
   vUv = uv;
-  vec4 world = modelMatrix * vec4(position, 1.0);
+  vec3 p = position;
+  // 顶点动画：三组不同方向/频率的正弦叠加，形成缓慢起伏的水面。
+  // 幅度按世界尺度给（0.1 左右），过大就会让整块水面像一块飘动的布。
+  float w1 = sin(p.x * 0.30 + uTime * 1.05) * 0.14;
+  float w2 = cos(p.z * 0.37 - uTime * 0.88) * 0.12;
+  float w3 = sin((p.x + p.z) * 0.16 + uTime * 0.52) * 0.09;
+  p.y += w1 + w2 + w3;
+  vWave = w1 + w2 + w3;
+  vec4 world = modelMatrix * vec4(p, 1.0);
   vWorld = world.xyz;
   gl_Position = projectionMatrix * viewMatrix * world;
 }
@@ -44,6 +54,7 @@ uniform float uSurfaceY;
 uniform vec3 uColor;
 varying vec2 vUv;
 varying vec3 vWorld;
+varying float vWave;
 ${NOISE_GLSL}
 void main() {
   // 注意：必须用 uv（0..1）而不是网格局部坐标——局部坐标是世界尺度的几十个单位，
@@ -58,7 +69,7 @@ void main() {
 
   if (eyeBelow) {
     // —— 从水下往上看：全反射的暗顶 + 斯涅尔窗 + 临界角亮环
-    float window = smoothstep(0.86, 0.24, r + (ripple - 0.5) * 0.05);
+    float window = smoothstep(0.86, 0.24, r + (ripple - 0.5) * 0.05 + vWave * 0.6);
     float crit = exp(-pow((r - 0.62) / 0.05, 2.0));
     vec3 skyish = vec3(0.70, 0.92, 1.0);
     vec3 tir = vec3(0.05, 0.22, 0.32);
@@ -72,7 +83,7 @@ void main() {
     // 波纹「亮脊」：用噪声导数近似，让水面有起伏的镜面感
     float crest = smoothstep(0.55, 0.85, ripple);
     vec3 col = base + vec3(0.55, 0.85, 1.0) * crest * 0.35;
-    float alpha = (0.10 + 0.16 * ripple + 0.08 * crest) * uIntensity;
+    float alpha = (0.10 + 0.16 * ripple + 0.08 * crest + abs(vWave) * 0.22) * uIntensity;
     gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.34));
   }
 }
@@ -81,7 +92,7 @@ void main() {
 export default function WaterSurface({ active, surfaceY, radius, intensity }: WaterSurfaceProps) {
   const meshRef = useRef<THREE.Mesh>(null)
   const { geometry, material } = useMemo(() => {
-    const geometry = new THREE.PlaneGeometry(radius * 2, radius * 2, 1, 1).rotateX(-Math.PI / 2)
+    const geometry = new THREE.PlaneGeometry(radius * 2, radius * 2, 56, 56).rotateX(-Math.PI / 2)
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },

@@ -51,7 +51,6 @@ const WATER_FRAGMENT = /* glsl */ `
 uniform float uTime;
 uniform float uSpeed;
 uniform float uAmount;
-uniform float uFoam;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uSkyTop;
@@ -79,7 +78,10 @@ void main() {
   dx.y += view_noise(vUv * vec2(48.0, 13.0) - flow * 1.7 + vec2(0.06, 0.0)) - h2;
 
   vec3 N = normalize(vNormalW);
-  N.xz += dx * 2.2;
+  N.xz += dx * 2.8;
+  // 第三层更细的碎波：让掠射角下的高光带碎成不规则的亮点
+  float h3 = view_noise(vUv * vec2(96.0, 26.0) - flow * 2.6);
+  N.xz += (vec2(h3, h3) - 0.5) * 0.10;
   N = normalize(N);
 
   vec3 V = normalize(cameraPosition - vWorld);
@@ -92,7 +94,9 @@ void main() {
 
   // 菲涅尔：视线越平，反射天空越多，水体越「亮」
   float fres = pow(1.0 - ndv, 5.0);
-  float refl = clamp(fres * 0.92 + 0.06, 0.0, 0.95);
+  // 基础反射抬到 0.16：纯菲涅尔在俯视角下几乎为 0，倒影只在贴水面时才出现，
+  // 观感上不像「水」而像「透明贴纸」。抬高底值后用菲涅尔继续加强掠射角。
+  float refl = clamp(fres * 0.85 + 0.16, 0.0, 0.95);
   vec3 skyCol = mix(uSkyHorizon, uSkyTop, clamp(reflect(-V, N).y, 0.0, 1.0));
   vec3 body = mix(uShallow, uDeep, depthT * 0.85 + h1 * 0.15);
   vec3 water = mix(body, skyCol, refl * 0.85);
@@ -106,7 +110,7 @@ void main() {
     vec3 reflCol = texture2D(uReflection, reflUv).rgb;
     // 水体本身会吸收一部分反射能量，深水反射更暗
     reflCol *= mix(vec3(0.72, 0.84, 0.92), vec3(0.55, 0.72, 0.80), depthT);
-    water = mix(water, reflCol, clamp(refl * 0.9 + depthT * 0.06, 0.0, 0.95) * uReflStrength);
+    water = mix(water, reflCol, clamp(refl + depthT * 0.05, 0.0, 0.95) * uReflStrength);
   }
 
   // 太阳镜面高光（Blinn-Phong 近似）
@@ -114,18 +118,9 @@ void main() {
   float spec = pow(max(dot(N, H), 0.0), 120.0);
   water += uSunColor * spec * 1.6;
 
-  // 岸线泡沫：uv.y 接近 0/1 处 + 噪声阈值
-  float edge = smoothstep(0.34, 0.5, abs(vUv.y - 0.5) * 2.0);
-  float foamNoise = view_fbm(vUv * vec2(30.0, 9.0) + flow * 1.9, 3);
-  float foam = edge * smoothstep(0.42, 0.62, foamNoise) * uFoam * smoothstep(0.2, 0.6, abs(h1 - 0.5) * 2.0);
-
-  // 波峰碎沫
-  float crest = smoothstep(0.62, 0.86, h2) * uFoam * 0.5;
-
-  water = mix(water, vec3(0.92, 0.96, 0.98), clamp(foam + crest, 0.0, 0.85));
-
-  // 浅水透明、深水不透明：岸边自然淡出，地形不会「穿过」水面裸露
-  float alpha = clamp(mix(0.18, 0.92, depthT) * uAmount + foam * 0.35 + refl * 0.1, 0.0, 1.0);
+  // 浅水透明、深水不透明：岸边自然淡出，地形不会「穿过」水面裸露。
+  // 泡沫已按反馈移除——它在本尺度下更像「一层白边」，反而破坏水体质感。
+  float alpha = clamp(mix(0.20, 0.94, depthT) * uAmount + refl * 0.10, 0.0, 1.0);
   gl_FragColor = vec4(water, alpha);
   #include <fog_fragment>
 }
@@ -210,7 +205,6 @@ export default function Water({
       uTime: { value: 0 },
       uSpeed: { value: speed },
       uAmount: { value: amount },
-      uFoam: { value: quality === 'full' ? 1 : 0 },
       uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
       uSunColor: { value: new THREE.Color(sunColor) },
       uSkyTop: { value: new THREE.Color(skyTop) },
@@ -234,7 +228,6 @@ export default function Water({
 
   uniforms.uSpeed.value = speed
   uniforms.uAmount.value = amount
-  uniforms.uFoam.value = quality === 'full' ? 1 : 0
 
   const material = useMemo(
     () =>
@@ -255,12 +248,14 @@ export default function Water({
     [uniforms],
   )
 
-  const waterGroupRef = useRef<THREE.Group>(null)
+  const waterRef = useRef<THREE.Mesh>(null)
 
   usePlanarReflection({
     planeY: reflectionPlaneY,
     quality: renderQuality,
-    hide: [waterGroupRef],
+    // 必须真的把 ref 挂到水面网格上：否则反射 pass 时水面仍在渲染，
+    // 它一边采样反射 RT 一边被渲染进该 RT —— 形成反馈环（GL_INVALID_OPERATION）。
+    hide: [waterRef as unknown as React.RefObject<THREE.Object3D | null>],
     uniforms: uniforms as unknown as PlanarReflectionUniforms,
     maxStrength: 0.9,
   })
@@ -272,5 +267,5 @@ export default function Water({
 
   if (quality === 'off' || amount <= 0) return null
 
-  return <mesh geometry={geometry} material={material} renderOrder={3} />
+  return <mesh ref={waterRef} geometry={geometry} material={material} renderOrder={3} />
 }
