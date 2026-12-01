@@ -85,13 +85,15 @@ function gauss(u: number, v: number, cu: number, cv: number, r: number): number 
 export function sampleSeabedHeight(
   x: number,
   z: number,
-  { baseHeight = -3.4, amplitude = 0.55 }: Omit<SeabedOptions, 'size' | 'segments'> = {},
+  { baseHeight = -3.4, amplitude = 1.9 }: Omit<SeabedOptions, 'size' | 'segments'> = {},
 ): number {
   const u = x / AUTHORED_HALF
   const v = z / AUTHORED_HALF
 
   // 1) 低频沙丘（薄起伏）+ 细沙波纹
+  // 大沙丘 + 次级沙丘：两层不同频率的 fBm，避免只有一层平滑起伏（看起来像平板）
   const dunes = (fbm(x * 0.05, z * 0.05, 4) - 0.48) * amplitude * 2
+  const dunesFine = (fbm(x * 0.13 + 3.1, z * 0.13 + 7.7, 3) - 0.5) * amplitude * 0.7
   const ripples = (valueNoise(x * 1.6, z * 1.6) - 0.5) * 0.05
 
   // 2) 局部礁脊：只在一侧边缘，形成局部加厚（被底座切开的礁岩剖面）
@@ -101,7 +103,7 @@ export function sampleSeabedHeight(
   // 3) 浅沟：略微下切，增加层次但不形成盆地
   const trench = -gauss(u, v, 0.18, 0.06, 0.34) * 0.5
 
-  return baseHeight + dunes + ripples + reef + reefEast + trench
+  return baseHeight + dunes + dunesFine + ripples + reef + reefEast + trench
 }
 
 export function createSeabedGeometry({

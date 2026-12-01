@@ -29,7 +29,7 @@ export default function SpaceScene({ active, quality, params, onReady }: SceneRu
   const doppler = num(params.doppler, 1)
   const ring = num(params.ring, 1)
   const ringWidth = num(params.ringWidth, 0.075)
-  const ringScale = num(params.ringScale, 1)
+  const ringScale = num(params.ringScale, 1.2)
 
   useEffect(() => {
     onReady?.()

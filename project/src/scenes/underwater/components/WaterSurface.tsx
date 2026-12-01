@@ -27,10 +27,10 @@ interface WaterSurfaceProps {
  * 判定用内置 `cameraPosition.y` 与 uniform `uSurfaceY`（世界坐标）比较。
  */
 const VERTEX = /* glsl */ `
-varying vec2 vLocal;
+varying vec2 vUv;
 varying vec3 vWorld;
 void main() {
-  vLocal = position.xy;
+  vUv = uv;
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xyz;
   gl_Position = projectionMatrix * viewMatrix * world;
@@ -42,23 +42,24 @@ uniform float uTime;
 uniform float uIntensity;
 uniform float uSurfaceY;
 uniform vec3 uColor;
-varying vec2 vLocal;
+varying vec2 vUv;
 varying vec3 vWorld;
 ${NOISE_GLSL}
 void main() {
-  vec2 p = vLocal;
-  float r = length(p) * 2.0;
+  // 注意：必须用 uv（0..1）而不是网格局部坐标——局部坐标是世界尺度的几十个单位，
+  // 乘上噪声频率后会变成每像素跨好几格的高频采样，直接表现为满屏平行条纹/摩尔纹。
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
 
-  // 水面波纹：两层不同速度的噪声，纵向拉长，读起来像被搅动的水
-  float ripple = view_noise(vec2(p.x * 9.0 + uTime * 0.06, p.y * 5.0 - uTime * 0.04));
-  ripple = ripple * 0.62 + view_noise(vec2(p.x * 17.0 - uTime * 0.09, p.y * 11.0)) * 0.38;
+  float ripple = view_noise(vec2(p.x * 3.4 + uTime * 0.05, p.y * 2.4 - uTime * 0.035));
+  ripple = ripple * 0.62 + view_noise(vec2(p.x * 6.2 - uTime * 0.07, p.y * 4.4)) * 0.38;
 
   bool eyeBelow = cameraPosition.y < uSurfaceY;
 
   if (eyeBelow) {
     // —— 从水下往上看：全反射的暗顶 + 斯涅尔窗 + 临界角亮环
-    float window = smoothstep(1.0, 0.40, r + (ripple - 0.5) * 0.05);
-    float crit = exp(-pow((r - 0.72) / 0.055, 2.0));
+    float window = smoothstep(0.86, 0.24, r + (ripple - 0.5) * 0.05);
+    float crit = exp(-pow((r - 0.62) / 0.05, 2.0));
     vec3 skyish = vec3(0.70, 0.92, 1.0);
     vec3 tir = vec3(0.05, 0.22, 0.32);
     vec3 col = mix(tir * (0.7 + 0.6 * ripple), skyish, window);

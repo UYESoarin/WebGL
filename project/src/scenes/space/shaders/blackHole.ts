@@ -51,7 +51,7 @@ export function createBlackHoleUniforms(): BlackHoleUniforms {
     uDoppler: { value: 1 },
     uRing: { value: 1 },
     uRingWidth: { value: 0.075 },
-    uRingScale: { value: 1 },
+    uRingScale: { value: 1.2 },
     uMaxSteps: { value: 180 },
     uCameraPosition: { value: new THREE.Vector3(0, 3, 14) },
     uCameraMatrixWorld: { value: new THREE.Matrix4() },
@@ -203,10 +203,13 @@ vec3 sampleSky(vec3 dir) {
   vec3 paletteB = vec3(0.10, 0.42, 0.46);
   vec3 paletteC = vec3(0.52, 0.26, 0.30);
   vec3 nebColor = mix(mix(paletteA, paletteB, smoothstep(0.35, 0.62, hueMix)), paletteC, smoothstep(0.62, 0.85, hueMix));
-  vec3 neb = nebColor * cloud * 0.22
-    + vec3(0.42, 0.24, 0.36) * pow(cloud, 3.0) * 0.09
-    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.0) * 0.11
-    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.0) * 0.07;
+  // 亮度/饱和都往上推：Reinhard 会把中低亮度压灰，所以这里先用「饱和色 × 更高系数」
+  // 把颜色顶起来，再交给 tone map，暗部才不会是同一片灰。
+  vec3 saturated = mix(vec3(dot(nebColor, vec3(0.299, 0.587, 0.114))), nebColor, 1.6);
+  vec3 neb = saturated * cloud * 0.55
+    + vec3(0.72, 0.34, 0.48) * pow(cloud, 3.0) * 0.26
+    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.0) * 0.30
+    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.0) * 0.18;
   col += neb * band * uNebula * (1.0 - dust * 0.78);
 
   col *= mix(0.55, 1.0, smoothstep(0.0, 0.5, band));

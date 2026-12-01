@@ -7,6 +7,8 @@ interface LightShaftsProps {
   active: boolean
   /** 光束整体强度 0–2 */
   intensity: number
+  /** 水面高度（作者尺度）：光束到水面就截止，不能跑到水上 */
+  surfaceY: number
 }
 
 /** 光束摆位：[x, z, 绕 Y 旋转, 绕 Z 倾斜, 宽度缩放] */
@@ -22,8 +24,10 @@ const SHAFTS: readonly [number, number, number, number, number][] = [
 
 const VERTEX_SHADER = /* glsl */ `
 varying vec2 vUv;
+varying float vWorldY;
 void main() {
   vUv = uv;
+  vWorldY = (modelMatrix * vec4(position, 1.0)).y;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `
@@ -32,7 +36,9 @@ const FRAGMENT_SHADER = /* glsl */ `
 uniform float uTime;
 uniform float uIntensity;
 uniform vec3 uColor;
+uniform float uSurfaceY;
 varying vec2 vUv;
+varying float vWorldY;
 
 ${NOISE_GLSL}
 
@@ -45,7 +51,9 @@ void main() {
   // 噪声扰动：模拟水面波动造成的光束抖动
   float n = view_noise(vec2(vUv.x * 6.0, vUv.y * 1.8 - uTime * 0.09));
   float shimmer = 0.62 + 0.38 * n;
-  float alpha = soft * vfade * shimmer * uIntensity * 0.30;
+  // 水面以上不出现光束：以水面为界做 2 个单位的软截止
+  float aboveWater = smoothstep(uSurfaceY + 1.6, uSurfaceY - 0.8, vWorldY);
+  float alpha = soft * vfade * shimmer * uIntensity * 0.30 * aboveWater;
   gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.55));
 }
 `

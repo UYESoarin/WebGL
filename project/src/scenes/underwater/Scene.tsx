@@ -139,7 +139,7 @@ export default function UnderwaterScene({
         </mesh>
       ))}
 
-        <LightShafts active={active} intensity={values.beamIntensity} />
+        <LightShafts active={active} intensity={values.beamIntensity} surfaceY={SURFACE_Y} />
 
         <FishSchool
         key={`${values.fishCount}-${values.fishMode}`}

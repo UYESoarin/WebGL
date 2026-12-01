@@ -69,6 +69,12 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /** 河谷中心线：x 方向的缓慢蛇形 */
+/** 河床高度：水面放在它上面固定距离，水深由此产生 */
+export const RIVER_BED = -2.6
+
+/** 水面高度（世界 y） */
+export const WATER_LEVEL = -1.15
+
 export function riverCenter(x: number): number {
   return Math.sin(x * 0.032) * 8 + Math.sin(x * 0.011) * 5
 }
@@ -123,6 +129,11 @@ function height(x: number, z: number): number {
   const valley = -(1 - smoothstep(3.0, 15, d)) * 3.6 * (1 - massifMask * 0.9)
 
   let y = meadow + massif + summit + spur + farPeak + valley
+
+  // 6b) 河床压平：|d| < 4.2 的区域插值到一个固定高度，
+  //     这样水面可以放在恒定高度上，靠「水深」过渡到岸，而不是薄薄一层膜。
+  const bedFlat = 1 - smoothstep(2.6, 5.4, d)
+  y = y * (1 - bedFlat) + RIVER_BED * bedFlat
 
   // 7) 山体为连续曲面：按用户反馈去掉「崖壁台阶化」（量化高度会让山看起来像千层饼），
   //    改为仅用 ridged 噪声本身的山脊起伏表现岩壁，不再做高度量化。

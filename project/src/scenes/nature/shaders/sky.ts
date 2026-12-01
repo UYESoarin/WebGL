@@ -112,6 +112,13 @@ void main() {
   float ndl = dot(normalize(vec3(uSunDir.x, 0.9, uSunDir.z)), vec3(0.0, 1.0, 0.0));
   lit *= 0.78 + 0.30 * ndl;
 
+  // 从下方看到的云层底面：更暗、更冷、略透，读作「云的阴影面」而不是一块灰板
+  if (!gl_FrontFacing) {
+    vec3 underside = mix(uShadowColor * 0.72, uColor * 0.55, thick * 0.7);
+    lit = mix(underside, lit * 0.6, 0.25);
+    alpha *= 0.85;
+  }
+
   gl_FragColor = vec4(lit, alpha);
 }
 `

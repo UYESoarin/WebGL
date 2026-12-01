@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { NOISE_GLSL } from '../../../engine/shaders/noise'
-import { TERRAIN_SIZE, riverCenter, sampleHeight } from '../terrain'
+import { TERRAIN_SIZE, WATER_LEVEL, riverCenter, sampleHeight } from '../terrain'
 
 interface WaterProps {
   /** 0 = 关闭（不渲染），>0 为水量系数（影响透明度与泡沫） */
@@ -18,13 +18,16 @@ interface WaterProps {
 }
 
 const WATER_VERTEX = /* glsl */ `
+attribute float aDepth;
 varying vec2 vUv;
 varying vec3 vWorld;
 varying vec3 vNormalW;
+varying float vDepth;
 #include <fog_pars_vertex>
 
 void main() {
   vUv = uv;
+  vDepth = aDepth;
   vNormalW = normalize(mat3(modelMatrix) * normal);
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xyz;
@@ -48,6 +51,7 @@ uniform vec3 uShallow;
 varying vec2 vUv;
 varying vec3 vWorld;
 varying vec3 vNormalW;
+varying float vDepth;
 #include <fog_pars_fragment>
 ${NOISE_GLSL}
 
@@ -68,11 +72,17 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   float ndv = clamp(dot(N, V), 0.0, 1.0);
 
+  // 水深：几何里把水面拉到恒定高程，岸线处深度趋近 0，
+  // 于是颜色/透明度可以按「水有多深」连续过渡，而不是一层塑料膜。
+  float depth = clamp(vDepth, 0.0, 3.0);
+  float depthT = smoothstep(0.03, 1.15, depth);
+
   // 菲涅尔：视线越平，反射天空越多，水体越「亮」
   float fres = pow(1.0 - ndv, 5.0);
   float refl = clamp(fres * 0.92 + 0.06, 0.0, 0.95);
   vec3 skyCol = mix(uSkyHorizon, uSkyTop, clamp(reflect(-V, N).y, 0.0, 1.0));
-  vec3 water = mix(mix(uDeep, uShallow, 0.25 + 0.45 * h1), skyCol, refl);
+  vec3 body = mix(uShallow, uDeep, depthT * 0.85 + h1 * 0.15);
+  vec3 water = mix(body, skyCol, refl * 0.85);
 
   // 太阳镜面高光（Blinn-Phong 近似）
   vec3 H = normalize(normalize(uSunDir) + V);
@@ -89,7 +99,8 @@ void main() {
 
   water = mix(water, vec3(0.92, 0.96, 0.98), clamp(foam + crest, 0.0, 0.85));
 
-  float alpha = clamp(mix(0.82, 0.97, refl) * uAmount + foam * 0.35, 0.0, 1.0);
+  // 浅水透明、深水不透明：岸边自然淡出，地形不会「穿过」水面裸露
+  float alpha = clamp(mix(0.18, 0.92, depthT) * uAmount + foam * 0.35 + refl * 0.1, 0.0, 1.0);
   gl_FragColor = vec4(water, alpha);
   #include <fog_fragment>
 }
@@ -122,6 +133,7 @@ export default function Water({
     const positions: number[] = []
     const normals: number[] = []
     const uvs: number[] = []
+    const depths: number[] = []
     const indices: number[] = []
 
     for (let i = 0; i <= SEGMENTS; i += 1) {
@@ -130,28 +142,35 @@ export default function Water({
       const zc = riverCenter(x)
       // 河宽随位置变化，避免「水管」感
       const width = 6.0 + 2.8 * (0.5 + 0.5 * Math.sin(x * 0.12 + 1.7)) + 1.4 * Math.sin(x * 0.05)
-      for (let s = 0; s < 2; s += 1) {
-        const z = zc + (s === 0 ? -1 : 1) * width * 0.5
-        const y = sampleHeight(x, z) + 0.04
-        positions.push(x, y, z)
-        // 用地形有限差分求该点法线，水面才会「顺着谷底」倾斜
-        const eps = 0.6
-        const nx = sampleHeight(x + eps, z) - sampleHeight(x - eps, z)
-        const nz = sampleHeight(x, z + eps) - sampleHeight(x, z - eps)
-        normals.push(-nx, 2 * eps, -nz)
-        uvs.push(t, s)
+      // 横向 4 个采样点：边缘 → 中心 → 边缘，深度才能连续变化
+      const ACROSS = 4
+      for (let s = 0; s <= ACROSS; s += 1) {
+        const sT = s / ACROSS
+        const z = zc + (sT * 2 - 1) * width * 0.5
+        const bed = sampleHeight(x, z)
+        const depth = Math.max(WATER_LEVEL - bed, 0)
+        positions.push(x, WATER_LEVEL, z)
+        // 水面本身是水平的，细碎法线扰动交给片元噪声
+        normals.push(0, 1, 0)
+        uvs.push(t, sT)
+        depths.push(depth)
       }
     }
 
+    const ACROSS = 4
     for (let i = 0; i < SEGMENTS; i += 1) {
-      const a = i * 2
-      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+      for (let s = 0; s < ACROSS; s += 1) {
+        const a = i * (ACROSS + 1) + s
+        const b = (i + 1) * (ACROSS + 1) + s
+        indices.push(a, a + 1, b, a + 1, b + 1, b)
+      }
     }
 
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+    geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(depths, 1))
     geo.setIndex(indices)
     geo.normalizeNormals()
     return geo

@@ -77,9 +77,9 @@ function CloudLayer({
         fragmentShader: CLOUDSEA_FRAGMENT,
         transparent: true,
         depthWrite: false,
-        // 云海是一层「俯视才合理」的面：从下方看到的是背面，
-        // 会变成一条横贯画面的灰带（相机被推到云层下方时尤其明显）。
-        side: THREE.FrontSide,
+        // 双面可见：用户要求「从底下也能看到云层」。
+        // 背面（从下往上看）在片元里用 gl_FrontFacing 单独压暗，避免灰带感。
+        side: THREE.DoubleSide,
         fog: false,
       }),
     [uniforms],
@@ -91,9 +91,10 @@ function CloudLayer({
   useFrame((_, delta) => {
     timeRef.current += Math.min(delta, 0.1)
     uniforms.uTime.value = timeRef.current
-    // 相机沉到云层以下时直接隐藏这一层：云层是从上方俯视的景观，
-    // 从背面看只会是一条没有意义的灰带。
-    if (meshRef.current) meshRef.current.visible = camera.position.y > height + 0.6
+    // 只在相机离这层非常近时才隐藏，防止贴脸穿模；其余情况（含从下方看）都渲染
+    if (meshRef.current) {
+      meshRef.current.visible = Math.abs(camera.position.y - height) > 0.8
+    }
   })
 
   const geometry = useMemo(() => new THREE.PlaneGeometry(size, size), [size])

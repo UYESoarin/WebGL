@@ -135,7 +135,7 @@ export const spaceConfig: SceneConfig = {
     key: 'ringScale',
     label: '光子环半径',
     type: 'slider',
-    default: 1,
+    default: 1.2,
     min: 0.6,
     max: 1.6,
     step: 0.02,
