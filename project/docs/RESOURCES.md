@@ -1,6 +1,73 @@
 # 资源获取与导入清单（用户执行）
 
-> 分工约定：**资源获取、导入、许可登记由你执行**；我负责给出「要什么、放哪里、接到哪行代码、什么规格不会拖慢项目」。所有资源入库前必须在 `docs/ASSET_CREDITS.md` 登记来源与许可（这是 `init/` 里定下的硬约束）。
+## 0. 资源归属与当前程序化资产（原 ASSET_CREDITS.md）
+
+> 结论：**当前项目零外部美术资源**，所有几何/贴图/图案均由代码在运行时生成，许可与所有权均为本项目自有。
+> 一旦导入外部资源，必须按下表格式登记（资源 / 路径 / 来源 URL / 许可 / 作者），并同步 `ACCEPTANCE.md` 的资源检查项。
+
+本文件记录 VIEW 项目所用全部资源的来源、许可与所有权，作为「不引入无主资源」约束的执行依据。
+
+## 当前阶段（Phase 1）资源清单
+
+| 资源 | 路径 | 来源 | 许可 | 所有权 |
+|---|---|---|---|---|
+| 场景缩略图：水下 | `public/assets/images/scenes/underwater.svg` | 本项目程序化绘制（占位） | 自有 | 自有 |
+| 场景缩略图：自然 | `public/assets/images/scenes/nature.svg` | 本项目程序化绘制（占位） | 自有 | 自有 |
+| 场景缩略图：城市 | `public/assets/images/scenes/city.svg` | 本项目程序化绘制（占位） | 自有 | 自有 |
+| 场景缩略图：太空 | `public/assets/images/scenes/space.svg` | 本项目程序化绘制（占位） | 自有 | 自有 |
+
+> 以上 SVG 均为占位缩略图，后续按各场景实现进度替换为真实渲染截图或独立设计图。
+
+## Phase 2 水下场景：程序化资源（无外部文件）
+
+| 资源 | 实现位置 | 来源 | 许可 | 所有权 |
+|---|---|---|---|---|
+| 海床地形几何（fBm 沙丘 + 边缘抬升） | `src/scenes/underwater/terrain.ts` | 本项目代码生成 | 自有 | 自有 |
+| 焦散图案（GLSL 值噪声 ridged 变换） | `src/scenes/underwater/shaders/caustics.ts` | 本项目代码生成 | 自有 | 自有 |
+| 丁达尔光束（软边 + 噪声扰动） | `src/scenes/underwater/components/LightShafts.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 悬浮颗粒（marine snow） | `src/scenes/underwater/components/MarineSnow.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 鱼群（锥体 + InstancedMesh） | `src/scenes/underwater/components/FishSchool.tsx` | 本项目代码生成 | 自有 | 自有 |
+
+> 该阶段刻意不使用任何外部模型/贴图：一是规避许可与体积问题，二是先把「原理正确」的管线跑通。可选外部资源清单见 `docs/RESOURCES.md`。
+
+## Phase 2 其余三场景：程序化资源（无外部文件）
+
+| 资源 | 实现位置 | 来源 | 许可 | 所有权 |
+|---|---|---|---|---|
+| 自然地形几何（fBm + ridged 山脊 + 河谷下切 + 顶点色） | `src/scenes/nature/terrain.ts` | 本项目代码生成 | 自有 | 自有 |
+| 天空穹顶（渐变 + 太阳晕） | `src/scenes/nature/components/SkyDome.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 树干/树冠（实例化 + 高度加权风动） | `src/scenes/nature/components/Trees.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 草叶（交叉面片实例化 + 风动） | `src/scenes/nature/components/GrassField.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 城市街区布局（固定种子） | `src/scenes/city/layout.ts` | 本项目代码生成 | 自有 | 自有 |
+| 建筑 + 窗户图案（片元程序化） | `src/scenes/city/components/Buildings.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 道路与车道线（自发光片元） | `src/scenes/city/components/Roads.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 交通（曲线 + 实例化车体/灯条） | `src/scenes/city/components/Traffic.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 夜雨粒子 | `src/scenes/city/components/Rain.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 星场（三层球壳 Points） | `src/scenes/space/components/StarField.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 星云（fBm 片元 + 加法混合） | `src/scenes/space/components/Nebula.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 吸积盘（圆环 + 极坐标着色） | `src/scenes/space/components/AccretionDisk.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 黑洞核心与光子环 | `src/scenes/space/components/BlackHoleCore.tsx` | 本项目代码生成 | 自有 | 自有 |
+| 共享噪声函数（GLSL） | `src/engine/shaders/noise.ts` | 本项目代码生成 | 自有 | 自有 |
+
+> 与水下阶段相同的约定：先程序化跑通管线，外部资源按 `docs/RESOURCES.md` 的清单由用户采购后登记再接入。
+
+## 参考素材（不参与运行时构建）
+
+| 资源 | 路径 | 用途 | 说明 |
+|---|---|---|---|
+| 参考图 1/2 | `init/`（策划包内 2 张 PNG） | 仅设计参考 | 不打包、不提交运行时资源，仅用于视觉方向参考 |
+
+## 原则
+
+1. 任何外部模型、贴图、HDR、音频、字体，入库前必须在本文件登记来源与许可。
+2. 优先使用程序化生成（Shader / 噪声 / 参数化几何）以规避版权与体积问题。
+3. 未经登记的资源不得进入 `src/` 或 `public/`。
+
+---
+
+## 1. 待采购资源清单（如需替换程序化占位）
+
+> 分工约定：**资源获取、导入、许可登记由你执行**；我负责给出「要什么、放哪里、接到哪行代码、什么规格不会拖慢项目」。所有资源入库前必须在 `docs/RESOURCES.md` 登记来源与许可（这是 `init/` 里定下的硬约束）。
 >
  > **当前四个场景的地基都不需要任何外部资源**——全部程序化生成（自然/城市/太空同样如此）。下表是「深化到下一阶段时才需要」的可选项，你可以按兴趣与时间逐项采购。
 
@@ -16,7 +83,7 @@
 | 格式 | 颜色贴图 PNG/WebP；法线/粗糙度/金属度 PNG；模型 GLB（不要 FBX/OBJ）；HDR 用 `.hdr` |
 | 命名 | 全小写 + 连字符，如 `caustic-tile-01.png`；不用中文、空格 |
 | 许可 | 只收 CC0 / CC-BY（需署名）/ 明确允许商用的站点素材；**拿不准就不收** |
-| 登记 | 每个文件在 `docs/ASSET_CREDITS.md` 增加一行：资源 / 路径 / 来源 URL / 许可 / 作者 |
+| 登记 | 每个文件在 `docs/RESOURCES.md` 增加一行：资源 / 路径 / 来源 URL / 许可 / 作者 |
 
 ---
 
@@ -73,7 +140,7 @@
 | 放哪里 | `public/assets/models/rock-01.glb` 等 |
 | 接入点 | `src/scenes/underwater/Scene.tsx` 的 `BOULDERS.map(...)` 换成 `useGLTF` 实例化 |
 
-### R6. 中文字体（UI 优化阶段，见 `ROADMAP.md` T9）—— 优先级：中
+### R6. 中文字体（UI 优化阶段，见 `STATUS.md` T9）—— 优先级：中
 
 | 项 | 内容 |
 |---|---|
@@ -184,8 +251,8 @@
 
 1. 下载 → 按命名规则改名为 `caustic-01.png`；
 2. 放入 `public/assets/textures/`；
-3. 在 `docs/ASSET_CREDITS.md` 追加一行（来源 URL + 许可 + 作者）；
-4. 在 `docs/ROADMAP.md` 的 R2-U1（焦散纹理化）条目上标记「资源已就绪」；
+3. 在 `docs/RESOURCES.md` 追加一行（来源 URL + 许可 + 作者）；
+4. 在 `docs/STATUS.md` 的 R2-U1（焦散纹理化）条目上标记「资源已就绪」；
 5. 告诉我「R2 已就绪」，我在 `caustics.ts` 里接上采样并做视觉/性能对比；
 6. 若更换贴图：只改 `Scene.tsx` 里传给 `Seabed` 的贴图路径，不动 shader。
 

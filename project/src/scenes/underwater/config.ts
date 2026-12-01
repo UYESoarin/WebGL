@@ -45,7 +45,7 @@ export const underwaterConfig: SceneConfig = {
         { value: 'orbit', label: 'Orbit 环绕' },
         { value: 'wave', label: 'Wave 波浪' },
       ],
-      description: '确定性运动基线；School（Boids 三规则）见 docs/ROADMAP.md 的 R2-U3',
+      description: '确定性运动基线；School（Boids 三规则）见 docs/STATUS.md 的 R2-U3',
       group: '鱼群',
     },
     {

@@ -49,13 +49,11 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 | 文档 | 内容 |
 | --- | --- |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 目录职责、路由与状态机、Canvas 装配顺序、历史事故与设计修正、参数系统、质量档 |
-| [`docs/SHADERS.md`](docs/SHADERS.md) | 每个效果的「数学 → 代码锚点 → 参数 → 性能/陷阱」，面向想学/想改/答辩讲解 |
-| [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | 验收清单（全局 + 四场景 + 性能）与回退点表 |
-| [`docs/PROGRESS.md`](docs/PROGRESS.md) | 阶段总览、关键里程碑、修复记录与当前可运行状态 |
-| [`docs/RESOURCES.md`](docs/RESOURCES.md) | 外部资源获取/导入清单（由用户执行），含「程序化 vs 导入」决策指南 |
-| [`docs/ROADMAP.md`](docs/ROADMAP.md) | 需求对照、现状诊断、优化路线（R1/R2/R3）与技术债 |
-| [`docs/ASSET_CREDITS.md`](docs/ASSET_CREDITS.md) | 资源来源与许可登记 |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 目录职责与单向依赖、路由与状态机、Canvas 装配顺序、参数系统、质量档、**历史事故表**；第 8 节是**效果实现索引**（每个效果：一句话原理 + 代码位置） |
+| [`docs/STATUS.md`](docs/STATUS.md) | 阶段总览、关键里程碑、修复记录、需求对照（P0/P1/场景子系统）、剩余差距、技术债与排期 |
+| [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | 验收命令、全局 + 四场景 + 性能清单、回退点表 |
+| [`docs/RESOURCES.md`](docs/RESOURCES.md) | 资源归属与「零外部资源」说明、待采购清单（规格/放置路径/接入点）、导入步骤、模型 vs 程序化决策指南 |
+| [`docs/REVIEW_FOR_CHATGPT.md`](docs/REVIEW_FOR_CHATGPT.md) | 供外部评审的项目说明：主题、场景主体、全部已实现效果（原理 + 实现细节）、模型清单 |
 
 ## 目录结构
 
@@ -75,7 +73,7 @@ project/
 ## 已知约束
 
 - **只有一个共享 Canvas**，切场景不重建 WebGL 上下文；
-- `react` / `react-dom` 精确锁定 `19.1.10`（19.3 的 Activity 桥与 R3F 9.8.2 存在兼容问题，见 `docs/ROADMAP.md` T3）；
+- `react` / `react-dom` 精确锁定 `19.1.10`（19.3 的 Activity 桥与 R3F 9.8.2 存在兼容问题，见 `docs/STATUS.md` T3）；
 - 不使用 StrictMode（避免 dev 下双挂载导致资源提前 dispose）；
 - 后处理 `multisampling` 固定为 0（MSAA 与 Bloom 的 half-float RT 在某些驱动上产出垃圾帧缓冲）；
 - 无实时阴影贴图：用「底面接触暗化 + 顶点色 + 展台 AO」表达体积关系。

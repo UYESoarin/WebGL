@@ -150,7 +150,7 @@ void main() {
  * 着色：菲涅尔混合「深水色 ↔ 天空反射色」+ 太阳镜面 + 噪声法线扰动
  *       + 折射项（水深指数吸收）与平滑的反射/折射权重，不依赖反射 RT 也有保底观感。
  *
- * 深化（反射 RT / 折射屏采 / Gerstner 波）见 docs/ROADMAP.md 的 R2-N4。
+ * 深化（反射 RT / 折射屏采 / Gerstner 波）见 docs/STATUS.md 的 R2-N4。
  */
 export default function Water({
   amount,

@@ -14,7 +14,7 @@ import { sampleSeabedHeight } from '../terrain'
  *   - 实例化 + 每实例矩阵（旋转/缩放）天然表达枝干，且 CPU 只在挂载时算一次。
  *
  * 局限：枝干是锥体，近看仍是「棍子」；真正的珊瑚需要置换贴图或细分曲面，
- * 见 docs/ROADMAP.md R2-U4 的后续项。
+ * 见 docs/STATUS.md R2-U4 的后续项。
  */
 
 const CORAL_COUNT = 42

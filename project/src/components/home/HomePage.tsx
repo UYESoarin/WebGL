@@ -47,7 +47,7 @@ export default function HomePage() {
           <li>postprocessing（Bloom / 调色 / 暗角）</li>
         </ul>
         <p className="about-note">
-          资源来源：当前全部为程序化生成，无外部美术资产（详见 docs/ASSET_CREDITS.md）。
+          资源来源：当前全部为程序化生成，无外部美术资产（详见 docs/RESOURCES.md）。
         </p>
       </section>
 

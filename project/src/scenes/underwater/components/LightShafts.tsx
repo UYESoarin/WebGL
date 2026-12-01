@@ -61,7 +61,7 @@ void main() {
 /**
  * 丁达尔光束（体积光近似，instruction/02 §3）：用倾斜的半透明平面代替体积积分。
  * 相机的环绕视角下会看到平面「薄片感」——这是该近似的已知代价，
- * 深化方案见 docs/ROADMAP.md 的 R2-U2（屏幕空间体积光）。
+ * 深化方案见 docs/STATUS.md 的 R2-U2（屏幕空间体积光）。
  */
 export default function LightShafts({ active, intensity, surfaceY }: LightShaftsProps) {
   const geometry = useMemo(() => new THREE.PlaneGeometry(6, 30), [])

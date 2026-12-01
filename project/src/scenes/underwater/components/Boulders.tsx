@@ -11,7 +11,7 @@ import { sampleSeabedHeight } from '../terrain'
  *   2. 叠加程序化细节法线贴图（厘米级砂砾/冲刷），近看有表面质感；
  *   3. 石块底部按海床高度自动落地（而不是手调 y），避免悬空或埋进去。
  *
- * 仍是程序化占位：真正的礁岩需要雕刻模型 + 位移贴图，见 docs/ROADMAP.md R2-U4。
+ * 仍是程序化占位：真正的礁岩需要雕刻模型 + 位移贴图，见 docs/STATUS.md R2-U4。
  */
 
 interface BoulderSpec {

@@ -17,7 +17,7 @@ interface WetReflectionsProps {
  *   - 涟漪环：按世界坐标 XZ 分格做规则环，随时间向外扩散（雨滴落水的观感）；
  *   - 噪声破碎：沿路方向的亮度/横向宽度用低频噪声打碎，避免笔直的斜条；
  *   - 顶点色带暖/冷（随建筑 warm 属性），加色混合；全部合并进一个 BufferGeometry → 1 draw call。
- * 局限（见 docs/ROADMAP.md 的 R2-C3）：没有真实倒影方向变化，只适合远景俯视。
+ * 局限（见 docs/STATUS.md 的 R2-C3）：没有真实倒影方向变化，只适合远景俯视。
  */
 export default function WetReflections({ buildings, wetness, intensity }: WetReflectionsProps) {
   const materialRef = useRef<THREE.ShaderMaterial | null>(null)
