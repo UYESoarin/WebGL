@@ -7,7 +7,7 @@ interface LightShaftsProps {
   active: boolean
   /** 光束整体强度 0–2 */
   intensity: number
-  /** 水面高度（作者尺度）：光束到水面就截止，不能跑到水上 */
+  /** 水面高度（**世界坐标**，已乘过展台缩放 k）：光束到水面就截止 */
   surfaceY: number
 }
 

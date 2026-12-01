@@ -139,7 +139,9 @@ export default function UnderwaterScene({
         </mesh>
       ))}
 
-        <LightShafts active={active} intensity={values.beamIntensity} surfaceY={SURFACE_Y} />
+        {/* LightShafts 在缩放 group 内，但着色器里比较的是世界坐标 y，
+            所以这里必须传「世界空间」的水面高度 = SURFACE_Y * k */}
+        <LightShafts active={active} intensity={values.beamIntensity} surfaceY={SURFACE_Y * k} />
 
         <FishSchool
         key={`${values.fishCount}-${values.fishMode}`}
