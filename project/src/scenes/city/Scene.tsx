@@ -6,7 +6,6 @@ import Buildings from './components/Buildings'
 import Roads from './components/Roads'
 import { CITY_HALF } from './layout'
 import Traffic from './components/Traffic'
-import Rain from './components/Rain'
 import RainLines from './components/RainLines'
 import RainSplashes from './components/RainSplashes'
 import GroundFog from './components/GroundFog'
@@ -153,7 +152,9 @@ export default function CityScene({
             quality={quality}
           />
         )}
-        {show('rain') && <Rain active={active} amount={rainAmountScaled} />}
+        {show('rain') && (
+          /* 点状雨已移除：用户要求只保留世界空间雨丝（RainLines） */ null
+        )}
         {show('splash') && (
           <RainSplashes active={active} amount={rainAmountScaled} quality={quality} />
         )}

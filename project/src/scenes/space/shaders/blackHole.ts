@@ -190,7 +190,8 @@ vec3 sampleSky(vec3 dir) {
   vec2 rxz = vec2(ca * dir.x - sa * dir.z, sa * dir.x + ca * dir.z);
   vec3 rd = vec3(rxz.x, dir.y, rxz.y);
 
-  float band = exp(-pow(rd.y * 3.0, 2.0));
+  // 银河带收窄：3.0 → 4.6，避免星云铺满整个天空（用户反馈「一大片还是显灰」）
+  float band = exp(-pow(rd.y * 4.6, 2.0));
   // S4：三层星云——大尺度云气、中尺度色块、小尺度丝状细节，各层流速不同形成视差
   float cloud = fbm3(rd * 2.6 + vec3(0.0, uTime * 0.004, 0.0), 4);
   float cloud2 = fbm3(rd * 6.4 - vec3(2.7, uTime * 0.009, 1.3), 3);
@@ -205,14 +206,16 @@ vec3 sampleSky(vec3 dir) {
   vec3 nebColor = mix(mix(paletteA, paletteB, smoothstep(0.35, 0.62, hueMix)), paletteC, smoothstep(0.62, 0.85, hueMix));
   // 亮度/饱和都往上推：Reinhard 会把中低亮度压灰，所以这里先用「饱和色 × 更高系数」
   // 把颜色顶起来，再交给 tone map，暗部才不会是同一片灰。
-  vec3 saturated = mix(vec3(dot(nebColor, vec3(0.299, 0.587, 0.114))), nebColor, 1.6);
-  vec3 neb = saturated * cloud * 0.55
-    + vec3(0.72, 0.34, 0.48) * pow(cloud, 3.0) * 0.26
-    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.0) * 0.30
-    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.0) * 0.18;
-  col += neb * band * uNebula * (1.0 - dust * 0.78);
+  vec3 saturated = mix(vec3(dot(nebColor, vec3(0.299, 0.587, 0.114))), nebColor, 2.1);
+  vec3 neb = saturated * cloud * 0.44
+    + vec3(0.78, 0.30, 0.46) * pow(cloud, 3.2) * 0.30
+    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.4) * 0.26
+    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.4) * 0.14;
+  // band^2.2：只让星云贴近银河带，带外保持干净的黑，不再整片发灰
+  float bandCore = pow(band, 2.2);
+  col += neb * bandCore * uNebula * (1.0 - dust * 0.85);
 
-  col *= mix(0.55, 1.0, smoothstep(0.0, 0.5, band));
+  col *= mix(0.80, 1.0, smoothstep(0.0, 0.45, band));
   return col;
 }
 

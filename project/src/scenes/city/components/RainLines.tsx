@@ -19,7 +19,7 @@ interface RainLinesProps {
  *   - 线宽固定 1px（线宽属性在 WebGL 里不可靠），靠加法混合 + 低不透明度读成「雨幕」。
  * 线段在世界里，所以俯视/平视、近处远处都会正确透视。
  */
-const CAPACITY = 900
+const CAPACITY = 1600
 const TOP = 30
 const GROUND = 0.3
 
@@ -51,14 +51,14 @@ export default function RainLines({ active, amount }: RainLinesProps) {
       state.y[i] = GROUND + Math.random() * (TOP - GROUND)
       state.z[i] = (Math.random() * 2 - 1) * CITY_HALF
       state.speed[i] = 22 + Math.random() * 16
-      state.length[i] = 0.7 + Math.random() * 0.9
+      state.length[i] = 0.9 + Math.random() * 1.1
       state.wind[i] = 0.6 + Math.random() * 0.8
     }
 
     const material = new THREE.LineBasicMaterial({
       color: '#a8c8ff',
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.5,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       toneMapped: false,

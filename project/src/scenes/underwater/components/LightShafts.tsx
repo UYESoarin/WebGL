@@ -63,7 +63,7 @@ void main() {
  * 相机的环绕视角下会看到平面「薄片感」——这是该近似的已知代价，
  * 深化方案见 docs/ROADMAP.md 的 R2-U2（屏幕空间体积光）。
  */
-export default function LightShafts({ active, intensity }: LightShaftsProps) {
+export default function LightShafts({ active, intensity, surfaceY }: LightShaftsProps) {
   const geometry = useMemo(() => new THREE.PlaneGeometry(6, 30), [])
 
   const material = useMemo(
@@ -75,6 +75,9 @@ export default function LightShafts({ active, intensity }: LightShaftsProps) {
           uTime: { value: 0 },
           uIntensity: { value: intensity },
           uColor: { value: new THREE.Color('#c9f0ff') },
+          // 必须显式给 uSurfaceY：GLSL uniform 未赋值时是 0，
+          // 会让上面的 aboveWater 恒为 0，整束光直接消失（曾真实发生过）
+          uSurfaceY: { value: surfaceY },
         },
         transparent: true,
         depthWrite: false,
@@ -89,6 +92,10 @@ export default function LightShafts({ active, intensity }: LightShaftsProps) {
   useEffect(() => {
     material.uniforms.uIntensity.value = intensity
   }, [material, intensity])
+
+  useEffect(() => {
+    material.uniforms.uSurfaceY.value = surfaceY
+  }, [material, surfaceY])
 
   useEffect(
     () => () => {
