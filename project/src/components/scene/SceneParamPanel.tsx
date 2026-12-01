@@ -206,7 +206,7 @@ export default function SceneParamPanel({
 
               {param.type === 'slider' && (
                 <div className="param-row">
-                  <span className="param-label" title={param.description}>
+                  <span className="param-label">
                     {param.label}
                   </span>
                   <div className="param-slider-line">

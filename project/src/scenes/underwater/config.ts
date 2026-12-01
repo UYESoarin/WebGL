@@ -32,7 +32,8 @@ export const underwaterConfig: SceneConfig = {
     saturation: 0.05,
     clearColor: '#02121c',
     // 景深：展台跨度约 20，清晰带 22 让本体保持清楚、把远景浑水虚开
-    dof: { focusRange: 22, bokehScale: 1.3, targetY: 2 },
+    // 景深：水下视野近，清晰带 16，虚化更强一点营造悬浮颗粒感
+    dof: { focusRange: 16, bokehScale: 2.2, targetY: 2 },
   },
   params: [
     {
@@ -136,6 +137,28 @@ export const underwaterConfig: SceneConfig = {
       unit: ' 个',
       description: 'marine snow 数量；低画质档自动减半',
       group: '颗粒',
+    },
+    {
+      key: 'dofStrength',
+      label: '景深强度',
+      type: 'slider',
+      default: 2.2,
+      min: 0,
+      max: 4,
+      step: 0.1,
+      description: '虚化半径（bokehScale）：0 等于关闭，越大背景越糊',
+      group: '画面',
+    },
+    {
+      key: 'dofRange',
+      label: '清晰范围',
+      type: 'slider',
+      default: 16,
+      min: 6,
+      max: 48,
+      step: 1,
+      description: '以视线落点为中心保持清晰的世界距离，越小景深越明显',
+      group: '画面',
     },
   ],
 }

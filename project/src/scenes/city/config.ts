@@ -28,7 +28,8 @@ export const cityConfig: SceneConfig = {
     saturation: 0.06,
     clearColor: '#04060d',
     // 景深：楼群最高约 14，焦点抬到 y=4，清晰带 30 让街面清楚、背后夜空虚开
-    dof: { focusRange: 30, bokehScale: 1.8, targetY: 4 },
+    // 景深：清晰带 18（街面/楼脚），楼顶与夜空虚开
+    dof: { focusRange: 18, bokehScale: 3, targetY: 4 },
   },
   params: [
     {
@@ -96,6 +97,28 @@ export const cityConfig: SceneConfig = {
       step: 0.0005,
       description: 'FogExp2 密度；夜城需要一定雾才有层次',
       group: '天气',
+    },
+    {
+      key: 'dofStrength',
+      label: '景深强度',
+      type: 'slider',
+      default: 3,
+      min: 0,
+      max: 4,
+      step: 0.1,
+      description: '虚化半径（bokehScale）：0 等于关闭，越大背景越糊',
+      group: '画面',
+    },
+    {
+      key: 'dofRange',
+      label: '清晰范围',
+      type: 'slider',
+      default: 18,
+      min: 6,
+      max: 48,
+      step: 1,
+      description: '以视线落点为中心保持清晰的世界距离，越小景深越明显',
+      group: '画面',
     },
   ],
 }

@@ -55,6 +55,12 @@ export default function CameraController({
     cameraHandle.current = {
       reset: () => applyView(config.position, config.target),
       setView: (view) => applyView(view.position, view.target),
+      getTarget: (out) => {
+        const controls = controlsRef.current
+        if (!controls) return false
+        out.copy(controls.target)
+        return true
+      },
     }
     return () => {
       cameraHandle.current = null

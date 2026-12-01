@@ -57,6 +57,7 @@
 | 城市地面「消失」 | 标准材质低 roughness/高 metalness 且场景无环境贴图 → 纯黑 | 地面/道路改自管 `ShaderMaterial`（自算光照） | `ROADMAP.md` T7 |
 | 首页星球被裁成八角形 | 相机太近，球张角大于半视角 | 相机后退、fov 收窄 | `PROGRESS.md` 里程碑 |
 | 星球自转看不出动效 | 纯纬向条带绕自转轴对称 | 加云斑 + 经度调制的淡带 | `PROGRESS.md` 里程碑 |
+| 2026-12-02 | R1-6 修订 | 景深对焦改为「相机视线落点」（`cameraHandle.getTarget` → OrbitControls.target），`bokehScale` 2.2–3.0 / `focusRange` 16–20 提到肉眼可见；新增面板参数「景深强度 / 清晰范围」 |
 
 ## 四、当前可运行状态
 
@@ -66,7 +67,7 @@
 - 后处理：Bloom（低画质关闭）→ 亮度/对比/饱和 → 暗角；右下角实时 FPS / DRAW / TRI
 - 参数面板：场景页 `D` 或点「参数」，每场景 6–9 项实时生效
 - 全部为**程序化场景**，无外部贴图/模型依赖；资源替换点与导入清单见 `RESOURCES.md`
-- 构建体积：主 chunk ≈ 1.27 MB / gzip ≈ 356 kB（有 >500 kB 警告，见 `ROADMAP.md` T2）
+- 构建体积：主 chunk ≈ 1.39 MB / gzip ≈ 423 kB（有 >500 kB 警告，见 `ROADMAP.md` T2）
 
 ## 五、下一步
 

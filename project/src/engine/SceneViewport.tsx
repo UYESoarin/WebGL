@@ -80,10 +80,25 @@ export default function SceneViewport({
 
   const postFxEnabled = !fxDisabled.has('all')
 
+  // 景深的两个参数做成场景参数（参数面板可调）：
+  //   dofStrength → bokehScale（虚化半径，越大越虚）
+  //   dofRange    → focusRange（清晰带宽度，世界单位）
+  const dofBokeh = typeof params.dofStrength === 'number' ? params.dofStrength : undefined
+  const dofRangeParam = typeof params.dofRange === 'number' ? params.dofRange : undefined
+
   // 二分时按需裁剪后处理配置（不破坏原 config 对象）
   const postFxConfig = useMemo(() => {
     const base = meta.postfx
-    if (fxDisabled.size === 0) return base
+    const tuned = base.dof
+      ? {
+          ...base.dof,
+          bokehScale: dofBokeh ?? base.dof.bokehScale,
+          focusRange: dofRangeParam ?? base.dof.focusRange,
+        }
+      : undefined
+    if (fxDisabled.size === 0) {
+      return tuned ? { ...base, dof: tuned } : base
+    }
     return {
       ...base,
       bloom: fxDisabled.has('bloom') ? undefined : base.bloom,
@@ -91,9 +106,9 @@ export default function SceneViewport({
       contrast: fxDisabled.has('color') ? 0 : base.contrast,
       saturation: fxDisabled.has('color') ? 0 : base.saturation,
       vignette: fxDisabled.has('vignette') ? 0 : base.vignette,
-      dof: fxDisabled.has('dof') ? undefined : base.dof,
+      dof: fxDisabled.has('dof') ? undefined : tuned,
     }
-  }, [meta.postfx, fxDisabled])
+  }, [meta.postfx, fxDisabled, dofBokeh, dofRangeParam])
 
   return (
     <Canvas

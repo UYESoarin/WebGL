@@ -7,9 +7,11 @@ import {
   SMAA,
   Vignette,
 } from '@react-three/postprocessing'
+import { useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import type { ReactElement } from 'react'
 import * as THREE from 'three'
+import { cameraHandle } from '../camera'
 import type { Quality, ScenePostFxConfig } from '../../types/scene'
 
 interface ScenePostFxProps {
@@ -41,10 +43,17 @@ export default function ScenePostFx({
   const dofConfig = config.dof
   const dofEnabled = Boolean(dofConfig) && dof && quality !== 'low'
 
-  // 自动对焦目标：场景中心（世界原点 + targetY）。引用必须稳定，
-  // 否则每次 render 都会把 effect.target 换成新对象、丢掉平滑。
+  // 自动对焦目标：引用必须稳定（每帧原地写入），否则 effect.target 会被换成新对象。
+  // 平时的对焦参考是「相机此刻的视线落点」（OrbitControls.target）：
+  // 平移时观者看哪就焦在哪；控制器尚未挂载时退回「世界原点 + targetY」。
   const dofTargetY = dofConfig?.targetY ?? 0
   const dofTarget = useMemo(() => new THREE.Vector3(0, dofTargetY, 0), [dofTargetY])
+
+  useFrame(() => {
+    if (!dofEnabled) return
+    const handle = cameraHandle.current
+    if (!handle?.getTarget(dofTarget)) dofTarget.set(0, dofTargetY, 0)
+  })
   const bloomEnabled = Boolean(bloomConfig) && quality !== 'low'
 
   // 画质档对泛光的影响：medium 少一圈降采样、强度略收；high 维持作者设定。

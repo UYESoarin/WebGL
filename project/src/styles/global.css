@@ -11,6 +11,9 @@
   --text-dim: #9aa3b2;
   --brand: #38bdf8;
   --radius: 14px;
+  /* sticky 导航实际占位高度：首页每个 section 按「一屏减导航」排版， */
+  /* 这样滚动时场景选择整段落在下一屏，初始不与 hero 同屏。 */
+  --nav-h: 60px;
   --font-sans: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
 }
 
@@ -158,6 +161,12 @@ button {
   padding: 48px 32px 72px;
   max-width: 1080px;
   margin: 0 auto;
+  /* 独立成「一屏」：内部垂直居中，滚动到此页时才看到完整选择器 */
+  min-height: calc(100vh - var(--nav-h));
+  min-height: calc(100svh - var(--nav-h));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .section-heading {
@@ -860,7 +869,9 @@ button {
   max-width: 1180px;
   margin: 0 auto;
   padding: 88px 32px 64px;
-  min-height: 72vh;
+  /* 一屏排版：hero 只占「导航以下的一屏」，场景选择从下一屏开始 */
+  min-height: calc(100vh - var(--nav-h));
+  min-height: calc(100svh - var(--nav-h));
 }
 
 .hero-content {
@@ -1486,4 +1497,46 @@ button {
 
 *::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* ---------- 统一悬浮提示：data-tip + .tip ---------- */
+/* 原生 title 的样式/延迟因浏览器而异，且深色页面里是白底很突兀， */
+/* 这里统一成深色药丸浮层：hover / 键盘聚焦时淡入。 */
+.tip {
+  position: relative;
+}
+
+.tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  transform: translateX(-50%) translateY(-2px);
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 180, 220, 0.22);
+  background: rgba(8, 12, 20, 0.94);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 60;
+}
+
+.tip:hover::after,
+.tip:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 底部元素（性能面板 / 提示条）的浮层朝上，避免超出视口 */
+.tip-up::after {
+  top: auto;
+  bottom: calc(100% + 8px);
 }

@@ -29,7 +29,8 @@ export const natureConfig: SceneConfig = {
     contrast: 0.04,
     clearColor: '#0a1219',
     // 景深：相机距离约 31、展台跨度 26 → 清晰带 32，前后各虚一点形成移轴感
-    dof: { focusRange: 32, bokehScale: 1.8, targetY: 3 },
+    // 景深：相机距离约 31，清晰带 20 → 山体清楚、山脚与远空虚开
+    dof: { focusRange: 20, bokehScale: 2.6, targetY: 3 },
   },
   params: [
     {
@@ -135,6 +136,28 @@ export const natureConfig: SceneConfig = {
       step: 0.0005,
       description: 'FogExp2 密度；越大远景山体越淡',
       group: '大气',
+    },
+    {
+      key: 'dofStrength',
+      label: '景深强度',
+      type: 'slider',
+      default: 2.6,
+      min: 0,
+      max: 4,
+      step: 0.1,
+      description: '虚化半径（bokehScale）：0 等于关闭，越大背景越糊',
+      group: '画面',
+    },
+    {
+      key: 'dofRange',
+      label: '清晰范围',
+      type: 'slider',
+      default: 20,
+      min: 6,
+      max: 48,
+      step: 1,
+      description: '以视线落点为中心保持清晰的世界距离，越小景深越明显',
+      group: '画面',
     },
   ],
 }

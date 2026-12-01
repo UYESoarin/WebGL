@@ -76,26 +76,45 @@ export default function HUD() {
         {/* 左：返回（仅图标） + 重置视角 */}
         <div className="hud-left">
           <button
-            className="hud-btn hud-btn-icon"
+            className="hud-btn hud-btn-icon tip"
             onClick={exitToSelector}
             aria-label="返回场景列表"
-            title="返回场景列表"
+            data-tip="返回场景列表"
           >
             ←
           </button>
-          <button className="hud-btn" onClick={() => resetCamera()} title="回到初始机位（R）">
-            重置视角
+          <button
+            className="hud-btn hud-btn-icon tip"
+            onClick={() => resetCamera()}
+            aria-label="重置视角（R）"
+            data-tip="重置视角（R）"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="4.5" width="18" height="15" rx="2.2" />
+              <path d="M9.2 4.5v15" />
+              <path d="M13.4 9.6 15.8 12l-2.4 2.4" />
+            </svg>
           </button>
         </div>
 
         {/* 中：场景标题即切换入口（下拉菜单） */}
         <div className="hud-title-wrap">
           <button
-            className={`hud-title${switcherOpen ? ' open' : ''}`}
+            className={`hud-title tip${switcherOpen ? ' open' : ''}`}
             onClick={() => setSwitcherOpen((v) => !v)}
             aria-haspopup="menu"
             aria-expanded={switcherOpen}
-            title="切换场景"
+            data-tip="切换场景"
           >
             <span className="hud-title-main">{meta.title}</span>
             <span className="hud-title-sub">{meta.subtitle}</span>
@@ -131,9 +150,9 @@ export default function HUD() {
             {QUALITY_ORDER.map((q) => (
               <button
                 key={q}
-                className={`hud-quality-item${q === quality ? ' active' : ''}`}
+                className={`hud-quality-item tip${q === quality ? ' active' : ''}`}
                 onClick={() => setQuality(q)}
-                title={`画质：${QUALITY_LABEL[q]}（影响 DPR/粒子/步数/泛光）`}
+                data-tip={`画质：${QUALITY_LABEL[q]}（影响 DPR/粒子/步数/泛光）`}
               >
                 {QUALITY_LABEL[q]}
               </button>
@@ -144,7 +163,7 @@ export default function HUD() {
             onClick={() => setDebugEnabled(!debugEnabled)}
             aria-label="参数面板（D）"
             aria-pressed={debugEnabled}
-            title="参数面板（D）"
+            data-tip="参数面板（D）"
           >
             <svg
               width="18"
@@ -166,7 +185,7 @@ export default function HUD() {
       </div>
 
       {metrics && (
-        <div className="hud-perf" title="性能采样（约 2Hz）">
+        <div className="hud-perf tip tip-up" data-tip="性能采样（约 2Hz）">
           <span>{metrics.fps} FPS</span>
           <span>DRAW {metrics.drawCalls}</span>
           <span>TRI {Math.round(metrics.triangles / 1000)}k</span>
