@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parser } from '@shaderfrog/glsl-parser'
+import { checkShaderSnippets } from './check-shader-snippets.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..', 'src')
 
@@ -83,6 +84,9 @@ for (const b of blocks) {
     }
   })
 }
+
+// 注入片段检查：保留字 + 片元里 varyings 是否在本片段声明
+failed += checkShaderSnippets(files, (f) => fs.readFileSync(f, 'utf8'))
 
 console.log(`\nGLSL 完整单元 ${blocks.length} 个，问题 ${failed} 个`)
 process.exit(failed > 0 ? 1 : 0)

@@ -110,8 +110,8 @@ export default function WetReflections({ buildings, wetness, intensity }: WetRef
             float speed = 1.7 + h * 2.4;
             float dist = length(d);
             float wave = sin(dist * 22.0 - t * speed + phase);
-            float active = step(0.55, h);
-            float ring = smoothstep(0.15, 0.85, wave) * (1.0 - smoothstep(0.08, 0.34, dist)) * active;
+            float activeCell = step(0.55, h);
+            float ring = smoothstep(0.15, 0.85, wave) * (1.0 - smoothstep(0.08, 0.34, dist)) * activeCell;
             grad += normalize(d + 1e-4) * ring;
           }
           return clamp(dot(grad, grad) * 1.4, 0.0, 1.0);

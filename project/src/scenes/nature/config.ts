@@ -95,7 +95,7 @@ export const natureConfig: SceneConfig = {
       key: 'cloudHeight',
       label: '云层高度',
       type: 'slider',
-      default: 12,
+      default: 17,
       min: 8,
       max: 36,
       step: 0.5,

@@ -90,6 +90,7 @@ uniform float uCausticScale;
 uniform float uCausticIntensity;
 uniform vec3 uCausticColor;
 varying vec3 vCausticWorldPos;
+varying vec3 vCausticWorldNormal;
 
 ${NOISE_GLSL}
 ${CAUSTICS_GLSL}
@@ -99,7 +100,7 @@ ${CAUSTICS_GLSL}
   {
     float caustic = view_caustics(vCausticWorldPos.xz, uCausticTime, uCausticScale);
     // 只有朝上的面才该被水面透镜聚焦；用世界法线向上分量收紧遮罩（侧壁/礁石侧面不打光斑）
-    float upMask = clamp(normalize(vCausticWorldNormal).y, 0.0, 1.0);
+    float upMask = clamp(vCausticWorldNormal.y, 0.0, 1.0);
     upMask = upMask * upMask * upMask;
     // 距离衰减：越远焦散越模糊（真实水下散射会吃掉高频细节），这里直接降低对比度
     float dist = length(cameraPosition - vCausticWorldPos);
