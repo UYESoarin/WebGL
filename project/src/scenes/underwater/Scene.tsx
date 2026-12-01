@@ -65,7 +65,7 @@ export default function UnderwaterScene({
   )
   const values = useMemo(
     () => ({
-      fogDensity: num(params.fogDensity, 0.012),
+      fogDensity: num(params.fogDensity, 0.045),
       causticsSpeed: num(params.causticsSpeed, 0.55),
       causticsScale: num(params.causticsScale, 0.18),
       causticsIntensity: num(params.causticsIntensity, 0.1),
@@ -109,7 +109,16 @@ export default function UnderwaterScene({
     <group>
       {/* 深水渐变背景（纯色会压扁轮廓；后续换 HDR 环境光时替换这里） */}
       {/* 天空盒：高处趋天光（透过水面看到的天色），低处趋深海；远近层次靠 FogExp2 */}
-      <Backdrop top="#4f83a0" horizon="#12384f" bottom="#020c14" exponent={1.35} />
+      {/* 白天天空：天顶偏蓝、地平线浅、下方深水；太阳盘方向与主光一致 */}
+      <Backdrop
+        top="#7db4e6"
+        horizon="#d7e9f5"
+        bottom="#0b2233"
+        exponent={0.75}
+        sunDir={[0.39, 0.87, 0.3]}
+        sunColor="#fff6e0"
+        sunIntensity={1.15}
+      />
 
       {stage && <DioramaBase {...stage} silhouette={silhouette} />}
 

@@ -100,6 +100,18 @@ varying float vCrest;
 
 ${NOISE_GLSL}
 
+// 程序化天空颜色（按反射方向取样）：让水面「反射天空」随波面法线变化，
+// 而不是整片均匀加一层白 —— 均匀白正是上一版看起来像奶白色的原因。
+vec3 waterSkyColor(vec3 dir) {
+  float h = clamp(dir.y, 0.0, 1.0);
+  vec3 horizon = vec3(0.78, 0.90, 0.97);
+  vec3 zenith = vec3(0.34, 0.60, 0.88);
+  vec3 c = mix(horizon, zenith, pow(h, 0.55));
+  float sd = max(dot(dir, normalize(uSunDir)), 0.0);
+  c += vec3(1.0, 0.93, 0.80) * (pow(sd, 180.0) * 1.4 + pow(sd, 14.0) * 0.18);
+  return c;
+}
+
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float r = length(p);
@@ -138,17 +150,27 @@ void main() {
     float alpha = clamp(mix(0.80, 0.94, window) + crit * 0.3, 0.0, 1.0) * uIntensity * rimFade;
     gl_FragColor = vec4(col, alpha);
   } else {
-    // —— 水上俯视：只留极淡的波面高光，不遮挡海床
+    // —— 水上俯视：真实水面的读法 = 深水底色 + 菲涅尔天空反射 + 波面高光 + 浪尖白沫。
+    // 关键是「反射方向 R 随波面法线摆动」→ 天空取样随波峰波谷变化，水面才有层次。
     vec3 v = normalize(cameraPosition - vWorld);
-    float fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
-    float sun = pow(clamp(dot(reflect(-v, n), normalize(uSunDir)), 0.0, 1.0), 90.0);
-    // 大尺度色斑：低频噪声跨整片水面，避免「一层均匀薄膜」；波峰处偏亮、波谷偏深
-    float tonePatch = view_noise(p * 1.7 + vec2(uTime * 0.02, uTime * 0.013));
-    vec3 col = mix(uDeepColor * 0.75, uSkyColor * 0.92, 0.26 + 0.42 * fres + tonePatch * 0.24);
-    col += vec3(1.0, 0.98, 0.92) * sun * 1.1;
-    col += vec3(0.62, 0.88, 1.0) * smoothstep(0.55, 1.0, vCrest) * 0.34;
-    float alpha = (0.16 + 0.22 * fres + 0.15 * vCrest + tonePatch * 0.10) * uIntensity * rimFade;
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.44));
+    float ndv = clamp(dot(n, v), 0.0, 1.0);
+    float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+    vec3 R = reflect(-v, n);
+    vec3 skyRefl = waterSkyColor(R);
+
+    // 水柱厚度：波谷处更深、波峰处更薄（透出一点海底沙色，避免整片死蓝）
+    float trough = 1.0 - smoothstep(0.15, 0.95, vCrest);
+    float ripple2 = view_noise(vec2(p.x * 9.0 - uTime * 0.12, p.y * 7.0 + uTime * 0.08));
+    vec3 body = uDeepColor * (0.62 + 0.30 * trough) * (0.92 + 0.16 * ripple2);
+    body = mix(body, uDeepColor * 1.35, smoothstep(0.72, 1.0, vCrest) * 0.35);
+
+    vec3 col = mix(body, skyRefl, clamp(fres * 1.25 + 0.06, 0.0, 0.9));
+    // 太阳镜面：世界空间波纹尺度上的细碎闪烁，而不是一片糊白
+    col += skyRefl * pow(clamp(dot(R, normalize(uSunDir)), 0.0, 1.0), 240.0) * 2.4;
+    float foam = smoothstep(0.80, 1.0, vCrest) * (0.35 + 0.65 * ripple2);
+    col = mix(col, vec3(0.92, 0.97, 1.0), foam * 0.55);
+    float alpha = clamp(0.42 + 0.30 * fres + 0.16 * trough + foam * 0.25, 0.0, 0.94) * uIntensity * rimFade;
+    gl_FragColor = vec4(col, alpha);
   }
 }
 `

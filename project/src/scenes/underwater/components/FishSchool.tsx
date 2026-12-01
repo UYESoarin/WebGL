@@ -29,17 +29,21 @@ interface FishSeed {
 }
 
 /** 确定性伪随机（按序号哈希），保证同一 count 下鱼群分布稳定 */
-function seedFor(index: number): FishSeed {
+function seedFor(index: number, count: number): FishSeed {
   const h = Math.sin(index * 12.9898 + 78.233) * 43758.5453
   const r = (n: number) => {
     const v = Math.sin(h * (n + 1)) * 10000
     return v - Math.floor(v)
   }
+  // 分层分布（stratified）而不是纯随机：极角用黄金角保证不扎堆，
+  // 半径按序号分层，避免「全挤在中心」或「互相重叠」。
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5))
+  const t = (index + 0.5) / Math.max(count, 1)
   return {
-    phase: r(1) * Math.PI * 2,
-    radius: 5.5 + r(2) * 9.0,
-    height: (r(3) - 0.5) * 5.0,
-    scale: 0.85 + r(4) * 0.35,
+    phase: (index * goldenAngle) % (Math.PI * 2) + r(1) * 0.35,
+    radius: 4.2 + Math.sqrt(t) * 8.6 + (r(2) - 0.5) * 1.2,
+    height: (r(3) - 0.5) * 3.0,
+    scale: 0.9 + r(4) * 0.2,
     jitter: r(5),
   }
 }
@@ -47,9 +51,9 @@ function seedFor(index: number): FishSeed {
 const FORWARD = new THREE.Vector3(0, 0, 1)
 /**
  * 体型放大系数（作者尺度）：展台边长 55，单条鱼 1 单位只有 1.8% 宽度，远看是碎屑。
- * 目标比例：个体长度 ≈ 场景宽度的 1/8（用户反馈「场景尺寸与个体比例 1:8」），即 55/8 ≈ 6.9，取 6.2。
+ * 用户第二轮反馈：鱼要小、靠「数量形成的整体」取胜，环境生态才该变大。取 2.8（场景宽 5%），
  */
-const FISH_SIZE = 6.2
+const FISH_SIZE = 2.8
 /** 波浪模式沿 X 推进的总跨度（缩小到 26，让鱼群集中在中心区域） */
 const WAVE_SPAN = 40
 const VARIANT_ORDER: FishVariantId[] = ['slim', 'minnow', 'deep']
@@ -95,7 +99,7 @@ function positionAt(
  */
 export default function FishSchool({ active, count, speed, mode }: FishSchoolProps) {
   const seeds = useMemo(
-    () => Array.from({ length: Math.max(count, 1) }, (_, i) => seedFor(i)),
+    () => Array.from({ length: Math.max(count, 1) }, (_, i) => seedFor(i, count)),
     [count],
   )
   const fishTimeRef = useRef<{ value: number } | null>(null)
@@ -165,24 +169,31 @@ export default function FishSchool({ active, count, speed, mode }: FishSchoolPro
     [meshes, geometries, material],
   )
 
-  // 每个实例的「变体 + 颜色 + 缩放」只在 count 变化时算一次
+  // 每个实例的「变体 + 颜色 + 缩放」只在 count 变化时算一次。
+  // 变体名额**按分配表精确发放**（原来用哈希独立判定，会出现某个变体超出
+  // 预分配容量 → setColorAt 越界被丢弃，导致「面板 12 条、画面只有 6 条」）。
   const instanceData = useMemo(() => {
     const list: { variant: FishVariantId; color: THREE.Color; scale: number }[] = []
     const color = new THREE.Color()
-    for (let i = 0; i < Math.max(count, 1); i += 1) {
-      // 用稳定哈希决定变体，保证同一序号始终同一种鱼
-      const h = Math.abs(Math.sin(i * 91.7 + 3.1) * 10000) % 1
-      let variant: FishVariantId = 'slim'
-      const cumSlim = distribution.slim / Math.max(count, 1)
-      const cumMinnow = (distribution.slim + distribution.minnow) / Math.max(count, 1)
-      if (h > cumMinnow) variant = 'deep'
-      else if (h > cumSlim) variant = 'minnow'
-
+    const order: FishVariantId[] = []
+    for (const variant of VARIANT_ORDER) {
+      for (let i = 0; i < distribution[variant]; i += 1) order.push(variant)
+    }
+    // 确定性洗牌：同一 count 下每次进入都一致，但相邻序号不全是同一种鱼
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.abs(Math.sin(i * 91.7 + 3.1) * 10000) % (i + 1))
+      const tmp = order[i]
+      order[i] = order[j]
+      order[j] = tmp
+    }
+    for (let i = 0; i < order.length; i += 1) {
+      const variant = order[i]
       const profile = FISH_PROFILES[variant]
+      const h = Math.abs(Math.sin(i * 37.3 + 11.7) * 10000) % 1
       color.set(profile.color)
       // 同类鱼也有轻微色差与大小差，避免「复制粘贴」感
       color.offsetHSL((h - 0.5) * 0.03, (h - 0.5) * 0.06, (h - 0.5) * 0.05)
-      const focus = i === 0 && variant === 'deep' ? 1.45 : 1
+      const focus = i === 0 && variant === 'deep' ? 1.35 : 1
       list.push({ variant, color: color.clone(), scale: profile.scale * focus })
     }
     return list

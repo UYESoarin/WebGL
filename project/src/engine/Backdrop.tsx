@@ -18,12 +18,20 @@ uniform vec3 uTop;
 uniform vec3 uHorizon;
 uniform vec3 uBottom;
 uniform float uExponent;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform float uSunIntensity;
 
 void main() {
-  float h = normalize(vDir).y;
+  vec3 dir = normalize(vDir);
+  float h = dir.y;
   vec3 col = mix(uHorizon, uTop, pow(clamp(h, 0.0, 1.0), uExponent));
   // 地平线以下略暗：给「大地/深水在下方」一点体积感，避免纯色背景
   col = mix(uBottom, col, smoothstep(-0.18, 0.02, h));
+
+  // 太阳盘 + 两级光晕：给画面一个「日光从哪来」的明确线索（也解释了阴影方向）
+  float sd = max(dot(dir, normalize(uSunDir)), 0.0);
+  col += uSunColor * (pow(sd, 900.0) * 6.0 + pow(sd, 40.0) * 0.35 + pow(sd, 6.0) * 0.10) * uSunIntensity;
   gl_FragColor = vec4(col, 1.0);
 }
 `
@@ -39,6 +47,12 @@ interface BackdropProps {
   exponent?: number
   /** 半径（远小于相机远裁剪面即可） */
   radius?: number
+  /** 主光方向（用于天空里的太阳盘与光晕，与 StageLight 保持一致最自然） */
+  sunDir?: readonly [number, number, number]
+  /** 太阳颜色 */
+  sunColor?: string
+  /** 太阳强度（0 关闭） */
+  sunIntensity?: number
 }
 
 /**
@@ -54,6 +68,9 @@ export default function Backdrop({
   bottom,
   exponent = 1.6,
   radius = 420,
+  sunDir = [0.45, 0.62, 0.35],
+  sunColor = '#fff4dc',
+  sunIntensity = 1,
 }: BackdropProps) {
   const material = useMemo(
     () =>
@@ -65,13 +82,16 @@ export default function Backdrop({
           uHorizon: { value: new THREE.Color(horizon) },
           uBottom: { value: new THREE.Color(bottom) },
           uExponent: { value: exponent },
+          uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
+          uSunColor: { value: new THREE.Color(sunColor) },
+          uSunIntensity: { value: sunIntensity },
         },
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: false,
         fog: false,
       }),
-    [top, horizon, bottom, exponent],
+    [top, horizon, bottom, exponent, sunDir, sunColor, sunIntensity],
   )
 
   return (
