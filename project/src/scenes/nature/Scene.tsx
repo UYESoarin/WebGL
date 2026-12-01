@@ -110,6 +110,7 @@ export default function NatureScene({
   const fogDensity = num(params.fogDensity, 0.013)
   const cloudAmount = num(params.cloudAmount, 0.45)
   const cloudHeight = num(params.cloudHeight, 26)
+  const waterFresnel = num(params.waterFresnel, 1)
   const cloudThickness = num(params.cloudThickness, 1)
   const waterQualityParam = str(params.waterQuality, 'full')
   const waterQuality: 'off' | 'basic' | 'full' =
@@ -192,6 +193,7 @@ export default function NatureScene({
           skyHorizon={look.horizon}
           reflectionPlaneY={WATER_LEVEL * k}
           renderQuality={quality}
+          fresnelPow={waterFresnel}
         />
 
         <CloudSea

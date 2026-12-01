@@ -15,6 +15,8 @@ interface RoadsProps {
   size?: number
   /** 画质档：low 关闭平面反射 */
   quality?: Quality
+  /** 菲涅尔指数：积水倒影随视角衰减的快慢（默认 1） */
+  fresnelPow?: number
 }
 
 /**
@@ -33,6 +35,7 @@ export default function Roads({
   wetness = 1,
   size = 260,
   quality = 'high',
+  fresnelPow = 1,
 }: RoadsProps) {
   const groupRef = useRef<THREE.Group>(null)
   const uniforms = useMemo<GroundUniforms>(
@@ -44,6 +47,7 @@ export default function Roads({
       uReflection: { value: null },
       uReflMatrix: { value: new THREE.Matrix4() },
       uReflStrength: { value: 0 },
+      uFresnelPow: { value: fresnelPow },
     }),
     // uniforms 对象本身只创建一次；数值通过下面的 effect / useFrame 更新
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -62,6 +66,7 @@ export default function Roads({
         baseColor: '#20262f',
         wetness,
         neonIntensity,
+        fresnelPow,
         uniforms,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -86,6 +91,7 @@ export default function Roads({
       laneLines: true,
       wetness,
       neonIntensity,
+      fresnelPow,
       uniforms,
     })
 

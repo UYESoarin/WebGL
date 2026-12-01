@@ -55,6 +55,7 @@ export default function CityScene({
   const fogDensity = num(params.fogDensity, 0.011)
   const wetness = num(params.wetness, 1)
   const skywaySpeed = num(params.skywaySpeed, 1)
+  const reflectionFresnel = num(params.reflectionFresnel, 1)
 
   const stageHalf = stage?.halfSize ?? AUTHORED_HALF
   const k = stageHalf / AUTHORED_HALF
@@ -131,6 +132,7 @@ export default function CityScene({
             wetness={wetness}
             size={AUTHORED_HALF * 2}
             quality={quality}
+            fresnelPow={reflectionFresnel}
           />
         )}
         {show('buildings') && (

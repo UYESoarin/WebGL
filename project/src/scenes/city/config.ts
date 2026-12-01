@@ -88,6 +88,17 @@ export const cityConfig: SceneConfig = {
       group: '交通',
     },
     {
+      key: 'reflectionFresnel',
+      label: '倒影衰减指数',
+      type: 'slider',
+      default: 1,
+      min: 0.5,
+      max: 5,
+      step: 0.1,
+      description: '菲涅尔指数：越大越只有低角度才看到积水倒影；默认 1 让俯视也能看到',
+      group: '霓虹',
+    },
+    {
       key: 'fogDensity',
       label: '雾浓度',
       type: 'slider',

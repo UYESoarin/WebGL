@@ -20,6 +20,8 @@ interface WaterProps {
   skyHorizon: string
   /** 反射平面的世界 Y（= WATER_LEVEL × 展台缩放 k），用于平面反射 */
   reflectionPlaneY: number
+  /** 菲涅尔指数：越大越「只有掠射角才反射」，1 时整条河都带倒影 */
+  fresnelPow: number
   /** 渲染画质档：low 关闭平面反射 */
   renderQuality: Quality
 }
@@ -57,6 +59,7 @@ uniform vec3 uSkyTop;
 uniform vec3 uSkyHorizon;
 uniform vec3 uDeep;
 uniform vec3 uShallow;
+uniform float uFresnelPow;
 uniform sampler2D uReflection;
 uniform float uReflStrength;
 varying vec2 vUv;
@@ -97,7 +100,7 @@ void main() {
   // 观感上会变成「只有贴着水面才反射」）。F0 取 0.10：真实水是 0.02，
   // 但这里没有环境探针，抬一点让正视时也能读到水面而不是一块贴纸。
   float F0 = 0.10;
-  float fres = F0 + (1.0 - F0) * pow(1.0 - ndv, 3.0);
+  float fres = F0 + (1.0 - F0) * pow(1.0 - ndv, max(uFresnelPow, 0.05));
   vec3 skyCol = mix(uSkyHorizon, uSkyTop, clamp(reflect(-V, N).y, 0.0, 1.0));
   vec3 body = mix(uShallow, uDeep, depthT * 0.85 + h1 * 0.15);
 
@@ -159,6 +162,7 @@ export default function Water({
   skyHorizon,
   reflectionPlaneY,
   renderQuality,
+  fresnelPow,
 }: WaterProps) {
   const timeRef = useRef(0)
   const half = TERRAIN_SIZE / 2 - 1.2
@@ -224,6 +228,7 @@ export default function Water({
       uSkyHorizon: { value: new THREE.Color(skyHorizon) },
       uDeep: { value: new THREE.Color('#123c46') },
       uShallow: { value: new THREE.Color('#2f7b73') },
+      uFresnelPow: { value: fresnelPow },
       // R2-N4 平面反射（由 usePlanarReflection 每帧写入）
       uReflection: { value: null },
       uReflMatrix: { value: new THREE.Matrix4() },
@@ -241,6 +246,7 @@ export default function Water({
 
   uniforms.uSpeed.value = speed
   uniforms.uAmount.value = amount
+  uniforms.uFresnelPow.value = fresnelPow
 
   const material = useMemo(
     () =>

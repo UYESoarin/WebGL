@@ -18,6 +18,8 @@ export interface GroundUniforms {
   uReflection: { value: THREE.Texture | null }
   uReflMatrix: { value: THREE.Matrix4 }
   uReflStrength: { value: number }
+  /* 菲涅尔指数：积水倒影随视角衰减的快慢 */
+  uFresnelPow: { value: number }
 }
 
 const VERTEX = /* glsl */ `
@@ -52,6 +54,7 @@ uniform vec3 uPointA;
 uniform vec3 uPointB;
 uniform sampler2D uReflection;
 uniform float uReflStrength;
+uniform float uFresnelPow;
 varying vec4 vReflCoord;
 
 varying vec3 vWorldPos;
@@ -169,7 +172,12 @@ void main() {
     vec3 reflCol = texture2D(uReflection, reflUv).rgb;
     // 倒影比实物暗一点，并轻度染成水色，避免像「镜面贴图」
     reflCol *= vec3(0.82, 0.90, 1.0);
-    color = mix(color, reflCol, clamp(puddle, 0.0, 1.0) * uReflStrength * 0.85);
+    // 菲涅尔：视线越平（掠射）反射越强，正对地面时几乎只剩水体色。
+    // 原来只按 puddle 混合，默认俯视机位下会显得「倒影一直很淡」。
+    vec3 viewDirW = normalize(cameraPosition - vWorldPos);
+    float ndv = clamp(dot(normalW, viewDirW), 0.0, 1.0);
+    float fres = 0.10 + 0.90 * pow(1.0 - ndv, max(uFresnelPow, 0.05));
+    color = mix(color, reflCol, clamp(puddle * fres, 0.0, 1.0) * uReflStrength * 0.85);
   }
 
   gl_FragColor = vec4(color, 1.0);
@@ -182,6 +190,7 @@ export interface CreateGroundMaterialOptions {
   laneLines?: boolean
   wetness: number
   neonIntensity: number
+  fresnelPow: number
   uniforms: GroundUniforms
 }
 
@@ -190,10 +199,12 @@ export function createGroundMaterial({
   baseColor,
   wetness,
   neonIntensity,
+  fresnelPow,
   uniforms,
 }: CreateGroundMaterialOptions): THREE.ShaderMaterial {
   uniforms.uWetness.value = wetness
   uniforms.uNeon.value = neonIntensity
+  uniforms.uFresnelPow.value = fresnelPow
 
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
@@ -213,6 +224,7 @@ export function createGroundMaterial({
       uReflection: uniforms.uReflection,
       uReflMatrix: uniforms.uReflMatrix,
       uReflStrength: uniforms.uReflStrength,
+      uFresnelPow: uniforms.uFresnelPow,
       // fog: true 时 three 会调用 refreshFogUniforms 写入这四个 uniform，
       // 自定义 ShaderMaterial 必须自己提供（内置材质由 UniformsLib.fog 提供）。
       fogColor: { value: new THREE.Color('#c9dce8') },

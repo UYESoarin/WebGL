@@ -114,6 +114,17 @@ export const natureConfig: SceneConfig = {
       group: '大气',
     },
     {
+      key: 'waterFresnel',
+      label: '倒影衰减指数',
+      type: 'slider',
+      default: 1,
+      min: 0.5,
+      max: 5,
+      step: 0.1,
+      description: '菲涅尔指数：越大越只有掠射角才反射；默认 1 让整条河都带倒影',
+      group: '水体',
+    },
+    {
       key: 'waterQuality',
       label: '水面质量',
       type: 'select',
