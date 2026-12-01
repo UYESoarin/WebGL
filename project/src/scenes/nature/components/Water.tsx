@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { NOISE_GLSL } from '../../../engine/shaders/noise'
+import { usePlanarReflection } from '../../../engine/fx/usePlanarReflection'
+import type { PlanarReflectionUniforms } from '../../../engine/fx/usePlanarReflection'
+import type { Quality } from '../../../types/scene'
 import { TERRAIN_SIZE, WATER_LEVEL, riverCenter, sampleHeight } from '../terrain'
 
 interface WaterProps {
@@ -15,14 +18,20 @@ interface WaterProps {
   sunColor: string
   skyTop: string
   skyHorizon: string
+  /** 反射平面的世界 Y（= WATER_LEVEL × 展台缩放 k），用于平面反射 */
+  reflectionPlaneY: number
+  /** 渲染画质档：low 关闭平面反射 */
+  renderQuality: Quality
 }
 
 const WATER_VERTEX = /* glsl */ `
 attribute float aDepth;
+uniform mat4 uReflMatrix;
 varying vec2 vUv;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vDepth;
+varying vec4 vReflCoord;
 #include <fog_pars_vertex>
 
 void main() {
@@ -31,6 +40,7 @@ void main() {
   vNormalW = normalize(mat3(modelMatrix) * normal);
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xyz;
+  vReflCoord = uReflMatrix * world;
   vec4 mvPosition = viewMatrix * world;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -48,10 +58,13 @@ uniform vec3 uSkyTop;
 uniform vec3 uSkyHorizon;
 uniform vec3 uDeep;
 uniform vec3 uShallow;
+uniform sampler2D uReflection;
+uniform float uReflStrength;
 varying vec2 vUv;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vDepth;
+varying vec4 vReflCoord;
 #include <fog_pars_fragment>
 ${NOISE_GLSL}
 
@@ -83,6 +96,18 @@ void main() {
   vec3 skyCol = mix(uSkyHorizon, uSkyTop, clamp(reflect(-V, N).y, 0.0, 1.0));
   vec3 body = mix(uShallow, uDeep, depthT * 0.85 + h1 * 0.15);
   vec3 water = mix(body, skyCol, refl * 0.85);
+
+  // R2-N4：平面反射——把真实倒影（天空+云+山）按菲涅尔混进来。
+  // 反射纹理是半分辨率 RT，用几何法线的水平分量做一点水面扭曲。
+  if (uReflStrength > 0.001) {
+    vec2 reflUv = vReflCoord.xy / max(vReflCoord.w, 1e-4);
+    reflUv += N.xz * (0.012 + 0.02 * h2);
+    reflUv = clamp(reflUv, vec2(0.002), vec2(0.998));
+    vec3 reflCol = texture2D(uReflection, reflUv).rgb;
+    // 水体本身会吸收一部分反射能量，深水反射更暗
+    reflCol *= mix(vec3(0.72, 0.84, 0.92), vec3(0.55, 0.72, 0.80), depthT);
+    water = mix(water, reflCol, clamp(refl * 0.9 + depthT * 0.06, 0.0, 0.95) * uReflStrength);
+  }
 
   // 太阳镜面高光（Blinn-Phong 近似）
   vec3 H = normalize(normalize(uSunDir) + V);
@@ -124,6 +149,8 @@ export default function Water({
   sunColor,
   skyTop,
   skyHorizon,
+  reflectionPlaneY,
+  renderQuality,
 }: WaterProps) {
   const timeRef = useRef(0)
   const half = TERRAIN_SIZE / 2 - 1.2
@@ -190,6 +217,10 @@ export default function Water({
       uSkyHorizon: { value: new THREE.Color(skyHorizon) },
       uDeep: { value: new THREE.Color('#123c46') },
       uShallow: { value: new THREE.Color('#2f7b73') },
+      // R2-N4 平面反射（由 usePlanarReflection 每帧写入）
+      uReflection: { value: null },
+      uReflMatrix: { value: new THREE.Matrix4() },
+      uReflStrength: { value: 0 },
       // fog: true 时 three 会调用 refreshFogUniforms 写入这四个 uniform，
       // 自定义 ShaderMaterial 必须自己提供（内置材质由 UniformsLib.fog 提供）。
       fogColor: { value: new THREE.Color('#c9dce8') },
@@ -223,6 +254,16 @@ export default function Water({
       }),
     [uniforms],
   )
+
+  const waterGroupRef = useRef<THREE.Group>(null)
+
+  usePlanarReflection({
+    planeY: reflectionPlaneY,
+    quality: renderQuality,
+    hide: [waterGroupRef],
+    uniforms: uniforms as unknown as PlanarReflectionUniforms,
+    maxStrength: 0.9,
+  })
 
   useFrame((_, delta) => {
     timeRef.current += Math.min(delta, 0.1)

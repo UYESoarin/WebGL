@@ -130,6 +130,7 @@ export default function CityScene({
             neonIntensity={neonIntensity}
             wetness={wetness}
             size={AUTHORED_HALF * 2}
+            quality={quality}
           />
         )}
         {show('buildings') && (

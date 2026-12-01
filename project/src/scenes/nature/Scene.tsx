@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
-import { createNatureTerrain, TERRAIN_SIZE, sampleHeight } from './terrain'
+import { createNatureTerrain, TERRAIN_SIZE, sampleHeight, WATER_LEVEL } from './terrain'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import StageLight from '../../engine/diorama/StageLight'
 import { createDetailNormalTexture } from '../../engine/textures/detailNormal'
@@ -190,6 +190,8 @@ export default function NatureScene({
           sunColor={look.sun}
           skyTop={look.top}
           skyHorizon={look.horizon}
+          reflectionPlaneY={WATER_LEVEL * k}
+          renderQuality={quality}
         />
 
         <CloudSea

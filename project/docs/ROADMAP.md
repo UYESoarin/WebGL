@@ -113,13 +113,13 @@
 - R2-N1 地表 splat ✅（基础版 2026-12-01）：`terrainMaterial.ts` 在 `#include <color_fragment>` 后做三层噪声 splat（草/碎石/雪/岩，按坡度与高度加权），材质仍在 `Scene.tsx` 里创建。：草/土/岩/雪四层按高度+坡度+噪声混合，每层带法线与粗糙度。（M）
 - R2-N2 树剪影 ✅（2026-12-02 基础版）：`Trees.tsx` 把 `ConeGeometry(1.35,3.4,8)` 改为 12×4 段并按环绕角/高度做双层正弦位移（径向 ±18%、纵向 ±0.14），轮廓不再是完美圆；后续可换交叉面片簇。原计划：树冠由 3–5 个偏移圆锥改为「噪声剪影 + 顶点色明暗」，或换成交叉面片树（billboard 簇）。（M）
 - R2-N3 云影 ✅（基础版 2026-12-01）：同一 `terrainMaterial` 里用 `view_fbm(worldXZ*0.016 + uCloudTime*…)` 生成缓慢漂移的低频云遮罩，乘到 `diffuseColor.rgb`（暗 42%）。：云海把「云密度」投到地面（在云层 shader 之外，用一张低频遮罩乘到地形亮度）。（S）
-- R2-N4 水面反射：high 档单一 half-res planar reflection（只渲地形+天空+云），basic 维持现状。（M）
+- R2-N4 水面反射 ✅（2026-12-02）：`engine/fx/usePlanarReflection.ts` —— 每帧把相机沿水面镜像、隐藏水面自身、以半分辨率 RT 重渲一次场景，水面 shader 用投影坐标按菲涅尔采样；`quality=low`/`?refl=off`/相机在水下 时自动关闭；medium 档隔帧更新，反射渲染期间复用上一帧 shadow map。原计划：
 - R2-N5 崖壁台阶弱化 ✅（2026-12-01）：`terrain.ts` 台阶量化前先加 `wobble = (valueNoise(x*0.45,z*0.45)-0.5)*0.9`，量化后再减回，边界不再是一条直线。：台阶边界用噪声扰动 + 锐照亮边，避免「千层饼」。（S）
 
 **城市**
 - R2-C1 窗户分布 ✅（2026-12-01）：`layout.ts` 每栋楼生成 `litRatio`（0.25–0.55）与 `tone`（0–1 色温）；`Buildings.tsx` 片元 `lit = step(1.0 - ratio, hash)`，`winColor` 按 cool→neutral→warm 连续插值。（S）
 - R2-C2 立面材质分化（部分完成 2026-12-01）：`layout.ts` 按「楼高 > 14 更可能为玻璃」分配 `style`，片元里玻璃用更细密的窗格（grid ×8+）、更小窗洞、整面冷色自发光近似天光反射；实例底色分冷/暖两套。真正的低粗糙度反射需 envMap（见 T7）。（M）
-- R2-C3 湿地反射：high 档 planar reflection（半分辨率、只含建筑剪影与霓虹），low 维持反光条。（M）
+- R2-C3 湿地反射 ✅（2026-12-02）：复用 `usePlanarReflection`（平面 y=0），`groundMaterial.ts` 在积水遮罩内按法线扰动采样倒影并按 wetness/强度混合；low 档退回原有加色反光条。原计划：
 - R2-C4 体积雾/光柱 ✅（基础版 2026-12-01）：`components/GroundFog.tsx`（3 层抬升薄片 + 噪声密度 + 边缘收口）、`components/LightCones.tsx`（4 盏落地灯锥，厚度 `pow(1-|dot(N,V)|,1.6)`）。：地面雾 + 2–3 个落地灯锥的体积光。（M）
 - R2-C5 雨改屏幕空间 ✅（基础版 2026-12-01）：`components/RainScreen.tsx`（相机前 1.1 的 quad，列哈希生成雨丝，密度恒定）、`components/RainSplashes.tsx`（地面扩散环溅射）。：屏幕空间雨丝 + 地面溅射粒子，替代纯 3D 点雨。（S）
 - R2-C6 天际线纵深 ✅（2026-12-01）：新增 `city/components/Skyline.tsx`，四边内缘撒 76 栋无窗暗楼（越靠边越高），单 InstancedMesh / 1 draw call，靠场景雾融入背景；主干道走廊留空；`?solo=skyline` 可单独检查。（S）
@@ -151,7 +151,7 @@
 | T3 | `react`/`react-dom` 锁 19.1.10 | 等 R3F 修 Activity 桥（issue #3939 / PR #3943）后再评估升级 |
 | T4 | `EffectComposer` 的 `multisampling` 必须为 0 | 已在代码注释与文档记录；如需抗锯齿走 SMAA |
 | T5 | dev 下批量改多文件后 `XXX is not defined` | `rm -rf node_modules/.vite` 重启 dev（Vite 转换缓存陈旧） |
-| T6 | GLSL 只有语法/维度校验，无语义编译 | 有本地 `glslangValidator` 二进制后接入 `check:glsl` |
+| T6 | GLSL 无语义编译 | 已补 `scripts/check-shader-snippets.mjs`（保留字 + 片元 varying 声明一致性，进 `npm run check`）；仍无真正的编译器，语义错误（类型不匹配、函数签名）靠人工 + 浏览器验证 |
 | T7 | ~~无 HDR/IBL 环境贴图~~ | 已用程序化 IBL 兜底：`engine/ViewportEnvironment.tsx` 用 drei `<Environment>` + 4 块 `Lightformer` 现场烘 PMREM（`environmentIntensity 0.4`，`?env=off` 可关）；若要更真实的反射，仍建议后续接 HDR（见 `RESOURCES.md` R4） |
 | T8 | ~~无实时阴影（现用顶点色/AO 近似）~~ | 已由 R1-1 解决 |
 | T9 | 首页无滚动叙事、无交互对象说明卡片、无 3D 拾取调试 | P1 未完成项，按需补 |

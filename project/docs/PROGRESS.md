@@ -49,6 +49,7 @@
 | 12-02 | 本次 | 修两处着色器编译错误（焦散片元缺 `varying vec3 vCausticWorldNormal` → 海床整块材质失效；湿地 `float active` 用了 GLSL 保留字）；云层默认高度 12→17；新增 `scripts/check-shader-snippets.mjs`（保留字 + 片元 varying 声明一致性），并入 `npm run check` |
 | 12-02 | 本次 | 修水下丁达尔丢失（`LightShafts` 未把 `uSurfaceY` 放进 uniforms，GLSL 默认 0 使 `aboveWater` 恒 0）；太空星云收窄到银河带内（band 频率 3.0→4.6、按 band^2.2 加权、饱和度 2.1）并压低带外灰底；城市移除点状雨、雨丝容量 900→1600 并加长提亮 |
 | 12-02 | 本次 | 新增程序化 IBL（`ViewportEnvironment`，drei Environment + Lightformer，`?env=off` 可关）解决玻璃/金属/水面「无反射可采」；树冠几何加噪声剪影（R2-N2 基础版） |
+| 12-02 | 本次 | 平面反射 `usePlanarReflection`（半分辨率镜像重渲 + 投影采样）：自然水面 R2-N4、城市湿地 R2-C3；low/`?refl=off`/相机在水下 自动关闭，medium 隔帧、反射期间复用 shadow map |
 
 ## 三、修复记录（根因索引）
 

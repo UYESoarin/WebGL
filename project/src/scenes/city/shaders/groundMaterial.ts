@@ -14,12 +14,18 @@ export interface GroundUniforms {
   uTime: { value: number }
   uWetness: { value: number }
   uNeon: { value: number }
+  /* R2-C3 平面反射：由 usePlanarReflection 每帧写入 */
+  uReflection: { value: THREE.Texture | null }
+  uReflMatrix: { value: THREE.Matrix4 }
+  uReflStrength: { value: number }
 }
 
 const VERTEX = /* glsl */ `
+uniform mat4 uReflMatrix;
 varying vec3 vWorldPos;
 varying vec3 vNormalW;
 varying vec2 vUvG;
+varying vec4 vReflCoord;
 #include <fog_pars_vertex>
 
 void main() {
@@ -27,6 +33,7 @@ void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorldPos = world.xyz;
   vNormalW = normalize(mat3(modelMatrix) * normal);
+  vReflCoord = uReflMatrix * world;
   vec4 mvPosition = viewMatrix * world;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -43,6 +50,9 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uPointA;
 uniform vec3 uPointB;
+uniform sampler2D uReflection;
+uniform float uReflStrength;
+varying vec4 vReflCoord;
 
 varying vec3 vWorldPos;
 varying vec3 vNormalW;
@@ -151,6 +161,17 @@ void main() {
   // 车灯在湿路面上的反光碎闪
   color += vec3(0.55, 0.85, 1.0) * ripple * puddle * 0.12 * uNeon;
 
+  // R2-C3：平面反射（只在积水里出现，按法线扰动做一点水面扭曲）
+  if (uReflStrength > 0.001) {
+    vec2 reflUv = vReflCoord.xy / max(vReflCoord.w, 1e-4);
+    reflUv += normalW.xz * 0.05;
+    reflUv = clamp(reflUv, vec2(0.002), vec2(0.998));
+    vec3 reflCol = texture2D(uReflection, reflUv).rgb;
+    // 倒影比实物暗一点，并轻度染成水色，避免像「镜面贴图」
+    reflCol *= vec3(0.82, 0.90, 1.0);
+    color = mix(color, reflCol, clamp(puddle, 0.0, 1.0) * uReflStrength * 0.85);
+  }
+
   gl_FragColor = vec4(color, 1.0);
   #include <fog_fragment>
 }
@@ -189,6 +210,9 @@ export function createGroundMaterial({
       uSunColor: { value: new THREE.Color('#7f97bf') },
       uPointA: { value: new THREE.Vector3(0, 6, 0) },
       uPointB: { value: new THREE.Vector3(0, 4, -14) },
+      uReflection: uniforms.uReflection,
+      uReflMatrix: uniforms.uReflMatrix,
+      uReflStrength: uniforms.uReflStrength,
       // fog: true 时 three 会调用 refreshFogUniforms 写入这四个 uniform，
       // 自定义 ShaderMaterial 必须自己提供（内置材质由 UniformsLib.fog 提供）。
       fogColor: { value: new THREE.Color('#c9dce8') },
