@@ -96,7 +96,7 @@
 | R1-3 | ✅ **程序化法线 / 粗糙度**（2026-12-02） | ①`engine/textures/detailNormal.ts`：周期性格点噪声（`period` 取模 → 平铺无缝）+ 中心差分生成切空间法线，`DataTexture` 零网络请求；②地形与海床按 `TERRAIN_SIZE*0.55` / `26×26` 平铺细节法线，`normalScale 0.55/0.7`；③城市地面 shader 对涟漪高度场做有限差分，把坡度叠加到几何法线上，积水高光随涟漪抖动。粗糙度变化未单独做（并入 R2 场景精修） | 表面不再「平涂」 | ✅ 完成 |
 | R1-4 | **色调与泛光分级** ✅ | 已落地：默认阈值 0.9 / 强度 0.5 / 平滑 0.25；各场景分别调参（城市 0.5@0.9、水下 0.4@0.88、自然 0.24@0.92、太空 0.5@0.9）；`medium` 档强度 ×0.78 | 去掉糊白，保留「亮得克制」 | S |
 | R1-5 | ✅ **大气透视**（2026-12-02，`3a28243`） | ①把 `FogExp2` 真正接到两处自定义 `ShaderMaterial` 上：`nature/components/Water.tsx` 与 `city/shaders/groundMaterial.ts` 注入 `fog_pars_vertex` / `fog_vertex` / `fog_pars_fragment` / `fog_fragment`，并手写 `fogColor` / `fogDensity` / `fogNear` / `fogFar` 四个 uniform（three 对 `fog: true` 的材质每帧写这四个值，内置材质由 `UniformsLib.fog` 提供，自定义材质不补会直接抛错）；②雾浓度按展台尺度重标定：自然 `0.005 → 0.013`、城市 `0.005 → 0.011`（FogExp2 衰减为 `1-exp(-(σd)²)`，0.005 在 40 单位处只有约 4%，等于没有雾），参数面板「雾浓度」仍可自调；③其余大面（地形/楼体/底座）本就吃雾，`Backdrop` 与天空穹顶保持无雾。**与计划差异**：未做「雾色随高度/方向变化」的自定义 fog——那需要替换 `fog_fragment` 并传相机高度，本机无法开浏览器，先保证「远景确实退到雾里、层次拉开」 | 空间纵深、消除「贴纸感」 | ✅ 完成（高度/方向变体待按需补） |
-| R1-6 | **景深（微缩摄影感）** | high 档加 `DepthOfField`，焦点锁展台中心，`bokehScale 2–3`；low 关 | 立刻像「手办摄影」 | S |
+| R1-6 | ✅ **景深（微缩摄影感）**（2026-12-02） | 在 `ScenePostFx` 链首插入 `<DepthOfField>`（`postprocessing` 的深度依赖效果），**自动对焦**：`target` 锁场景中心（`Vector3(0, targetY, 0)`），postprocessing 每帧用 `calculateFocusDistance(target)` 更新 `focusDistance`，所以绕台旋转/推拉时始终对得上焦；`focusRange` 以世界单位给清晰带（水下 22 / 城市 30 / 自然 32），`bokehScale` 1.3–1.8，`resolutionScale 0.5`（半分辨率做 CoC 与散景，省一半带宽）。景深排在 Bloom 之前——先把画面按深度虚化，再让泛光拾取糊开的亮部。low 档与 `?fx=dof` 关闭。**注意**：该效果声明 `EffectAttribute.DEPTH`，composer 会自动创建深度纹理；这也是为什么 `multisampling` 必须保持 0（MSAA 缓冲与深度纹理不兼容），与 §7.2 的白屏根因是同一约束 | 立刻像「手办摄影」 | ✅ 完成 |
 | R1-7 | **画质 UI 入口** ✅ | 已落地：HUD 右上「低/中/高」分段控件 + `Q` 键循环切换（影响 DPR、粒子/鱼群数量、Raymarch 步数、泛光） | 兑现 P1 需求 | S |
 | R1-8 | ✅ **SMAA 抗锯齿**（2026-12-02） | `@react-three/postprocessing` 的 `<SMAA/>` 接在调色链最后（形态学抗锯齿必须作用于最终颜色）；medium/high 启用，low 关闭；`?fx=smaa` 可单独关闭用于排查。因 composer 的 MSAA 通道在本机不可用（见 `ARCHITECTURE.md` §7.2），几何边缘此前是硬锯齿 | 边缘干净、不糊 | ✅ 完成 |
 
@@ -164,7 +164,7 @@
 1. ✅ **R1-4 泛光/色调 + R1-7 画质 UI + R1-1 阴影**：已完成，画面「立起来」。
 2. **R1-2 接触阴影/AO ✅ + R1-3 程序化法线 + R1-8 SMAA**：补齐材质落地感。
 3. **R2 各场景按截图优先级**：城市（窗户/反射）→ 水下（焦散/光束）→ 自然（地表/树）→ 太空（盘面湍流），约 5–6 天。
-4. **R1-6 景深（可选）+ R1-2b SSAO（实验）+ R2 残余细节**：摄影感收尾，约 1–2 天。
+4. **R1-2b SSAO（实验）+ R2 场景精修**：R1 通用地基已全部收口，进入场景级精修。
 5. **R3**：视时间余量决定。
 
 每批完成后：`npm run check` + `vite build` + 用户截图确认 + `docs/PROGRESS.md` 记一行里程碑。

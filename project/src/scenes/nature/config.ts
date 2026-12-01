@@ -28,6 +28,8 @@ export const natureConfig: SceneConfig = {
     vignette: 0.18,
     contrast: 0.04,
     clearColor: '#0a1219',
+    // 景深：相机距离约 31、展台跨度 26 → 清晰带 32，前后各虚一点形成移轴感
+    dof: { focusRange: 32, bokehScale: 1.8, targetY: 3 },
   },
   params: [
     {

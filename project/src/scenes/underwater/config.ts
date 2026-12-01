@@ -31,6 +31,8 @@ export const underwaterConfig: SceneConfig = {
     vignette: 0.24,
     saturation: 0.05,
     clearColor: '#02121c',
+    // 景深：展台跨度约 20，清晰带 22 让本体保持清楚、把远景浑水虚开
+    dof: { focusRange: 22, bokehScale: 1.3, targetY: 2 },
   },
   params: [
     {

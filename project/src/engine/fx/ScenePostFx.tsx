@@ -1,12 +1,15 @@
 import {
   Bloom,
   BrightnessContrast,
+  DepthOfField,
   EffectComposer,
   HueSaturation,
   SMAA,
   Vignette,
 } from '@react-three/postprocessing'
+import { useMemo } from 'react'
 import type { ReactElement } from 'react'
+import * as THREE from 'three'
 import type { Quality, ScenePostFxConfig } from '../../types/scene'
 
 interface ScenePostFxProps {
@@ -14,6 +17,8 @@ interface ScenePostFxProps {
   quality: Quality
   /** 关掉 SMAA（排查用：?fx=smaa） */
   smaa?: boolean
+  /** 关掉景深（排查用：?fx=dof） */
+  dof?: boolean
 }
 
 /**
@@ -26,8 +31,20 @@ interface ScenePostFxProps {
  * 低画质档直接关闭 Bloom（最贵的一步，需要多次降采样 + 模糊），
  * 但保留暗角与色彩调整（几乎零成本）。
  */
-export default function ScenePostFx({ config, quality, smaa = true }: ScenePostFxProps) {
+export default function ScenePostFx({
+  config,
+  quality,
+  smaa = true,
+  dof = true,
+}: ScenePostFxProps) {
   const bloomConfig = config.bloom
+  const dofConfig = config.dof
+  const dofEnabled = Boolean(dofConfig) && dof && quality !== 'low'
+
+  // 自动对焦目标：场景中心（世界原点 + targetY）。引用必须稳定，
+  // 否则每次 render 都会把 effect.target 换成新对象、丢掉平滑。
+  const dofTargetY = dofConfig?.targetY ?? 0
+  const dofTarget = useMemo(() => new THREE.Vector3(0, dofTargetY, 0), [dofTargetY])
   const bloomEnabled = Boolean(bloomConfig) && quality !== 'low'
 
   // 画质档对泛光的影响：medium 少一圈降采样、强度略收；high 维持作者设定。
@@ -36,6 +53,21 @@ export default function ScenePostFx({ config, quality, smaa = true }: ScenePostF
   const bloomScale = quality === 'medium' ? 0.78 : 1
 
   const effects: ReactElement[] = []
+
+  // 景深放最前：先把画面按深度虚化，再让 Bloom 去拾取「糊开的亮部」。
+  // 反过来会先用泛光抹亮、再虚化，高光会显得像一块糊掉的塑料。
+  if (dofEnabled && dofConfig) {
+    effects.push(
+      <DepthOfField
+        key="dof"
+        // 自动对焦：postprocessing 每帧用「相机 → target」的距离更新 focusDistance
+        target={dofTarget}
+        focusRange={dofConfig.focusRange ?? 26}
+        bokehScale={dofConfig.bokehScale ?? 1.6}
+        resolutionScale={0.5}
+      />,
+    )
+  }
 
   if (bloomEnabled && bloomConfig) {
     effects.push(

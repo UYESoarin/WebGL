@@ -66,13 +66,14 @@ export default function SceneViewport({
   //   ?fx=vignette       只关闭暗角
   //   ?fx=msaa           只关闭多重采样
   //   ?fx=smaa           只关闭 SMAA 抗锯齿
+  //   ?fx=dof            只关闭景深
   // 可组合，如 ?fx=bloom,msaa。正式使用时可保留（无副作用）。
   const fxDisabled = useMemo(() => {
     const raw = new URLSearchParams(window.location.search).get('fx')
     if (!raw) return new Set<string>()
     const parts = raw.split(',').map((s) => s.trim()).filter(Boolean)
     if (parts.includes('off') || parts.includes('all')) {
-      return new Set(['all', 'bloom', 'color', 'vignette', 'msaa', 'smaa'])
+      return new Set(['all', 'bloom', 'color', 'vignette', 'msaa', 'smaa', 'dof'])
     }
     return new Set(parts)
   }, [])
@@ -90,6 +91,7 @@ export default function SceneViewport({
       contrast: fxDisabled.has('color') ? 0 : base.contrast,
       saturation: fxDisabled.has('color') ? 0 : base.saturation,
       vignette: fxDisabled.has('vignette') ? 0 : base.vignette,
+      dof: fxDisabled.has('dof') ? undefined : base.dof,
     }
   }, [meta.postfx, fxDisabled])
 
@@ -123,6 +125,7 @@ export default function SceneViewport({
           config={postFxConfig}
           quality={quality}
           smaa={!fxDisabled.has('smaa')}
+          dof={!fxDisabled.has('dof')}
         />
       )}
     </Canvas>

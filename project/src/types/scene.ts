@@ -76,6 +76,22 @@ export interface ScenePostFxConfig {
   saturation?: number
   /** 画布清屏色（场景不铺满时可见，例如太空） */
   clearColor?: string
+  /**
+   * 景深（微缩景观的「移轴感」）：只有展台那种有纵深、有背景的场景才开。
+   *
+   * 焦平面自动对准 `targetY` 处的世界原点——相机绕展台转动、推拉时，
+   * postprocessing 每帧用「相机到 target 的距离」更新 `focusDistance`，
+   * 所以观者永远对得上焦。`focusRange` 是以世界单位计的清晰带宽度：
+   * 太小会把展台本体也虚掉，太大则景深不明显。
+   */
+  dof?: {
+    /** 清晰带宽度（世界单位），默认 26 */
+    focusRange?: number
+    /** 弥散圆强度，越大越虚，默认 1.6 */
+    bokehScale?: number
+    /** 焦平面世界坐标 Y，默认 0（=展台顶面上方一点） */
+    targetY?: number
+  }
 }
 
 /** 运行时性能采样（HUD 显示 + 后续画质自适应） */

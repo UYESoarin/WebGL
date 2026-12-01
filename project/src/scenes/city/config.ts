@@ -27,6 +27,8 @@ export const cityConfig: SceneConfig = {
     vignette: 0.28,
     saturation: 0.06,
     clearColor: '#04060d',
+    // 景深：楼群最高约 14，焦点抬到 y=4，清晰带 30 让街面清楚、背后夜空虚开
+    dof: { focusRange: 30, bokehScale: 1.8, targetY: 4 },
   },
   params: [
     {
