@@ -93,15 +93,28 @@ void main() {
   float depthT = smoothstep(0.03, 1.15, depth);
 
   // 菲涅尔：视线越平，反射天空越多，水体越「亮」
-  float fres = pow(1.0 - ndv, 5.0);
-  // 基础反射抬到 0.16：纯菲涅尔在俯视角下几乎为 0，倒影只在贴水面时才出现，
-  // 观感上不像「水」而像「透明贴纸」。抬高底值后用菲涅尔继续加强掠射角。
-  float refl = clamp(fres * 0.85 + 0.16, 0.0, 0.95);
+  // 菲涅尔用 Schlick 近似，指数取 3（水的物理值约 5，但 5 次方在中低角度几乎是 0，
+  // 观感上会变成「只有贴着水面才反射」）。F0 取 0.10：真实水是 0.02，
+  // 但这里没有环境探针，抬一点让正视时也能读到水面而不是一块贴纸。
+  const float F0 = 0.10;
+  const float fres = F0 + (1.0 - F0) * pow(1.0 - ndv, 3.0);
   vec3 skyCol = mix(uSkyHorizon, uSkyTop, clamp(reflect(-V, N).y, 0.0, 1.0));
   vec3 body = mix(uShallow, uDeep, depthT * 0.85 + h1 * 0.15);
-  vec3 water = mix(body, skyCol, refl * 0.85);
 
-  // R2-N4：平面反射——把真实倒影（天空+云+山）按菲涅尔混进来。
+  // 折射项：水下的地形会透过透明面显示（alpha 混合），这里补的是「穿过水体后
+  // 被吸收掉的天空色」——按水深做 Beer–Lambert 式的指数吸收，浅水偏亮、深水偏暗。
+  float absorb = exp(-depthT * 2.2);
+  vec3 refractCol = mix(body, skyCol * mix(vec3(0.55, 0.72, 0.72), vec3(1.0), absorb), absorb * 0.55 + 0.10);
+  // 折射法线扰动：让「透过水面看到的景象」也随波轻微扭动，而不是完全静止
+  refractCol *= 1.0 + (h2 - 0.5) * 0.12;
+
+  // 反射/折射之间用平滑权重过渡：掠射角→镜面反射，正视→折射。
+  // 用 smoothstep 形状而不是线性，避免在某个角度附近出现「突然变亮/变暗」的突变。
+  float reflW = clamp(fres, 0.0, 0.95);
+  float reflBlend = smoothstep(0.05, 0.95, reflW);
+  vec3 water = mix(refractCol, skyCol, reflBlend * 0.55);
+
+  // R2-N4：平面反射——真实倒影（天空+云+山）按同一套权重混进来。
   // 反射纹理是半分辨率 RT，用几何法线的水平分量做一点水面扭曲。
   if (uReflStrength > 0.001) {
     vec2 reflUv = vReflCoord.xy / max(vReflCoord.w, 1e-4);
@@ -110,7 +123,7 @@ void main() {
     vec3 reflCol = texture2D(uReflection, reflUv).rgb;
     // 水体本身会吸收一部分反射能量，深水反射更暗
     reflCol *= mix(vec3(0.72, 0.84, 0.92), vec3(0.55, 0.72, 0.80), depthT);
-    water = mix(water, reflCol, clamp(refl + depthT * 0.05, 0.0, 0.95) * uReflStrength);
+    water = mix(water, reflCol, reflBlend * uReflStrength);
   }
 
   // 太阳镜面高光（Blinn-Phong 近似）
@@ -120,7 +133,7 @@ void main() {
 
   // 浅水透明、深水不透明：岸边自然淡出，地形不会「穿过」水面裸露。
   // 泡沫已按反馈移除——它在本尺度下更像「一层白边」，反而破坏水体质感。
-  float alpha = clamp(mix(0.20, 0.94, depthT) * uAmount + refl * 0.10, 0.0, 1.0);
+  float alpha = clamp(mix(0.20, 0.94, depthT) * uAmount + reflBlend * 0.10, 0.0, 1.0);
   gl_FragColor = vec4(water, alpha);
   #include <fog_fragment>
 }
