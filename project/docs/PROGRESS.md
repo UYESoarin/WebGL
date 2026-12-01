@@ -48,6 +48,7 @@
 | 12-02 | 本次 | 二轮观感修复：水下水面改用 uv 采样消除条纹、海床起伏 amplitude 0.55→1.9、光束在水面截止；自然云海双面可见（底面单独着色）、河道改为固定水面 + 顶点水深渐变、河床压平；城市移除远景天际线；太空光子环默认半径 1.2、星云提亮提饱和 |
 | 12-02 | 本次 | 修两处着色器编译错误（焦散片元缺 `varying vec3 vCausticWorldNormal` → 海床整块材质失效；湿地 `float active` 用了 GLSL 保留字）；云层默认高度 12→17；新增 `scripts/check-shader-snippets.mjs`（保留字 + 片元 varying 声明一致性），并入 `npm run check` |
 | 12-02 | 本次 | 修水下丁达尔丢失（`LightShafts` 未把 `uSurfaceY` 放进 uniforms，GLSL 默认 0 使 `aboveWater` 恒 0）；太空星云收窄到银河带内（band 频率 3.0→4.6、按 band^2.2 加权、饱和度 2.1）并压低带外灰底；城市移除点状雨、雨丝容量 900→1600 并加长提亮 |
+| 12-02 | 本次 | 新增程序化 IBL（`ViewportEnvironment`，drei Environment + Lightformer，`?env=off` 可关）解决玻璃/金属/水面「无反射可采」；树冠几何加噪声剪影（R2-N2 基础版） |
 
 ## 三、修复记录（根因索引）
 

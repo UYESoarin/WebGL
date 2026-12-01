@@ -37,8 +37,32 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#4b3a2c', roughness: 0.95 })
 
     // 树冠：三层锥体堆叠（base 在 y=0，便于风动按高度加权）
-    const canopyGeometry = new THREE.ConeGeometry(1.35, 3.4, 8)
+    const canopyGeometry = new THREE.ConeGeometry(1.35, 3.4, 12, 4)
     canopyGeometry.translate(0, 1.7, 0)
+    // R2-N2：把规则圆锥改造成「有剪影变化」的树冠——
+    // 按环绕角与高度做两层正弦扰动，径向缩放 + 轻微纵向起伏，
+    // 轮廓不再是一圈完美圆，远看能读出针叶树的锯齿感。
+    {
+      const pos = canopyGeometry.attributes.position as THREE.BufferAttribute
+      for (let vi = 0; vi < pos.count; vi += 1) {
+        const x = pos.getX(vi)
+        const y = pos.getY(vi)
+        const z = pos.getZ(vi)
+        const ang = Math.atan2(z, x)
+        // 越靠近树冠中部扰动越强，尖端与底部收敛
+        const band = Math.max(0, 1 - Math.abs(y - 1.7) / 1.9)
+        const n = Math.sin(ang * 3.1 + y * 1.7) * 0.5 + Math.sin(ang * 5.7 - y * 2.3) * 0.3
+        const r = Math.hypot(x, z)
+        if (r > 1e-3) {
+          const k = 1 + n * 0.18 * band
+          pos.setX(vi, x * k)
+          pos.setZ(vi, z * k)
+        }
+        pos.setY(vi, y + Math.sin(ang * 4.3 + 1.7) * 0.14 * band)
+      }
+      pos.needsUpdate = true
+      canopyGeometry.computeVertexNormals()
+    }
     const canopyMaterial = new THREE.MeshStandardMaterial({
       color: '#3f6b35',
       roughness: 0.85,

@@ -6,6 +6,7 @@ import { sceneRegistry } from '../app/sceneRegistry'
 import CameraController from './CameraController'
 import MetricsProbe from './MetricsProbe'
 import ScenePostFx from './fx/ScenePostFx'
+import ViewportEnvironment from './ViewportEnvironment'
 import type {
   Quality,
   SceneId,
@@ -52,6 +53,8 @@ export default function SceneViewport({
   onMetrics,
 }: SceneViewportProps) {
   const meta = sceneRegistry[sceneId]
+  // 调试开关：?env=off 关掉程序化 IBL（环境反射会整体抬高材质亮度）
+  const envDisabled = new URLSearchParams(window.location.search).get('env') === 'off'
 
   // dpr 分档：低画质渲染分辨率降低，换取帧率稳定
   const dpr = useMemo<[number, number]>(
@@ -122,6 +125,8 @@ export default function SceneViewport({
         gl.setClearColor(new THREE.Color(meta.postfx.clearColor ?? '#05070c'), 1)
       }}
     >
+      {/* ?env=off 可关闭程序化 IBL，用于判断「材质变亮/发灰」是否来自环境反射 */}
+      {!envDisabled && <ViewportEnvironment quality={quality} />}
       <CameraController config={meta.camera} stageRadius={meta.stage?.halfSize ?? 20} />
       <MetricsProbe onMetrics={onMetrics} />
       {SceneComponent && (

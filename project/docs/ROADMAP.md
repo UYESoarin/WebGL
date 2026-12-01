@@ -111,7 +111,7 @@
 
 **自然**
 - R2-N1 地表 splat ✅（基础版 2026-12-01）：`terrainMaterial.ts` 在 `#include <color_fragment>` 后做三层噪声 splat（草/碎石/雪/岩，按坡度与高度加权），材质仍在 `Scene.tsx` 里创建。：草/土/岩/雪四层按高度+坡度+噪声混合，每层带法线与粗糙度。（M）
-- R2-N2 树剪影：树冠由 3–5 个偏移圆锥改为「噪声剪影 + 顶点色明暗」，或换成交叉面片树（billboard 簇）。（M）
+- R2-N2 树剪影 ✅（2026-12-02 基础版）：`Trees.tsx` 把 `ConeGeometry(1.35,3.4,8)` 改为 12×4 段并按环绕角/高度做双层正弦位移（径向 ±18%、纵向 ±0.14），轮廓不再是完美圆；后续可换交叉面片簇。原计划：树冠由 3–5 个偏移圆锥改为「噪声剪影 + 顶点色明暗」，或换成交叉面片树（billboard 簇）。（M）
 - R2-N3 云影 ✅（基础版 2026-12-01）：同一 `terrainMaterial` 里用 `view_fbm(worldXZ*0.016 + uCloudTime*…)` 生成缓慢漂移的低频云遮罩，乘到 `diffuseColor.rgb`（暗 42%）。：云海把「云密度」投到地面（在云层 shader 之外，用一张低频遮罩乘到地形亮度）。（S）
 - R2-N4 水面反射：high 档单一 half-res planar reflection（只渲地形+天空+云），basic 维持现状。（M）
 - R2-N5 崖壁台阶弱化 ✅（2026-12-01）：`terrain.ts` 台阶量化前先加 `wobble = (valueNoise(x*0.45,z*0.45)-0.5)*0.9`，量化后再减回，边界不再是一条直线。：台阶边界用噪声扰动 + 锐照亮边，避免「千层饼」。（S）
@@ -152,7 +152,7 @@
 | T4 | `EffectComposer` 的 `multisampling` 必须为 0 | 已在代码注释与文档记录；如需抗锯齿走 SMAA |
 | T5 | dev 下批量改多文件后 `XXX is not defined` | `rm -rf node_modules/.vite` 重启 dev（Vite 转换缓存陈旧） |
 | T6 | GLSL 只有语法/维度校验，无语义编译 | 有本地 `glslangValidator` 二进制后接入 `check:glsl` |
-| T7 | 无 HDR/IBL 环境贴图 | 作为 R1-3/R2 的一部分：先用程序化渐变 env（`Environment`+`Lightformer`），后续再接 HDR 资源（见 `RESOURCES.md`） |
+| T7 | ~~无 HDR/IBL 环境贴图~~ | 已用程序化 IBL 兜底：`engine/ViewportEnvironment.tsx` 用 drei `<Environment>` + 4 块 `Lightformer` 现场烘 PMREM（`environmentIntensity 0.4`，`?env=off` 可关）；若要更真实的反射，仍建议后续接 HDR（见 `RESOURCES.md` R4） |
 | T8 | ~~无实时阴影（现用顶点色/AO 近似）~~ | 已由 R1-1 解决 |
 | T9 | 首页无滚动叙事、无交互对象说明卡片、无 3D 拾取调试 | P1 未完成项，按需补 |
 | T10 | `docs/effects/*.md` 的深化方案已并入本文 R2 | 原文件已删除，历史内容见 git |
