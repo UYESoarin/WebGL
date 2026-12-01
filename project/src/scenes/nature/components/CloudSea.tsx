@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CLOUDSEA_FRAGMENT, CLOUDSEA_VERTEX } from '../shaders/sky'
 
@@ -77,21 +77,30 @@ function CloudLayer({
         fragmentShader: CLOUDSEA_FRAGMENT,
         transparent: true,
         depthWrite: false,
-        side: THREE.DoubleSide,
+        // 云海是一层「俯视才合理」的面：从下方看到的是背面，
+        // 会变成一条横贯画面的灰带（相机被推到云层下方时尤其明显）。
+        side: THREE.FrontSide,
         fog: false,
       }),
     [uniforms],
   )
 
+  const meshRef = useRef<THREE.Mesh>(null)
+  const camera = useThree((state) => state.camera)
+
   useFrame((_, delta) => {
     timeRef.current += Math.min(delta, 0.1)
     uniforms.uTime.value = timeRef.current
+    // 相机沉到云层以下时直接隐藏这一层：云层是从上方俯视的景观，
+    // 从背面看只会是一条没有意义的灰带。
+    if (meshRef.current) meshRef.current.visible = camera.position.y > height + 0.6
   })
 
   const geometry = useMemo(() => new THREE.PlaneGeometry(size, size), [size])
 
   return (
     <mesh
+      ref={meshRef}
       geometry={geometry}
       material={material}
       rotation={[-Math.PI / 2, 0, 0]}
