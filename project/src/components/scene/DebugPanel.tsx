@@ -9,6 +9,9 @@ interface DebugInfo {
   metrics: string
   camera: string
   webgl: string
+  bandTop: string
+  bandRect: string
+  layout: string
 }
 
 declare global {
@@ -34,8 +37,27 @@ function collect(): DebugInfo {
   const m = window.__viewMetrics
   const cam = window.__viewCamera
 
+  // 顶部灰带排查：取视口最上方 3px 处的元素，看它是不是 DOM 层
+  const band = document.elementFromPoint(window.innerWidth / 2, 3)
+  const bandRect = band
+    ? (() => {
+        const r = band.getBoundingClientRect()
+        return `${band.tagName}.${band.className} rect=${r.left.toFixed(0)},${r.top.toFixed(0)},${r.width.toFixed(0)}x${r.height.toFixed(0)} bg=${getComputedStyle(band).backgroundColor}`
+      })()
+    : 'none'
+  const root = document.getElementById('root')
+  const layoutOf = (el: Element | null) => {
+    if (!el) return 'null'
+    const r = el.getBoundingClientRect()
+    return `${r.left.toFixed(0)},${r.top.toFixed(0)},${r.width.toFixed(0)}x${r.height.toFixed(0)}`
+  }
+
   return {
     query: window.location.search || '(none)',
+    bandTop: band ? `${band.tagName}.${band.className}` : 'none',
+    bandRect,
+    layout: `dpr=${window.devicePixelRatio} html=${layoutOf(document.documentElement)} body=${layoutOf(document.body)} root=${layoutOf(root)} viewer=${layoutOf(viewer)}`,
+
     topElement: center ? `${center.tagName}.${center.className}` : 'none',
     canvas: canvas ? `${canvas.width}×${canvas.height} css ${canvas.clientWidth}×${canvas.clientHeight}` : 'none',
     canvasStyle: canvas
@@ -71,6 +93,9 @@ export default function DebugPanel() {
     <div className="scene-debug-panel">
       <div>query: {info.query}</div>
       <div>top: {info.topElement}</div>
+      <div>band@y3: {info.bandTop}</div>
+      <div>band: {info.bandRect}</div>
+      <div>layout: {info.layout}</div>
       <div>canvas: {info.canvas}</div>
       <div>canvas: {info.canvasStyle}</div>
       <div>viewer: {info.viewerStyle}</div>

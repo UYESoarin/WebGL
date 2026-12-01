@@ -96,10 +96,9 @@ export default function HUD() {
             </svg>
           </button>
           <button
-            className="hud-btn hud-btn-icon tip"
+            className="hud-btn hud-btn-icon"
             onClick={() => resetCamera()}
             aria-label="重置视角（R）"
-            data-tip="重置视角（R）"
           >
             <svg
               width="26"
@@ -127,10 +126,8 @@ export default function HUD() {
             onClick={() => setSwitcherOpen((v) => !v)}
             aria-haspopup="menu"
             aria-expanded={switcherOpen}
-            data-tip="切换场景"
           >
             <span className="hud-title-main">{meta.title}</span>
-            <span className="hud-title-sub">{meta.subtitle}</span>
             <span className="hud-title-caret" aria-hidden="true">
               <svg
                 width="14"
@@ -178,7 +175,6 @@ export default function HUD() {
                 key={q}
                 className={`hud-quality-item tip${q === quality ? ' active' : ''}`}
                 onClick={() => setQuality(q)}
-                data-tip={`画质：${QUALITY_LABEL[q]}（影响 DPR/粒子/步数/泛光）`}
               >
                 {QUALITY_LABEL[q]}
               </button>
