@@ -76,10 +76,9 @@ export default function HUD() {
         {/* 左：返回（仅图标） + 重置视角 */}
         <div className="hud-left">
           <button
-            className="hud-btn hud-btn-icon tip"
+            className="hud-btn hud-btn-icon"
             onClick={exitToSelector}
             aria-label="返回场景列表"
-            data-tip="返回场景列表"
           >
             <svg
               width="26"
@@ -116,7 +115,7 @@ export default function HUD() {
         {/* 中：场景标题即切换入口（下拉菜单） */}
         <div className="hud-title-wrap">
           <button
-            className={`hud-title tip${switcherOpen ? ' open' : ''}`}
+            className={`hud-title${switcherOpen ? ' open' : ''}`}
             onClick={() => setSwitcherOpen((v) => !v)}
             aria-haspopup="menu"
             aria-expanded={switcherOpen}
@@ -166,7 +165,7 @@ export default function HUD() {
             {QUALITY_ORDER.map((q) => (
               <button
                 key={q}
-                className={`hud-quality-item tip${q === quality ? ' active' : ''}`}
+                className={`hud-quality-item${q === quality ? ' active' : ''}`}
                 onClick={() => setQuality(q)}
               >
                 {QUALITY_LABEL[q]}
@@ -178,7 +177,6 @@ export default function HUD() {
             onClick={() => setDebugEnabled(!debugEnabled)}
             aria-label="参数面板（D）"
             aria-pressed={debugEnabled}
-            data-tip="参数面板（D）"
           >
             <svg
               width="26"
@@ -197,7 +195,7 @@ export default function HUD() {
       </div>
 
       {metrics && (
-        <div className="hud-perf tip tip-up" data-tip="性能采样（约 2Hz）">
+        <div className="hud-perf">
           <span>{metrics.fps} FPS</span>
           <span>DRAW {metrics.drawCalls}</span>
           <span>TRI {Math.round(metrics.triangles / 1000)}k</span>

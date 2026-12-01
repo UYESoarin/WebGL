@@ -1,8 +1,20 @@
+import { useEffect } from 'react'
 import Navbar from './Navbar'
 import SceneSelector from './SceneSelector'
 import HeroPlanet from './HeroPlanet'
 
 export default function HomePage() {
+  // 从场景页「返回」时地址为 /#explore，挂载后滚到场景选择区块；
+  // 直接访问首页（无 hash）则停在 hero 首屏。
+  useEffect(() => {
+    const hash = window.location.hash.replace('#', '')
+    if (!hash) return
+    const target = document.getElementById(hash)
+    if (target) {
+      requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }))
+    }
+  }, [])
+
   const scrollToExplore = () => {
     document.getElementById('explore')?.scrollIntoView({ behavior: 'smooth' })
   }

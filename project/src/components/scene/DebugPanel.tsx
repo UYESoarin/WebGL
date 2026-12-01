@@ -11,6 +11,7 @@ interface DebugInfo {
   webgl: string
   bandTop: string
   bandRect: string
+  bandStack: string
   layout: string
 }
 
@@ -55,6 +56,10 @@ function collect(): DebugInfo {
   return {
     query: window.location.search || '(none)',
     bandTop: band ? `${band.tagName}.${band.className}` : 'none',
+    bandStack: document
+      .elementsFromPoint(window.innerWidth / 2, 3)
+      .map((el) => `${el.tagName}.${String(el.className).split(' ')[0]}`)
+      .join(' > '),
     bandRect,
     layout: `dpr=${window.devicePixelRatio} html=${layoutOf(document.documentElement)} body=${layoutOf(document.body)} root=${layoutOf(root)} viewer=${layoutOf(viewer)}`,
 
@@ -95,6 +100,7 @@ export default function DebugPanel() {
       <div>top: {info.topElement}</div>
       <div>band@y3: {info.bandTop}</div>
       <div>band: {info.bandRect}</div>
+      <div>stack@y3: {info.bandStack}</div>
       <div>layout: {info.layout}</div>
       <div>canvas: {info.canvas}</div>
       <div>canvas: {info.canvasStyle}</div>
