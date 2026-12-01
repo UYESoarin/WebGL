@@ -189,3 +189,5 @@
 | [`REBUILD_PLAN.md`](./REBUILD_PLAN.md) | 依据外部评审意见制定的**质量重建阶段计划**：美术目标、V0–V4 阶段、占位资产规范、每阶段验收 |
 | [`assets/ASSET_REGISTER.md`](./assets/ASSET_REGISTER.md) | 资产登记：占位件（程序化）与正式资产（外部）的规格、替换点、导入流程与许可要求 |
 | [`REVIEW_FOR_CHATGPT.md`](./REVIEW_FOR_CHATGPT.md) | 对外评审材料：主题、场景主体、全部已实现效果（原理 + 实现细节）、模型清单、重构问题 |
+
+| 2026-12-02 | 本轮 | V1-U 第三轮：个体:场景 1:8 校准、海面加色斑与不透明度、7 项参数按尺度重标定 | REBUILD_PLAN |

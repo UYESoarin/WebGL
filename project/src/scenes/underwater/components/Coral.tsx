@@ -23,6 +23,8 @@ import {
  *   - 每丛之间用拒绝采样保证最小间距，形成「群落 + 空隙」。
  */
 
+/** 生态件整体放大：与鱼群同比例（个体 ≈ 1/8 场景），否则珊瑚只是地面碎屑 */
+const ECO_SCALE = 2.0
 const BASE_BRANCH_CLUSTERS = 12
 const BASE_MASSIVE_CLUSTERS = 9
 /** 海床基准高度（terrain.ts baseHeight） */
@@ -114,7 +116,7 @@ function buildBranchInstances(clusters: ClusterSpec[]): InstanceData[] {
 
   for (const cluster of clusters) {
     segments.length = 0
-    buildBranchSegments(rand, 0.55 + rand() * 0.75, segments)
+    buildBranchSegments(rand, (0.55 + rand() * 0.75) * ECO_SCALE, segments)
     if (segments.length === 0) continue
 
     const baseColor = new THREE.Color(
@@ -156,7 +158,7 @@ function buildMassiveInstances(clusters: ClusterSpec[]): InstanceData[] {
   const color = new THREE.Color()
 
   for (const cluster of clusters) {
-    const radius = 0.55 + cluster.scale * 0.6
+    const radius = (0.55 + cluster.scale * 0.6) * 1.9
     // 矮墩：横向放大、纵向压扁，贴地
     scale.set(radius, radius * (0.55 + rand() * 0.25), radius * (0.85 + rand() * 0.3))
     quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), cluster.yaw)

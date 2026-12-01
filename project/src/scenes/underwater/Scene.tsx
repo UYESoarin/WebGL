@@ -65,16 +65,16 @@ export default function UnderwaterScene({
   )
   const values = useMemo(
     () => ({
-      fogDensity: num(params.fogDensity, 0.008),
+      fogDensity: num(params.fogDensity, 0.012),
       causticsSpeed: num(params.causticsSpeed, 0.55),
-      causticsScale: num(params.causticsScale, 0.2),
-      causticsIntensity: num(params.causticsIntensity, 0.5),
-      beamIntensity: num(params.beamIntensity, 1),
+      causticsScale: num(params.causticsScale, 0.18),
+      causticsIntensity: num(params.causticsIntensity, 0.1),
+      beamIntensity: num(params.beamIntensity, 0.9),
       waveHeight: num(params.waveHeight, 1.3),
       waveSpeed: num(params.waveSpeed, 1),
-      particleCount: num(params.particleCount, 320),
-      fishCount: num(params.fishCount, 56),
-      fishSpeed: num(params.fishSpeed, 1),
+      particleCount: num(params.particleCount, 160),
+      fishCount: num(params.fishCount, 12),
+      fishSpeed: num(params.fishSpeed, 0.8),
       fishMode: (params.fishMode === 'wave' ? 'wave' : 'orbit') as FishMode,
       coralAmount: num(params.coralAmount, 0.6),
       seagrassAmount: num(params.seagrassAmount, 0.7),

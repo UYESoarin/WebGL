@@ -142,11 +142,13 @@ void main() {
     vec3 v = normalize(cameraPosition - vWorld);
     float fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
     float sun = pow(clamp(dot(reflect(-v, n), normalize(uSunDir)), 0.0, 1.0), 90.0);
-    vec3 col = mix(uDeepColor * 0.55, uSkyColor * 0.8, 0.35 + 0.4 * fres);
-    col += vec3(1.0, 0.98, 0.92) * sun * 0.9;
-    col += vec3(0.6, 0.86, 1.0) * smoothstep(0.6, 1.0, vCrest) * 0.22;
-    float alpha = (0.06 + 0.16 * fres + 0.12 * vCrest) * uIntensity * rimFade;
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.26));
+    // 大尺度色斑：低频噪声跨整片水面，避免「一层均匀薄膜」；波峰处偏亮、波谷偏深
+    float tonePatch = view_noise(p * 1.7 + vec2(uTime * 0.02, uTime * 0.013));
+    vec3 col = mix(uDeepColor * 0.75, uSkyColor * 0.92, 0.26 + 0.42 * fres + tonePatch * 0.24);
+    col += vec3(1.0, 0.98, 0.92) * sun * 1.1;
+    col += vec3(0.62, 0.88, 1.0) * smoothstep(0.55, 1.0, vCrest) * 0.34;
+    float alpha = (0.16 + 0.22 * fres + 0.15 * vCrest + tonePatch * 0.10) * uIntensity * rimFade;
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.44));
   }
 }
 `

@@ -19,7 +19,7 @@ import { sampleSeabedHeight } from '../terrain'
 
 const CLUMPS = 12
 const BLADES_PER_CLUMP = 18
-const BLADE_HEIGHT = 1.05
+const BLADE_HEIGHT = 2.6
 const BLADE_SEGMENTS = 4
 
 interface ClumpBlade {
@@ -55,7 +55,7 @@ function createBladeGeometry(): THREE.BufferGeometry {
     const y = t * BLADE_HEIGHT
     // 轻微「S」形弯曲，让叶片不是直板
     const bend = Math.sin(t * Math.PI * 0.9) * 0.09
-    const halfWidth = THREE.MathUtils.lerp(0.055, 0.004, t)
+    const halfWidth = THREE.MathUtils.lerp(0.13, 0.012, t)
 
     positions.push(-halfWidth + bend, y, 0, halfWidth + bend, y, 0)
     normals.push(0, 0, 1, 0, 0, 1)
