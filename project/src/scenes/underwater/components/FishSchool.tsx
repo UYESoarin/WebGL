@@ -54,8 +54,13 @@ const FORWARD = new THREE.Vector3(0, 0, 1)
  * 用户第二轮反馈：鱼要小、靠「数量形成的整体」取胜，环境生态才该变大。取 2.8（场景宽 5%），
  */
 const FISH_SIZE = 2.8
-/** 波浪模式沿 X 推进的总跨度（缩小到 26，让鱼群集中在中心区域） */
-const WAVE_SPAN = 40
+/**
+ * 波浪模式的推进跨度（作者尺度）。海床边长 SEABED_SIZE=55，半宽 27.5；
+ * 取 34（±17）意味着**回绕（生成/销毁）发生在展台内部**，而不是在边界外突然出现。
+ */
+const WAVE_SPAN = 34
+/** 波浪模式侧向车道半宽：越窄队形越紧凑，像一条鱼汛队列 */
+const WAVE_LANE_HALF = 3.4
 const VARIANT_ORDER: FishVariantId[] = ['slim', 'minnow', 'deep']
 
 /** 时刻 t 时第 i 条鱼的位置（纯函数，便于求导得到朝向） */
@@ -67,24 +72,26 @@ function positionAt(
   out: THREE.Vector3,
 ): THREE.Vector3 {
   if (mode === 'orbit') {
-    // 沿礁体环绕：半径/高度带一点个体差异，形成松散队形而不是一条线
+    // 沿礁体环绕：整体抬高到中上层水体（用户反馈「鱼群调高高度」），
+    // 个体高度差保留一点，避免排成一条线。
     const angular = 0.19 * speed * (0.8 + seed.jitter * 0.5)
     const theta = seed.phase + t * angular
     out.set(
       Math.cos(theta) * seed.radius,
-      -0.6 + seed.height * 0.7 + Math.sin(t * 0.8 + seed.phase * 2) * 1.1,
+      2.2 + seed.height * 1.1 + Math.sin(t * 0.8 + seed.phase * 2) * 1.3,
       Math.sin(theta) * seed.radius,
     )
     return out
   }
 
-  // wave：沿 +X 推进，y 起伏 + z 侧向摆动
+  // wave：沿 +X 推进的「鱼汛队列」——侧向车道收窄、高度差压缩，整体抬高；
+  // 回绕点落在 ±WAVE_SPAN/2 = ±17（< 海床半宽 27.5），生成/销毁都在展台内。
   const travel = seed.phase * WAVE_SPAN + t * speed * 3.4
   const x = ((travel % WAVE_SPAN) + WAVE_SPAN) % WAVE_SPAN - WAVE_SPAN / 2
   out.set(
     x,
-    -0.8 + Math.sin(x * 0.35 + t * 1.15 + seed.phase) * 0.9 + seed.height * 0.5,
-    -4 + Math.sin(seed.phase * 5.1) * 9 + Math.cos(t * 0.5 + seed.phase) * 1.6,
+    2.6 + Math.sin(x * 0.30 + t * 1.15 + seed.phase) * 1.15 + seed.height * 0.55,
+    Math.sin(seed.phase * 5.1) * WAVE_LANE_HALF + Math.cos(t * 0.5 + seed.phase) * 0.8,
   )
   return out
 }

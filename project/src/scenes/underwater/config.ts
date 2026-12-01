@@ -47,7 +47,7 @@ export const underwaterConfig: SceneConfig = {
         { value: 'orbit', label: 'Orbit 环绕' },
         { value: 'wave', label: 'Wave 波浪' },
       ],
-      description: '确定性运动基线；School（Boids 三规则）见 docs/STATUS.md 的 R2-U3',
+      description: 'Orbit=绕礁体环形巡游；Wave=沿 X 推进的鱼汛队列（回绕点在海床内，队形紧凑、整体抬高）',
       group: '鱼群',
     },
     {
