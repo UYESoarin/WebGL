@@ -14,6 +14,7 @@ import Bubbles from './components/Bubbles'
 import Coral from './components/Coral'
 import Seagrass from './components/Seagrass'
 import Boulders from './components/Boulders'
+import GodRays from './components/GodRays'
 
 /** 水面高度（作者尺度）：光束从上方打下来，水面在光束上三分之一处 */
 const SURFACE_Y = 14
@@ -96,6 +97,12 @@ export default function UnderwaterScene({
   const particleCount =
     quality === 'low' ? Math.round(values.particleCount * 0.5) : values.particleCount
 
+  // R2-U2：屏幕空间体积光束需要额外一遍场景深度渲染，默认关闭，用 ?god=1 预览
+  const godRaysEnabled =
+    quality !== 'low' &&
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).has('god')
+
   return (
     <group>
       {/* 深水渐变背景（纯色会压扁轮廓；后续换 HDR 环境光时替换这里） */}
@@ -157,6 +164,13 @@ export default function UnderwaterScene({
           count={quality === 'low' ? 26 : 54}
           surfaceY={SURFACE_Y}
           radius={AUTHORED_HALF * 0.72}
+        />
+
+        {/* R2-U2：屏幕空间体积光束（?god=1 开启）；与实体 LightShafts 叠加，近景仍由实体平面提供 */}
+        <GodRays
+          enabled={active && godRaysEnabled}
+          direction={[9, 20, 7]}
+          intensity={0.55 * values.beamIntensity}
         />
       </group>
     </group>
