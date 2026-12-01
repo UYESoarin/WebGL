@@ -11,6 +11,9 @@ import MarineSnow from './components/MarineSnow'
 import FishSchool, { type FishMode } from './components/FishSchool'
 import WaterSurface from './components/WaterSurface'
 import Bubbles from './components/Bubbles'
+import Coral from './components/Coral'
+import Seagrass from './components/Seagrass'
+import Boulders from './components/Boulders'
 
 /** 水面高度（作者尺度）：光束从上方打下来，水面在光束上三分之一处 */
 const SURFACE_Y = 14
@@ -23,14 +26,6 @@ function num(value: unknown, fallback: number): number {
   const n = Number(value)
   return Number.isFinite(n) ? n : fallback
 }
-
-/** 岩块摆位：[x, y, z, 半径, 缩放Y] */
-const BOULDERS: readonly [number, number, number, number, number][] = [
-  [-6.5, -2.2, -4, 1.6, 0.7],
-  [7.2, -2.4, -7, 2.2, 0.6],
-  [1.5, -2.0, -14, 2.8, 0.55],
-  [-10.5, -2.6, 3, 1.9, 0.65],
-]
 
 /**
  * 水下场景 —— Phase 2 地基版。
@@ -78,6 +73,8 @@ export default function UnderwaterScene({
       fishCount: num(params.fishCount, 48),
       fishSpeed: num(params.fishSpeed, 1),
       fishMode: (params.fishMode === 'wave' ? 'wave' : 'orbit') as FishMode,
+      coralAmount: num(params.coralAmount, 0.6),
+      seagrassAmount: num(params.seagrassAmount, 0.7),
     }),
     [params],
   )
@@ -126,18 +123,13 @@ export default function UnderwaterScene({
           size={seabedSize}
         />
 
-      {/* 岩块：给海床提供前中远景的剪影层次（占位，后续可换为更精细模型） */}
-      {BOULDERS.map(([x, y, z, r, scaleY], i) => (
-        <mesh key={i} position={[x, y, z]} scale={[r, r * scaleY, r]} castShadow>
-          <icosahedronGeometry args={[1, 1]} />
-          <meshStandardMaterial
-            color="#20505f"
-            roughness={0.85}
-            metalness={0.05}
-            flatShading
-          />
-        </mesh>
-      ))}
+      {/* R2-U4：礁岩（置换几何 + 细节法线）、珊瑚丛（分形分支实例化）、海草（风动条带） */}
+      <Boulders active={active} quality={quality} />
+      <Coral amount={values.coralAmount} active={active} />
+      <Seagrass
+        amount={quality === 'low' ? values.seagrassAmount * 0.55 : values.seagrassAmount}
+        active={active}
+      />
 
         {/* LightShafts 在缩放 group 内，但着色器里比较的是世界坐标 y，
             所以这里必须传「世界空间」的水面高度 = SURFACE_Y * k */}
