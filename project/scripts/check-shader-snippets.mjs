@@ -1,10 +1,10 @@
 // 追加检查：GLSL 保留字 + 注入片段中的 varyings 声明一致性
-// 背景：两次真实事故都发生在这里——(1) `float active = ...`（active 是保留字）直接编译失败；
+// 现实事故：`float active = ...`、`float patch = ...`（patch 是 GLSL 4.x 细分关键字）都曾直接编译失败——(1) `float active = ...`（active 是保留字）直接编译失败；
 // (2) 片元注入用到 vCausticWorldNormal 但只在顶点注入里声明了 varying，整块材质编译失败 → 网格消失。
 import fs from 'node:fs'
 
 const RESERVED = new Set([
-  'active','asm','buffer','cast','class','common','coherent','default','double','enum','extern',
+  'active','asm','buffer','cast','class','common','coherent','patch','sample','subroutine','default','double','enum','extern',
   'external','filter','fixed','goto','half','hvec2','hvec3','hvec4','inline','input','interface',
   'long','namespace','noinline','output','partition','patch','public','readonly','resource',
   'restrict','sample','shared','short','sizeof','static','subroutine','superp','switch','template',
