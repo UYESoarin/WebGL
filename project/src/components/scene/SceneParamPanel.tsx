@@ -226,7 +226,7 @@ export default function SceneParamPanel({
               {param.type === 'slider' && (
                 <div className="param-row">
                   <span
-                    className="param-label param-label-tip"
+                    className="param-label"
                     onPointerEnter={(e) => param.description && showHint(e, param.description)}
                     onPointerLeave={hideHint}
                   >
@@ -258,7 +258,7 @@ export default function SceneParamPanel({
               {param.type === 'toggle' && (
                 <div className="param-row">
                   <span
-                    className="param-label param-label-tip"
+                    className="param-label"
                     onPointerEnter={(e) => param.description && showHint(e, param.description)}
                     onPointerLeave={hideHint}
                   >
@@ -277,7 +277,7 @@ export default function SceneParamPanel({
               {param.type === 'select' && (
                 <div className="param-row">
                   <span
-                    className="param-label param-label-tip"
+                    className="param-label"
                     onPointerEnter={(e) => param.description && showHint(e, param.description)}
                     onPointerLeave={hideHint}
                   >
@@ -302,9 +302,6 @@ export default function SceneParamPanel({
         })}
       </div>
 
-      <footer className="param-panel-foot">
-        <span>D 关闭 · R 重置视角</span>
-      </footer>
 
       {hint &&
         createPortal(

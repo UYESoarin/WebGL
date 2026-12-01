@@ -786,11 +786,6 @@ button {
   cursor: help;
 }
 
-/* 说明已收进悬浮卡片：虚线下划线给出「可悬浮」的affordance */
-.param-label-tip {
-  border-bottom: 1px dashed rgba(120, 180, 220, 0.34);
-  padding-bottom: 1px;
-}
 
 .param-row input[type='range'] {
   width: 100%;
@@ -1201,14 +1196,6 @@ button {
   background: #eaf7ff;
 }
 
-.param-panel-foot {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(120, 180, 220, 0.16);
-  color: #5f7f94;
-  font-size: 10px;
-  text-align: right;
-}
 
 @media (max-width: 900px) {
   .hero {
@@ -1442,7 +1429,6 @@ button {
 .param-panel .param-label,
 .param-panel .param-select,
 .param-panel .param-panel-empty,
-.param-panel .param-panel-foot,
 .param-panel .param-panel-head {
   text-align: left;
 }

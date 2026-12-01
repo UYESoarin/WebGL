@@ -90,12 +90,12 @@ export default function HUD() {
             data-tip="重置视角（R）"
           >
             <svg
-              width="20"
-              height="20"
+              width="24"
+              height="24"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="1.9"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
@@ -180,16 +180,16 @@ export default function HUD() {
             data-tip="参数面板（D）"
           >
             <svg
-              width="20"
-              height="20"
+              width="24"
+              height="24"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2.6"
+              strokeWidth="2.4"
               strokeLinecap="round"
               aria-hidden="true"
             >
-              <path d="M4 7.5h16M4 12h16M4 16.5h12" />
+              <path d="M4 7.5h16M4 12h16M4 16.5h16" />
             </svg>
           </button>
         </div>
