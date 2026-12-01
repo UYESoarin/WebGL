@@ -12,7 +12,7 @@ interface SkywayProps {
 
 const RIBBON_WIDTH = 2.2
 const SAMPLES = 220
-const VEHICLES = 18
+const VEHICLES = 6
 
 /** 空中环线：在展台上方绕主城区一圈（作者尺度坐标，外层 group 负责缩放）。 */
 function createSkywayCurve(): THREE.CatmullRomCurve3 {
@@ -118,7 +118,7 @@ export default function Skyway({ active, speed, intensity, quality }: SkywayProp
     return { geometry, material }
   }, [curve])
 
-  const vehicleCount = quality === 'low' ? 8 : VEHICLES
+  const vehicleCount = quality === 'low' ? 3 : VEHICLES
 
   const vehicles = useMemo(() => {
     const geometry = new THREE.BoxGeometry(0.34, 0.12, 0.85)

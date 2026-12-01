@@ -70,8 +70,8 @@ export default function UnderwaterScene({
       causticsScale: num(params.causticsScale, 0.32),
       causticsIntensity: num(params.causticsIntensity, 0.8),
       beamIntensity: num(params.beamIntensity, 1),
-      particleCount: num(params.particleCount, 600),
-      fishCount: num(params.fishCount, 48),
+      particleCount: num(params.particleCount, 320),
+      fishCount: num(params.fishCount, 28),
       fishSpeed: num(params.fishSpeed, 1),
       fishMode: (params.fishMode === 'wave' ? 'wave' : 'orbit') as FishMode,
       coralAmount: num(params.coralAmount, 0.6),
@@ -161,7 +161,7 @@ export default function UnderwaterScene({
         />
         <Bubbles
           active={active}
-          count={quality === 'low' ? 26 : 54}
+          count={quality === 'low' ? 16 : 30}
           surfaceY={SURFACE_Y}
           radius={AUTHORED_HALF * 0.72}
         />

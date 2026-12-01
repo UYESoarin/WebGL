@@ -6,7 +6,7 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const natureConfig: SceneConfig = {
   camera: {
-    position: [21, 23, 21],
+    position: [18, 19, 18],
     target: [0, -1, 0],
     minDistance: 6,
     maxDistance: 70,
@@ -14,7 +14,7 @@ export const natureConfig: SceneConfig = {
     maxPolarAngle: 1.45,
   },
   stage: {
-    halfSize: 13,
+    halfSize: 11,
     surfaceY: 0,
     groundThickness: 2.4,
     pedestalHeight: 3.4,

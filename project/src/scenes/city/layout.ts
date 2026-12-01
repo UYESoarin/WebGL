@@ -65,22 +65,23 @@ export function createCityLayout(seed = 51): CityLayout {
   const rand = mulberry32(seed)
   const buildings: CityBuilding[] = []
 
-  const blockDepths = [10, 14, 11, 16, 12]
+  // 缩略化：街区更少更大，让少数典型建筑成为视觉主体
+  const blockDepths = [24, 28, 22]
   let z = -AVENUE_LENGTH / 2
 
   while (z < AVENUE_LENGTH / 2) {
     const blockDepth = blockDepths[Math.floor(rand() * blockDepths.length)]
     for (const side of [-1, 1]) {
       let cursor = AVENUE_HALF + 1.5
-      // 每个街区沿深度方向排 2–3 栋
-      const count = 2 + Math.floor(rand() * 2)
+      // 缩略化：每个街区只留 1–2 栋（前排典型）
+      const count = 1 + (rand() < 0.35 ? 1 : 0)
       for (let i = 0; i < count; i += 1) {
-        const width = 4 + rand() * 4.5
-        const depth = 4 + rand() * 4.5
+        const width = 6.5 + rand() * 4.5
+        const depth = 6.5 + rand() * 4.5
         const centerZ = z + blockDepth / 2 + (rand() - 0.5) * 2
         // 越靠近大道与中心，楼越高
         const central = 1 - Math.min(1, Math.abs(centerZ) / (AVENUE_LENGTH / 2))
-        const height = 7 + rand() * 14 + central * central * 24 + (rand() > 0.9 ? 14 : 0)
+        const height = 11 + rand() * 13 + central * central * 26 + (rand() > 0.88 ? 12 : 0)
         const bx = side * (cursor + width / 2)
         if (!fitsSlab(bx, centerZ, width, depth)) {
           cursor += width + 1.2
@@ -105,7 +106,7 @@ export function createCityLayout(seed = 51): CityLayout {
         cursor += width + 1.2
       }
       // 街区后排再做一排稍矮的
-      const backCount = 2
+      const backCount = 1
       for (let i = 0; i < backCount; i += 1) {
         const width = 4 + rand() * 5
         const depth = 4 + rand() * 5

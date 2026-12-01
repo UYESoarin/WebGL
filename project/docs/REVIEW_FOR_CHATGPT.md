@@ -161,21 +161,21 @@
 | --- | --- | --- | --- | --- |
 | 水下 | 海床 | `PlaneGeometry` 128×128 顶点位移 + 圆形裁剪 | ≈32k tris | 1 mesh / 1 call |
 | 水下 | 礁岩 | `IcosahedronGeometry(1,3)` + 噪声径向置换 | 5×1280 tris | 5 mesh / 1 call（共享材质） |
-| 水下 | 珊瑚 | 6 边锥枝干递归分形 | 42 丛 ≈ 500 段 | 1 InstancedMesh / 1 call |
-| 水下 | 海草叶 | 4 段三角条带（16 顶点） | 26 丛 × 18 ≈ 470 叶 | 1 InstancedMesh / 1 call |
-| 水下 | 鱼 | `OctahedronGeometry(0.5,0)` 压扁 | 8 tris | 48（可调） / 1 call |
-| 水下 | 海雪 / 气泡 | `Points` | 600 / 54 点 | 1 call each |
+| 水下 | 珊瑚 | 6 边锥枝干递归分形 | 16 丛 ≈ 180 段 | 1 InstancedMesh / 1 call |
+| 水下 | 海草叶 | 4 段三角条带（16 顶点） | 12 丛 × 18 ≈ 216 叶 | 1 InstancedMesh / 1 call |
+| 水下 | 鱼 | `OctahedronGeometry(0.5,0)` 压扁 | 8 tris | 28（可调） / 1 call |
+| 水下 | 海雪 / 气泡 | `Points` | 320 / 30 点 | 1 call each |
 | 水下 | 光束 | `PlaneGeometry(6,30)` | 7 片 | 7 call（或合并为 1） |
 | 自然 | 地形 | `PlaneGeometry` 方格 + 顶点色 + AO | ≈56k tris | 1 / 1 |
-| 自然 | 树（树干+树冠） | `CylinderGeometry` + 3 层 `ConeGeometry(…,12,4)` 剪影位移 | 260 tris × 300 | 2 InstancedMesh / 2 call |
-| 自然 | 草叶 | 交叉双四边形 | 8 tris × 6500 | 1 / 1 |
-| 自然 | 岩石 / 灌木 | `IcosahedronGeometry` | 80 / 20 tris | 220 / 380，2 call |
+| 自然 | 树（树干+树冠） | `CylinderGeometry` + 3 层 `ConeGeometry(…,12,4)` 剪影位移 | 260 tris × 60 | 2 InstancedMesh / 2 call |
+| 自然 | 草叶 | 交叉双四边形 | 8 tris × 11000 | 1 / 1 |
+| 自然 | 岩石 / 灌木 | `IcosahedronGeometry` | 80 / 20 tris | 48 / 80，2 call |
 | 自然 | 水面 | 160 段条带 | ≈1.3k tris | 1 / 1 |
 | 自然 | 云海 / 云团 | 3 个水平面 + 34 billboard | 6 tris each | 4 call |
 | 自然 | 天空 | 倒置球（或全屏） | 数百 tris | 1 / 1 |
-| 城市 | 建筑主体/圆柱/斜顶/冠带/屋顶 | Box / Cylinder / 四棱台 / Box | ≈66 栋 | 5 InstancedMesh / 5 call |
+| 城市 | 建筑主体/圆柱/斜顶/冠带/屋顶 | Box / Cylinder / 四棱台 / Box | ≈18 栋（缩略化后） | 5 InstancedMesh / 5 call |
 | 城市 | 地面 / 道路 | Plane（2 张） | 2 tris each | 2 / 2 |
-| 城市 | 车 / 飞车 | Box + 灯条 Box | 36 + 18 | 4 call |
+| 城市 | 车 / 飞车 | Box + 灯条 Box | 10 + 6 | 4 call |
 | 城市 | 路灯 | Cylinder + Sphere | 2 InstancedMesh | 2 call |
 | 城市 | 招牌 | `PlaneGeometry` + CanvasTexture | 4 组 | 4 call |
 | 城市 | 环线 | 自建 ribbon 220 段 | ≈1.8k tris | 1 / 1 |

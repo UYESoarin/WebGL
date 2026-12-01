@@ -16,7 +16,7 @@ interface RocksProps {
  * 这样「同一片地形」在不同高度上读起来才有层次。
  */
 export default function Rocks({ density, colored = true }: RocksProps) {
-  const BASE_COUNT = 220
+  const BASE_COUNT = 48
   const half = TERRAIN_SIZE / 2
 
   const mesh = useMemo(() => {

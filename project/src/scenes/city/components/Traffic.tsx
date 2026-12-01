@@ -9,7 +9,7 @@ interface TrafficProps {
   count: number
 }
 
-const VEHICLE_COUNT = 26
+const VEHICLE_COUNT = 10
 /** 车道长度跟着街区半径走：写死 76 会让车开出展览台 */
 const LANE_END = CITY_HALF - 1.5
 

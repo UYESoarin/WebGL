@@ -8,7 +8,7 @@ import type { SceneConfig } from '../../types/scene'
 export const underwaterConfig: SceneConfig = {
   camera: {
     // 手办视角：俯 20°、方位 35°，距离约 2.6 × halfSize，整件展品刚好铺满画面高度
-    position: [15, 12, 15],
+    position: [13, 10.5, 13],
     target: [0, -1.2, 0],
     minDistance: 5,
     maxDistance: 60,
@@ -16,7 +16,7 @@ export const underwaterConfig: SceneConfig = {
     maxPolarAngle: 1.5,
   },
   stage: {
-    halfSize: 10,
+    halfSize: 8.5,
     // 海底基准面：作者尺度 −3.4 × 缩放 0.3636
     surfaceY: -1.24,
     groundThickness: 2,
@@ -52,7 +52,7 @@ export const underwaterConfig: SceneConfig = {
       key: 'fishCount',
       label: '鱼群数量',
       type: 'slider',
-      default: 48,
+      default: 28,
       min: 0,
       max: 160,
       step: 4,
@@ -154,7 +154,7 @@ export const underwaterConfig: SceneConfig = {
       key: 'particleCount',
       label: '悬浮颗粒',
       type: 'slider',
-      default: 600,
+      default: 320,
       min: 0,
       max: 1600,
       step: 100,

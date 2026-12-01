@@ -13,7 +13,7 @@ interface GrassFieldProps {
   windSpeed: number
 }
 
-const BASE_COUNT = 6500
+const BASE_COUNT = 11000
 // 散布半径必须由地形边长推导：写死常量会在「裁到一半范围」后让草长到展台外
 const SPREAD = (TERRAIN_SIZE / 2) * 0.99
 

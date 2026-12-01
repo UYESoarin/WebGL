@@ -74,7 +74,7 @@ export default function CloudPuffs({
   sunDir,
 }: CloudPuffsProps) {
   const timeRef = useRef(0)
-  const COUNT = 34
+  const COUNT = 18
 
   const { mesh, uniforms } = useMemo(() => {
     const count = Math.max(1, Math.round(COUNT * Math.min(1.4, amount)))

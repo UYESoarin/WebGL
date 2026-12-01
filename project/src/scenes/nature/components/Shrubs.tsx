@@ -13,7 +13,7 @@ interface ShrubsProps {
  * 只放在缓坡草甸、离河道有距离的位置，形成林缘的低矮植被带。
  */
 export default function Shrubs({ density }: ShrubsProps) {
-  const BASE_COUNT = 380
+  const BASE_COUNT = 80
   const half = TERRAIN_SIZE / 2
 
   const mesh = useMemo(() => {

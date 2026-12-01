@@ -17,7 +17,7 @@ import { sampleSeabedHeight } from '../terrain'
  * 见 docs/STATUS.md R2-U4 的后续项。
  */
 
-const CORAL_COUNT = 42
+const CORAL_COUNT = 16
 
 interface Segment {
   position: THREE.Vector3

@@ -6,7 +6,7 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const cityConfig: SceneConfig = {
   camera: {
-    position: [19, 16, 19],
+    position: [16, 13.5, 16],
     target: [0, -0.8, 0],
     minDistance: 6,
     maxDistance: 70,
@@ -14,7 +14,7 @@ export const cityConfig: SceneConfig = {
     maxPolarAngle: 1.5,
   },
   stage: {
-    halfSize: 13,
+    halfSize: 11,
     surfaceY: 0,
     groundThickness: 2,
     pedestalHeight: 3.4,
