@@ -476,6 +476,21 @@ button {
   background: none;
 }
 
+/* 参数面板右上角两个操作按钮：统一成 28px 方形图标按钮，避免图标大小不一 */
+.param-panel-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.param-panel-actions button > svg {
+  display: block;
+  flex: 0 0 auto;
+}
+
 .param-panel-reset {
   display: inline-flex;
   align-items: center;
