@@ -1,7 +1,8 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { buildRoadShape, flatShapeToGeometry } from '../roadPlan'
+import { registerReflectionExcluded } from '../reflectionExclusions'
 
 /**
  * 湿地面「水膜层」：铺在车行道上方的一层加色面。
@@ -91,7 +92,9 @@ const FRAGMENT = /* glsl */ `
 
     // 涟漪只提亮环本身，不做大面积染色（否则会变成一片土黄色斑块）
     float rings = clamp(r1 * 0.9 + r2 * 0.5, 0.0, 1.0);
-    float ringAlpha = water * rings * 0.22;
+    // 硬门控：只有真正积水的地方才允许出涟漪，干路面上一律为 0
+    float wetGate = smoothstep(0.15, 0.55, water);
+    float ringAlpha = wetGate * rings * 0.20;
 
     vec3 sheenColor = vec3(0.46, 0.66, 0.86);
     vec3 ringColor = vec3(0.72, 0.88, 1.0);
@@ -153,5 +156,22 @@ export default function WetLayer({ wetness = 0.85, intensity = 1 }: WetLayerProp
     material.uniforms.uTime.value = time.current
   })
 
-  return <mesh geometry={geometry} material={material} position={[0, 0.035, 0]} renderOrder={2} />
+  const meshRef = useRef<THREE.Mesh>(null)
+
+  // 自身不进倒影：这层是贴在路面上的加法图层，被反射会变成彩色碎点
+  useEffect(() => {
+    const mesh = meshRef.current
+    if (!mesh) return
+    return registerReflectionExcluded(mesh)
+  }, [])
+
+  return (
+    <mesh
+      ref={meshRef}
+      geometry={geometry}
+      material={material}
+      position={[0, 0.035, 0]}
+      renderOrder={2}
+    />
+  )
 }

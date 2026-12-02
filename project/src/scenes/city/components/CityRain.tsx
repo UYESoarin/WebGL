@@ -1,6 +1,7 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { registerReflectionExcluded } from '../reflectionExclusions'
 import type { Quality } from '../../../types/scene'
 import { CITY_HALF, ROAD_INNER } from '../roadPlan'
 
@@ -213,6 +214,13 @@ export default function CityRain({ amount = 0.3, quality = 'high' }: CityRainPro
     if (rainRef.current) rainRef.current.visible = amount > 0.02
     if (splashRef.current) splashRef.current.visible = amount > 0.02
   })
+
+  useEffect(() => {
+    const objects = [rainRef.current, splashRef.current].filter(Boolean) as THREE.Object3D[]
+    const unregister = objects.map((o) => registerReflectionExcluded(o))
+    return () => unregister.forEach((fn) => fn())
+    // 雨与溅射都不进平面反射：它们是贴地的亮点，反射后就是一片噪点
+  }, [])
 
   return (
     <group>

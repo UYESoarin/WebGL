@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { buildRoadShape, flatShapeToGeometry } from '../roadPlan'
+import { setReflectionExcludedVisible } from '../reflectionExclusions'
 import type { Quality } from '../../../types/scene'
 
 /**
@@ -131,6 +132,19 @@ export default function WetReflection({ wetness = 0.85, quality = 'high' }: WetR
     mat.polygonOffsetFactor = -3
     mat.polygonOffsetUnits = -3
     mat.needsUpdate = true
+
+    // 镜像渲染前先藏掉「贴地面的加法图层」（水膜涟漪、雨丝），
+    // 否则它们会被反射进倒影里，变成一片彩色碎点。
+    const mirrorPass = instance.onBeforeRender as unknown as (...args: unknown[]) => void
+    const wrapped = ((...args: unknown[]) => {
+      setReflectionExcludedVisible(false)
+      try {
+        mirrorPass.apply(instance, args)
+      } finally {
+        setReflectionExcludedVisible(true)
+      }
+    }) as unknown as typeof instance.onBeforeRender
+    instance.onBeforeRender = wrapped
 
     instance.renderOrder = 1
     return instance
