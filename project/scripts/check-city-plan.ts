@@ -86,7 +86,8 @@ for (let i = 0; i < CITY_BUILDINGS.length; i += 1) {
 }
 // 用户要求「去除所有阶梯」：所有楼都应为单一体量
 for (const b of CITY_BUILDINGS) assert(b.tiers.length === 1, `${b.id} 应为单一体量（用户要求去除阶梯）`)
-assert(byId.tower.height >= 140, `科技楼总高 ${byId.tower.height} 应 ≥ 140（用户要求抬高两倍）`)
+assert(byId.tower.height >= 90, `科技楼总高 ${byId.tower.height} 应 ≥ 90（用户要求降低后仍为最高体量）`)
+assert(byId.tower.xMax - byId.tower.xMin >= 15.5, '科技楼底面应 ≥ 16（用户要求拓宽）')
 assert(byId.office.height > byId.commercial.height, '深绿办公楼应高于浅绿商业楼')
 // 用户要求抬高深绿办公楼后，塔仍应明显更高（1.3 倍以上），但不必保持旧比值
 assert(byId.tower.height / byId.office.height >= 1.3, '塔应显著高于办公楼')

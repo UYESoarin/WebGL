@@ -84,25 +84,27 @@ export interface CityBuildingSpec {
 
 const X0 = -CITY_HALF
 const Z0 = -CITY_HALF
+/** 科技楼平面边长（用户要求「拓宽深蓝」）：从 12 加到 16 */
+export const TOWER_SIZE = 16
 
 export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
-  // 科技楼（深蓝）：12×12 压住展台远角，单一体量，总高 144（用户要求去除阶梯 × 抬高两倍）
+  // 科技楼（深蓝）：16×16 压住展台远角，单一体量，总高 96（用户：去阶梯 → 抬高两倍 → 降低并拓宽）
   {
     id: 'tower',
     xMin: X0,
-    xMax: X0 + 12,
+    xMax: X0 + TOWER_SIZE,
     zMin: Z0,
-    zMax: Z0 + 12,
-    height: 144,
-    tiers: [{ inset: 0, top: 144 }],
+    zMax: Z0 + TOWER_SIZE,
+    height: 96,
+    tiers: [{ inset: 0, top: 96 }],
     color: '#2f4f8f',
   },
   // 办公楼（深绿）：12×13.5，贴 -x 边铺到人行道边界，单一体量，总高 52（用户要求抬高）
   {
     id: 'office',
     xMin: X0,
-    xMax: X0 + 12,
-    zMin: Z0 + 12,
+    xMax: X0 + TOWER_SIZE,
+    zMin: Z0 + TOWER_SIZE,
     zMax: BLOCK_EDGE,
     height: 52,
     tiers: [{ inset: 0, top: 52 }],
@@ -111,7 +113,7 @@ export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
   // 商业楼（浅绿）：13.5×25.5 把余下街区铺满（贴 -z 边与人行道边界），切角正对道路转角，总高 26（用户要求降低）
   {
     id: 'commercial',
-    xMin: X0 + 12,
+    xMin: X0 + TOWER_SIZE,
     xMax: BLOCK_EDGE,
     zMin: Z0,
     zMax: BLOCK_EDGE,

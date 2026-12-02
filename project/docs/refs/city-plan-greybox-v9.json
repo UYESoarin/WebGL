@@ -40,14 +40,14 @@
     {
       "id": "tower",
       "xMin": -20,
-      "xMax": -8,
+      "xMax": -4,
       "zMin": -20,
-      "zMax": -8,
-      "height": 144,
+      "zMax": -4,
+      "height": 96,
       "tiers": [
         {
           "inset": 0,
-          "top": 144
+          "top": 96
         }
       ],
       "color": "#2f4f8f",
@@ -56,8 +56,8 @@
     {
       "id": "office",
       "xMin": -20,
-      "xMax": -8,
-      "zMin": -8,
+      "xMax": -4,
+      "zMin": -4,
       "zMax": 5.5,
       "height": 52,
       "tiers": [
@@ -71,7 +71,7 @@
     },
     {
       "id": "commercial",
-      "xMin": -8,
+      "xMin": -4,
       "xMax": 5.5,
       "zMin": -20,
       "zMax": 5.5,
