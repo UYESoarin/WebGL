@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import HoloCrosswalk from './HoloCrosswalk'
 import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
 import {
@@ -15,10 +16,6 @@ import {
   buildBuildingTiers,
   CITY_BUILDINGS,
   CITY_HALF,
-  CROSSWALK_DEPTH,
-  CROSSWALK_STRIPE_WIDTH,
-  CROSSWALK_STRIPES,
-  CROSSWALK_X,
   HOLO_HEIGHT,
   HOLO_X,
   LAMP_HEAD,
@@ -56,7 +53,6 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
       sidewalk: new THREE.MeshStandardMaterial({ color: '#4b5259', roughness: 0.88, metalness: 0.03 }),
       podium: new THREE.MeshStandardMaterial({ color: '#2b3138', roughness: 0.82, metalness: 0.06 }),
       plaza: new THREE.MeshStandardMaterial({ color: '#39414a', roughness: 0.86, metalness: 0.05 }),
-      stripe: new THREE.MeshStandardMaterial({ color: '#dfe5ec', roughness: 0.7, metalness: 0.02 }),
       lamp: new THREE.MeshStandardMaterial({ color: '#3a3f46', roughness: 0.6, metalness: 0.35 }),
       lampHead: new THREE.MeshBasicMaterial({ color: '#ffe6b8' }),
       // 路灯体积光锥：开口圆锥 + 加法混合，越往下越淡（片元里按 uv.y 衰减太重，这里靠两层叠）
@@ -165,21 +161,8 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
         )
       })}
 
-      {/* ── 斑马线：长轴平行车流（x），沿路宽（z）重复 ── */}
-      {Array.from({ length: CROSSWALK_STRIPES }).map((_, i) => {
-        const usable = CITY_HALF - ROAD_INNER - 1.2
-        const step = usable / CROSSWALK_STRIPES
-        const z = ROAD_INNER + 0.6 + step * (i + 0.5)
-        return (
-          <mesh
-            key={`stripe-${i}`}
-            geometry={new THREE.PlaneGeometry(CROSSWALK_DEPTH, CROSSWALK_STRIPE_WIDTH)}
-            material={materials.stripe}
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[CROSSWALK_X, 0.035, z]}
-          />
-        )
-      })}
+      {/* ── 全息斑马线（放大版，见 HoloCrosswalk）── */}
+      <HoloCrosswalk intensity={neon} />
 
       {/* ── 交通灯 ── */}
       <group position={[trafficLight.x, 0, trafficLight.z]}>

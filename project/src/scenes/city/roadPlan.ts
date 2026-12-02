@@ -42,9 +42,9 @@ export const SIDEWALK_CORNER_RADIUS = ROAD_CORNER_RADIUS - SIDEWALK_WIDTH
 
 // ── 斑马线 / 交通灯 ────────────────────────────────────────────────────
 export const CROSSWALK_X = 7.6
-export const CROSSWALK_DEPTH = 2.8
-export const CROSSWALK_STRIPES = 7
-export const CROSSWALK_STRIPE_WIDTH = 0.5
+export const CROSSWALK_DEPTH = 4.6
+export const CROSSWALK_STRIPES = 6
+export const CROSSWALK_STRIPE_WIDTH = 0.62
 
 // ── 全息空中道路（贴 +x 边、通长；v9 抬高） ─────────────────────────────
 export const HOLO_WIDTH = 8

@@ -6,6 +6,7 @@ import StageLight from '../../engine/diorama/StageLight'
 import Backdrop from '../../engine/Backdrop'
 import CityGreybox from './components/CityGreybox'
 import CityTraffic from './components/CityTraffic'
+import RoofDetails from './components/RoofDetails'
 import CityRain from './components/CityRain'
 import CitySkyTrack from './components/CitySkyTrack'
 import { CITY_HALF } from './roadPlan'
@@ -77,6 +78,7 @@ export default function CityScene({
         <CityGreybox wetness={wetness} neon={neonIntensity} quality={quality} />
         <CitySkyTrack speed={trafficSpeed} quality={quality} />
         <CityTraffic speed={trafficSpeed} quality={quality} />
+        <RoofDetails neon={neonIntensity} />
       </group>
       {/* 雨在世界坐标里，不跟着展台缩放 */}
       <CityRain amount={rainAmount} quality={quality} />
