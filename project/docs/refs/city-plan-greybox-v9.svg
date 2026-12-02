@@ -6,8 +6,8 @@
 <rect x="242" y="242" width="144" height="144" fill="#39414a"/>
 <rect x="26" y="26" width="216" height="216" fill="#2f4f8f"/>
 <rect x="26" y="242" width="216" height="270" fill="#2f7d52"/>
-<rect x="242" y="26" width="270" height="216" fill="#9ccf45"/>
-<polygon points="447.2,242 512,242 512,177.20000000000002" fill="#2b3138"/>
+<rect x="242" y="26" width="270" height="486" fill="#9ccf45"/>
+<polygon points="447.2,512 512,512 512,447.2" fill="#2b3138"/>
 <rect x="497.59999999999997" y="600.3285714285714" width="50.4" height="9" fill="#dfe5ec"/>
 <rect x="497.59999999999997" y="620.3857142857144" width="50.4" height="9" fill="#dfe5ec"/>
 <rect x="497.59999999999997" y="640.4428571428572" width="50.4" height="9" fill="#dfe5ec"/>

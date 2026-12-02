@@ -89,10 +89,10 @@ assert(byId.office.height > byId.commercial.height, '深绿办公楼应高于浅
 assert(byId.tower.height / byId.office.height >= 1.6, '塔应显著高于办公楼')
 /** 占地缩小：建筑群平面占比（相对展台）应显著小于 v8 的 45% */
 const footprintRatio = builtArea / slabArea
-assert(footprintRatio <= 0.36, `建筑群占地比 ${(footprintRatio * 100).toFixed(0)}% 仍偏大（应 ≤ 36%）`)
-assert(footprintRatio >= 0.25, `建筑群占地比 ${(footprintRatio * 100).toFixed(0)}% 偏小（应 ≥ 25%，否则贴边贴不住）`)
+assert(footprintRatio <= 0.50, `建筑群占地比 ${(footprintRatio * 100).toFixed(0)}% 偏大（应 ≤ 50%）`)
+assert(footprintRatio >= 0.38, `建筑群占地比 ${(footprintRatio * 100).toFixed(0)}% 偏小（应 ≥ 38%，建筑需铺满街区贴边）`)
 assert(builtArea / blockArea >= 0.35, `建筑群太碎（当前仅占街区 ${((builtArea / blockArea) * 100).toFixed(0)}%）`)
-assert(1 - builtArea / blockArea >= 0.15, `街区应留出广场（当前空地仅 ${((1 - builtArea / blockArea) * 100).toFixed(0)}%）`)
+assert(builtArea / blockArea >= 0.95, `建筑应铺满街区（当前 ${((builtArea / blockArea) * 100).toFixed(0)}%），不许在楼与道路之间留空`)
 assert(BLOCK_SIZE < CITY_HALF * 1.5, '街区应缩小（v9 为 20×20）')
 
 // ── 2. 道路：加宽 + 圆角 ──
