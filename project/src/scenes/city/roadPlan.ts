@@ -1,95 +1,96 @@
 /**
- * 城市场景规划层（greybox v3，按用户俯视图排布）。
+ * 城市场景规划层（greybox v4，按用户俯视图 + 红框批注修正）。
  *
- * 俯视布局（作者坐标，x 向右、z 向相机）：
+ * 俯视布局（作者坐标，x 向右、z 向相机，`CITY_HALF = 20`）：
  *
- *        ┌──────────── 远侧 (-z) ────────────┐
- *        │  ██ 最高塔(带塔尖)   ▓▓ 商业楼      │
- *        │  ▓▓ 办公楼                          │
- *        │                                    │
- *        │      （黑色：宽人行道 / 广场）      │
- *        │                                    │
- *        └──────────── 近侧 (+z) ────────────┘
- *                     灰色：地面道路（L 形，贴 +z 与 +x 两条边）
- *                     浅蓝：空中道路（与 +x 边那段地面路重叠、抬高）
- *                     白色：斑马线（带交通灯）
- *                     深灰：路灯
+ *   ┌───────────────────────────────┐
+ *   │ 深蓝塔（只保留朝向街角的 L 形墙面）│
+ *   │        ▓ 商业楼（带切角）        │
+ *   │  ▓ 办公楼                       │
+ *   │                                 │
+ *   │          ██ 宽人行道 ██          │
+ *   └─────────── 灰色地面路 ──────────┘
+ *        ↑ 白：斑马线（只一端有交通灯，灯在路缘上）
+ *        ↑ 浅蓝：空中道路（与右侧地面路俯视重叠）
  *
- * 画面上：相机站在街角外侧，先看到 L 形道路与斑马线，再看到宽人行道，
- * 最后是贴远侧边缘的高塔与商业楼/办公楼。
+ * 关键修正：
+ *   - 地面路只保留**单行道**（一条车行道），颜色统一、没有叠层；
+ *   - 斑马线 5 条竖条横跨车行道，交通灯只有**一根**、站在路缘（不是路中间）；
+ *   - 建筑只保留俯视图里的三类：深蓝塔（L 形墙面，留白）、浅绿商业楼（带切角）、深绿办公楼；
+ *   - 所有建筑背面都压在展台边界上（贴着），不再有「无中生有的灰盒」。
  */
 
 export const CITY_HALF = 20
 
-/** 地面道路：L 形，贴 +z 与 +x 两条边 */
+/** 地面道路：L 形，贴着 +z 与 +x 两条边；外缘正好落在展台边界上 */
 export const ROAD_WIDTH = 7
-/** 路中心到展台边缘的距离 */
-export const ROAD_INSET = 3.1
-export const ROAD_Z = CITY_HALF - ROAD_INSET
-export const ROAD_X = CITY_HALF - ROAD_INSET
+export const ROAD_INNER = CITY_HALF - ROAD_WIDTH // 13：道路内缘
+export const ROAD_Z = CITY_HALF - ROAD_WIDTH / 2 // 16.5：近侧道路中心
+export const ROAD_X = CITY_HALF - ROAD_WIDTH / 2 // 16.5：右侧道路中心
 
-/** 人行道（黑色区域）：从路内缘向里延伸的宽带，转角处圆弧过渡 */
+/** 人行道（黑色区）：从路内缘向里 7 的宽铺装带 */
 export const SIDEWALK_WIDTH = 7
-export const SIDEWALK_INNER_Z = ROAD_Z - ROAD_WIDTH / 2 - SIDEWALK_WIDTH
-export const SIDEWALK_INNER_X = ROAD_X - ROAD_WIDTH / 2 - SIDEWALK_WIDTH
+export const SIDEWALK_INNER = ROAD_INNER - SIDEWALK_WIDTH // 6
 
-/** 斑马线：横跨近侧（+z）那段路 */
+/** 斑马线 */
 export const CROSSWALK_X = 2.2
-export const CROSSWALK_STRIPES = 7
+export const CROSSWALK_WIDTH = 3.4
+export const CROSSWALK_STRIPES = 5
 
-/** 空中道路：与 +x 边那段地面路重叠（俯视重合），抬高横跨 */
+/** 空中道路：与右侧地面路俯视重叠（同一 x），抬高横跨 */
 export const SKYWAY_WIDTH = 4.6
 export const SKYWAY_HEIGHT = 9.6
 
-export type BuildingRole = 'tower' | 'commercial' | 'office' | 'low'
+// ── 建筑 ───────────────────────────────────────────────────────────────
 
-export interface CitySlabBuilding {
+/** 最高塔：只保留朝向街角的 L 形墙面（不建整栋盒子，留白） */
+export const TOWER = {
+  /** 朝 +x 的墙：x 固定，z 从 -CITY_HALF 到 inner */
+  wallAX: -8.6,
+  /** 朝 +z 的墙：z 固定，x 从 -CITY_HALF 到 inner */
+  wallBZ: -8.6,
+  thickness: 0.8,
+  height: 47,
+} as const
+
+/** 商业楼：浅绿，带一个切角（切角朝向街角） */
+export const COMMERCIAL = {
+  xMin: -3.4,
+  xMax: 3.2,
+  zMin: -19.9,
+  zMax: -12.0,
+  chamfer: 2.6,
+  height: 26,
+} as const
+
+/** 办公楼：深绿，贴 -x 边 */
+export const OFFICE = {
+  xMin: -19.9,
+  xMax: -13.3,
+  zMin: -6.8,
+  zMax: -0.4,
+  height: 19,
+} as const
+
+export interface CityLamp {
   x: number
   z: number
-  width: number
-  depth: number
-  height: number
-  role: BuildingRole
-  /** 是否有塔尖（只有最高塔） */
-  spire?: boolean
 }
 
-/**
- * 建筑：最高塔（深蓝，带塔尖）+ 商业楼（浅绿）+ 办公楼（深绿）+ 少量低层。
- * 全部贴远侧（-z / -x）排布，背面压在展台边界上。
- */
-export function createCityBuildings(): CitySlabBuilding[] {
+/** 路灯（深灰）：沿人行道内侧摆两盏 */
+export function createLampPositions(): CityLamp[] {
   return [
-    // 最高塔：远左角，背面压 -z、-x 两条边界
-    { x: -13.2, z: -14.6, width: 11, depth: 10, height: 47, role: 'tower', spire: true },
-    // 商业楼：远侧中段，细高，沿 z 拉长
-    { x: -1.6, z: -16.2, width: 6.5, depth: 7.4, height: 26, role: 'commercial' },
-    // 办公楼：远侧偏左，比商业楼矮
-    { x: -13.6, z: -3.2, width: 8.4, depth: 6.6, height: 19, role: 'office' },
-    // 低层填充：远侧偏右
-    { x: 8.5, z: -16.4, width: 7, depth: 7, height: 13, role: 'low' },
-    { x: 15.6, z: -10.5, width: 6, depth: 9, height: 10, role: 'low' },
+    { x: CROSSWALK_X + 4.4, z: SIDEWALK_INNER + SIDEWALK_WIDTH * 0.5 },
+    { x: -9.5, z: SIDEWALK_INNER + SIDEWALK_WIDTH * 0.35 },
   ]
 }
 
-/** 路灯（深灰）：沿人行道内侧摆两盏，靠近斑马线 */
-export function createLampPositions(): Array<[number, number]> {
-  return [
-    [CROSSWALK_X + 4.6, ROAD_Z - ROAD_WIDTH / 2 - 2.2],
-    [ROAD_X - ROAD_WIDTH / 2 - 2.4, ROAD_Z - ROAD_WIDTH / 2 - 4.6],
-    [-6.5, ROAD_Z - ROAD_WIDTH / 2 - 3.2],
-  ]
+/** 交通灯：只有一根，站在斑马线旁的路缘上（不占路面） */
+export function trafficLightPosition(): { x: number; z: number } {
+  return { x: CROSSWALK_X + CROSSWALK_WIDTH / 2 + 0.9, z: ROAD_INNER - 0.35 }
 }
 
-/** 交通灯位置（斑马线两端） */
-export function createTrafficLights(): Array<[number, number, boolean]> {
-  return [
-    [CROSSWALK_X - 3.4, ROAD_Z - ROAD_WIDTH / 2 - 0.9, true],
-    [CROSSWALK_X - 3.4, ROAD_Z + ROAD_WIDTH / 2 + 0.9, false],
-  ]
-}
-
-/** 地面车辆：沿近侧道路从 +x 端向西开（单行道） */
+/** 地面车辆：单行道，沿近侧道路从 +x 向西开（只有一条车道） */
 export function roadStart(): { x: number; z: number } {
   return { x: CITY_HALF + 2, z: ROAD_Z }
 }
@@ -97,7 +98,7 @@ export function roadEnd(): { x: number; z: number } {
   return { x: -CITY_HALF - 2, z: ROAD_Z }
 }
 
-/** 空中车道两端：沿 z 轴，与 +x 边那段地面路在俯视上重叠 */
+/** 空中车道两端：沿 z，与右侧地面路俯视重叠 */
 export function skywayStart(): [number, number, number] {
   return [ROAD_X, SKYWAY_HEIGHT, -CITY_HALF - 2]
 }
