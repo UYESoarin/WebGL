@@ -28,9 +28,9 @@ export const underwaterConfig: SceneConfig = {
     cutColor: '#1d2f38',
   },
   postfx: {
-    bloom: { intensity: 0.4, luminanceThreshold: 0.88, luminanceSmoothing: 0.26, radius: 0.65 },
-    vignette: 0.24,
-    saturation: 0.05,
+    bloom: { intensity: 0.5, luminanceThreshold: 0.84, luminanceSmoothing: 0.26, radius: 0.68 },
+    vignette: 0.20,
+    saturation: 0.16,
     clearColor: '#02121c',
     // 景深：展台跨度约 20，清晰带 22 让本体保持清楚、把远景浑水虚开
     // 景深：水下视野近，清晰带 16，虚化更强一点营造悬浮颗粒感
@@ -80,7 +80,7 @@ export const underwaterConfig: SceneConfig = {
       key: 'fogDensity',
       label: '水体浓度',
       type: 'slider',
-      default: 0.06,
+      default: 0.072,
       min: 0.015,
       max: 0.16,
       step: 0.002,
@@ -91,7 +91,7 @@ export const underwaterConfig: SceneConfig = {
       key: 'causticsIntensity',
       label: '焦散强度',
       type: 'slider',
-      default: 0.46,
+      default: 0.55,
       min: 0,
       max: 1,
       step: 0.02,
