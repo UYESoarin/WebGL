@@ -119,17 +119,42 @@ float roadNoise(vec2 p) {
   float d = roadHash(i + vec2(1.0, 1.0));
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
+
+/** 积水遮罩：三层不同频率的噪声叠加，湿滑程度越高覆盖越广。0 = 干路面，1 = 积水。 */
+float roadPuddle(vec3 world, float wet) {
+  vec2 q = world.xz;
+  float a = roadNoise(q * 0.085 + 3.1);
+  float b = roadNoise(q * 0.27 + 11.7);
+  float c = roadNoise(q * 0.62 - 5.3);
+  float v = a * 0.55 + b * 0.30 + c * 0.15;
+  return smoothstep(0.60 - wet * 0.26, 0.86 - wet * 0.20, v);
+}
 `
 
 const ROAD_FRAGMENT_MAIN = /* glsl */ `
-// 湿地面：用两层噪声做积水遮罩，压低积水处粗糙度让环境贴图/灯光反射出来
-float puddleA = roadNoise(vRoadWorld.xz * 0.09);
-float puddleB = roadNoise(vRoadWorld.xz * 0.31 + 17.0);
-float puddle = smoothstep(0.62, 0.86, puddleA * 0.65 + puddleB * 0.35 + (uWetness - 0.5) * 0.45);
-roughnessFactor = mix(roughnessFactor, 0.08, puddle * 0.92);
-// 霓虹在湿地上的一层染色（只做低频，避免变成贴花）
-vec3 neonTint = mix(vec3(0.10, 0.55, 0.95), vec3(1.00, 0.42, 0.55), puddleB);
-diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.4 + neonTint * 0.16, puddle * 0.5 * uNeon);
+// 干路面：哑光沥青；积水：粗糙度压到 0.05、金属度抬到 0.92，
+// 于是场景环境贴图（SceneProbe 捕获的真实楼体霓虹）整块映出来。
+float pudRough = roadPuddle(vRoadWorld, uWetness);
+roughnessFactor = mix(roughnessFactor, 0.05, pudRough);
+`
+
+const ROAD_FRAGMENT_METAL = /* glsl */ `
+float pudMetal = roadPuddle(vRoadWorld, uWetness);
+metalnessFactor = mix(metalnessFactor, 0.92, pudMetal);
+// 积水吸光：水下的沥青明显更暗，靠明暗差把水洼「画」出来
+diffuseColor.rgb *= mix(1.0, 0.46, pudMetal);
+vec3 neonTint = mix(vec3(0.10, 0.55, 0.95), vec3(1.00, 0.42, 0.55), roadNoise(vRoadWorld.xz * 0.31 + 17.0));
+diffuseColor.rgb = mix(diffuseColor.rgb, neonTint * 0.20, pudMetal * 0.55 * uNeon);
+`
+
+const ROAD_FRAGMENT_NORMAL = /* glsl */ `
+float pudNormal = roadPuddle(vRoadWorld, uWetness);
+vec2 rip = vec2(
+  roadNoise(vRoadWorld.xz * 2.7 + 1.3),
+  roadNoise(vRoadWorld.xz * 3.4 + 7.9)
+) - 0.5;
+// 水面涟漪：轻微扰动法线，让镜面反射碎成波动的亮斑而不是一块死镜子
+normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.42 * pudNormal);
 `
 
 const ROAD_VERTEX_PATCH = /* glsl */ `
@@ -147,8 +172,8 @@ export function createWetRoadMaterial(options: {
 }): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
     color: options.color,
-    roughness: 0.82,
-    metalness: 0.24,
+    roughness: 0.78,
+    metalness: 0.18,
   })
   const uniforms = {
     uWetness: { value: options.wetness },
@@ -163,8 +188,10 @@ export function createWetRoadMaterial(options: {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${ROAD_FRAGMENT_PATCH}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${ROAD_FRAGMENT_MAIN}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${ROAD_FRAGMENT_METAL}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${ROAD_FRAGMENT_NORMAL}`)
   }
-  material.customProgramCacheKey = () => 'view-city-wetroad-v1'
+  material.customProgramCacheKey = () => 'view-city-wetroad-v2'
   return material
 }
 

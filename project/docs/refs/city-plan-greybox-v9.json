@@ -12,9 +12,9 @@
   },
   "crosswalk": {
     "x": 7.6,
-    "depth": 4.6,
+    "depth": 5.4,
     "stripes": 4,
-    "stripeW": 0.62
+    "stripeW": 0.4
   },
   "holo": {
     "x": 15.8,
@@ -28,7 +28,7 @@
     "head": 0.42
   },
   "trafficLight": {
-    "x": 10.7,
+    "x": 11.100000000000001,
     "z": 10.4,
     "height": 7.4
   },

@@ -13,7 +13,7 @@ import { CITY_HALF, CROSSWALK_DEPTH, CROSSWALK_STRIPES, CROSSWALK_X, ROAD_INNER 
  *   · 一道扫描光沿斑马线横向流过（uTime），再叠低频呼吸，避免死板。
  */
 
-const CROSSWALK_SPAN = CITY_HALF - ROAD_INNER - 0.8
+const CROSSWALK_SPAN = CITY_HALF - ROAD_INNER - 0.2
 const CROSSWALK_CENTER_Z = (ROAD_INNER + CITY_HALF) / 2
 
 const VERTEX = /* glsl */ `
@@ -34,7 +34,7 @@ const FRAGMENT = /* glsl */ `
   void main() {
     // uv.x = 斑马线进深方向（0..1），uv.y = 沿路宽方向（0..1）
     float s = fract(vUv.y * uStripeCount);
-    float stripe = smoothstep(0.0, 0.10, s) * (1.0 - smoothstep(0.58, 0.72, s));
+    float stripe = smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.34, 0.42, s));
 
     // 进深方向两端淡出，避免出现硬边方框
     float edge = smoothstep(0.0, 0.10, vUv.x) * (1.0 - smoothstep(0.90, 1.0, vUv.x));
