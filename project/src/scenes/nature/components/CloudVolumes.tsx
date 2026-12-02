@@ -125,7 +125,7 @@ export default function CloudVolumes({
     const rand = mulberry32(20240620)
     const list: Puff[] = []
     const budget = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1
-    const clusterCount = Math.round(9 * budget)
+    const clusterCount = Math.round(12 * budget)
     // 云从**山顶**向**场景中心**扩散：沿「山心 → 原点」这条轴排布，
     // t=0 在山顶最密、t=1 接近中心最稀；横向按扇形张开，读作云从山顶淌下来。
     const axisX = 0 - focus[0]
@@ -147,16 +147,16 @@ export default function CloudVolumes({
       // （悬空云在俯视时会因透视视差跑到展台外面，读起来就是「偏移」）
       const groundY = Math.max(0, sampleHeight(cx, cz))
       const cy = groundY + baseHeight * (1 - t * 0.45) + rand() * thickness * 1.0
-      const perCluster = 4 + Math.floor(rand() * 4)
+      const perCluster = 5 + Math.floor(rand() * 4)
       for (let i = 0; i < perCluster; i += 1) {
         const a = rand() * Math.PI * 2
         const clusterR = Math.pow(rand(), 0.65) * (2.2 + 2.6 * t) * thickness
-        const puffR = (1.9 + rand() * 2.8) * (1.05 - 0.35 * t)
+        const puffR = (3.1 + rand() * 3.6) * (1.10 - 0.30 * t)
         const aspectX = 1.25 + rand() * 0.5
         const aspectY = 0.5 + rand() * 0.2
         // 正方形边界：按「团块横向半宽」留边，避免云伸出展台上空
         const halfW = puffR * aspectX
-        const limit = Math.max(0, radius * 0.62 - halfW)
+        const limit = Math.max(0, radius * 0.66 - halfW)
         const px = Math.max(-limit, Math.min(limit, cx + Math.cos(a) * clusterR))
         const pz = Math.max(-limit, Math.min(limit, cz + Math.sin(a) * clusterR))
         // 贴地：云底至少离地形 groundY + 0.6，避免插进山体
