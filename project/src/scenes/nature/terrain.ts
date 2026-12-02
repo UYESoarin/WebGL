@@ -127,30 +127,28 @@ function ridgedMultifractal(x: number, y: number, octaves = 6): number {
   return sum / norm
 }
 
-// ---------------------------------------------------------------------------
-// 河心线：控制点 → Catmull-Rom 折线（含弧长、切线、法线、河宽、水面高度）
-// ---------------------------------------------------------------------------
-
+/** 河心线的控制点（作者坐标 [x, z]） */
 type ControlPoint = readonly [number, number]
 
-/**
- * 河心线控制点（作者尺度）。
- * 走向大致 −x → +x，所以「行进方向的左侧（+z 一侧）」被定义为山地侧。
- * 控制点数量少、跨度大，是为了让河道有大弯，而不是高频抖动的细蛇。
- */
-// 河心线：横穿展台中段，把「远角山地」与「近侧平原」分开；
-// 山体高度由「离河岸的距离」驱动 → 山脚正好落在河岸上，河贴着山脚走。
+// ---------------------------------------------------------------------------
+// 河心线：绕山脚的弧线（半径 ≈ 坡脚半径，山脚直接落在河岸上）
+const ARC_R = TERRAIN_SIZE * 0.365
+const ARC_C = { x: -TERRAIN_SIZE * 0.5, z: -TERRAIN_SIZE * 0.5 }
+function arcPoint(deg: number): ControlPoint {
+  const rad = (deg * Math.PI) / 180
+  return [ARC_C.x + Math.cos(rad) * ARC_R, ARC_C.z + Math.sin(rad) * ARC_R]
+}
 const RIVER_CONTROL: readonly ControlPoint[] = [
-  [-34, 13],
-  [-27, 11],
-  [-20, 9],
-  [-13, 7.5],
-  [-6, 6.5],
-  [1, 6],
-  [8, 5],
-  [15, 3],
-  [21, 0],
-  [27, -4],
+  arcPoint(128),
+  arcPoint(112),
+  arcPoint(96),
+  arcPoint(80),
+  arcPoint(64),
+  arcPoint(48),
+  arcPoint(32),
+  arcPoint(16),
+  arcPoint(0),
+  arcPoint(-16),
 ]
 
 /** 采样出来的河心线节点 */
@@ -440,24 +438,30 @@ function plainHeight(x: number, z: number, t: number): number {
 }
 
 function mountainHeight(x: number, z: number, t: number, d: number): number {
-  // 山体 = 「离河岸的距离」驱动的坡：山脚就在河岸边（不再有一段平坦过渡带），
-  // 坡面在 H_RAMP 的距离里缓慢爬升（ramp^1.25 前段更缓），到角部才接近峰顶。
-  const beyond = Math.max(0, -d)
-  const ramp = smoothstep(0, H_RAMP, beyond)
+  void d
+  // 角部山体 = 以远角为心的扇坡：坡脚落在河岸（河弧半径 = R_FOOT），
+  // 高度随「离山心的距离」单调上升，越往角落越陡，峰顶在角上。
+  const dx = x - MOUNTAIN_CENTER.x
+  const dz = z - MOUNTAIN_CENTER.z
+  const r = Math.hypot(dx, dz)
+  const u = 1 - Math.min(1, r / R_FOOT) // 0 = 山脚（河岸）, 1 = 山心
+  if (u <= 0.001) return 0
   const mask = cornerRegionMask(x, z)
-  if (mask <= 0.0001 || ramp <= 0.0001) return 0
+  if (mask <= 0.0001) return 0
 
   const along = 0.82 + 0.36 * valueNoise(t * 0.03 + 5.3, 1.7)
   const ridge = ridgedMultifractal(x * 0.021 + 3.7, z * 0.021 + 9.1, 5)
   const detail = ridgedMultifractal(x * 0.06 + 11.2, z * 0.06 + 2.4, 4)
 
-  const body = Math.pow(ramp, 1.25) * 17.0 * along * (0.85 + 0.30 * ridge)
-  const grain = ramp * (detail - 0.45) * 2.0
+  // u^1.35：坡脚附近极缓（不会被读成陡坎），靠近峰顶才明显加速
+  const body = Math.pow(u, 1.35) * 20.0 * along * (0.85 + 0.28 * ridge)
+  const grain = Math.pow(u, 0.8) * (detail - 0.45) * 2.2
   return mask * (body + grain)
 }
 
-/** 山体坡长（作者坐标）：从河岸到接近峰顶的距离，越大坡度越缓 */
-const H_RAMP = 26
+/** 山心（远角顶点，作者坐标）与坡脚半径（= 河弧半径） */
+const MOUNTAIN_CENTER = { x: -TERRAIN_SIZE * 0.5, z: -TERRAIN_SIZE * 0.5 }
+const R_FOOT = TERRAIN_SIZE * 0.39
 
 /** 河道剖面（对 |d|/halfWidth 的平滑分段）：0 = 水槽底，1 = 岸顶 */
 function carveProfile(dn: number): number {
@@ -474,11 +478,11 @@ function carveProfile(dn: number): number {
  * 象限遮罩天然沿两条切片边收敛，读起来像「山体从盒子外面延伸进来」。
  */
 function cornerRegionMask(x: number, z: number): number {
-  // 径向遮罩：以远角为心、从 10 单位到 42 单位平滑衰减。
-  // 用宽区间是刻意的——窄遮罩会让坡脚突然被「掐断」，看起来像陡升。
-  const dx = x + TERRAIN_SIZE * 0.5
-  const dz = z + TERRAIN_SIZE * 0.5
-  return smoothstep(TERRAIN_SIZE * 0.78, TERRAIN_SIZE * 0.19, Math.hypot(dx, dz))
+  // 扇坡的角向遮罩：山心附近 1，到坡脚之外迅速衰减为 0。
+  // 用它把「扇坡」限制在远角，避免整条边都变成斜墙。
+  const dx = x - MOUNTAIN_CENTER.x
+  const dz = z - MOUNTAIN_CENTER.z
+  return smoothstep(R_FOOT * 1.02, R_FOOT * 0.32, Math.hypot(dx, dz))
 }
 
 /**

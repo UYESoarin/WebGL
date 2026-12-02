@@ -123,24 +123,23 @@ export default function CloudVolumes({
     const budget = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1
     const clusterCount = Math.round(11 * budget)
     for (let c = 0; c < clusterCount; c += 1) {
-      // 云团簇**集中在主峰上方**：以 focus 为中心的小范围散开，
-      // 高度只从云底向上生长（不再上下对称摆动），避免飘出展台/高过画面。
-      const ang = rand() * Math.PI * 2
-      const ring = Math.pow(rand(), 0.55) * radius * 0.34
-      const cx = focus[0] + Math.cos(ang) * ring
-      const cz = focus[1] + Math.sin(ang) * ring
-      const cy = baseHeight + rand() * thickness * 2.2
-      const perCluster = 6 + Math.floor(rand() * 7)
+      // 云团**沿山脊方向铺在山顶两侧**：不是围着某个点转圈（那样会糊成一团白块），
+      // 而是沿 (±1,±1) 的脊线错开，读起来像「云挂在山脊上」。
+      const along = (rand() - 0.5) * radius * 0.62
+      const cx = focus[0] + along * 0.7071 + (rand() - 0.5) * radius * 0.16
+      const cz = focus[1] + along * 0.7071 + (rand() - 0.5) * radius * 0.16
+      const cy = baseHeight + rand() * thickness * 1.6
+      const perCluster = 5 + Math.floor(rand() * 5)
       for (let i = 0; i < perCluster; i += 1) {
         const a = rand() * Math.PI * 2
-        const rr = Math.pow(rand(), 0.65) * 5.2 * thickness
+        const rr = Math.pow(rand(), 0.65) * 4.0 * thickness
         list.push({
           center: [
             Math.max(-radius * 0.86, Math.min(radius * 0.86, cx + Math.cos(a) * rr)),
             cy + rand() * 2.4 * thickness,
             Math.max(-radius * 0.86, Math.min(radius * 0.86, cz + Math.sin(a) * rr)),
           ],
-          radius: 2.6 + rand() * 4.2,
+          radius: 1.9 + rand() * 2.8,
           tone: rand(),
           seed: rand() * 13.7,
         })
