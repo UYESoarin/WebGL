@@ -9,6 +9,7 @@ import CityTraffic from './components/CityTraffic'
 import RoofDetails from './components/RoofDetails'
 import CityRain from './components/CityRain'
 import WetLayer from './components/WetLayer'
+import WetReflection from './components/WetReflection'
 import CitySkyTrack from './components/CitySkyTrack'
 import SceneProbe from './components/SceneProbe'
 import { CITY_HALF } from './roadPlan'
@@ -81,7 +82,9 @@ export default function CityScene({
         <CitySkyTrack speed={trafficSpeed} quality={quality} />
         <CityTraffic speed={trafficSpeed} quality={quality} />
         <RoofDetails neon={neonIntensity} />
-        {/* 水膜层用「编排坐标」建在车行道上，所以要放进缩放的 group 里 */}
+        {/* 水洼的真实平面反射（Reflector：镜像相机渲一张 RT，按遮罩贴回路面） */}
+        <WetReflection wetness={wetness} quality={quality} />
+        {/* 涟漪/水面微光层 */}
         <WetLayer wetness={wetness} intensity={1} />
         {/* 一次性立方体捕获：给幕墙与湿路面提供真实环境反射 */}
         <SceneProbe enabled={quality !== 'low'} />
