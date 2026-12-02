@@ -101,8 +101,8 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
 
   const resources = useMemo(() => {
     const carGeoms = [0, 1, 2].map((v) => buildCarGeometry(v))
-    const carBodyMat = new THREE.MeshStandardMaterial({ color: '#1b2430', roughness: 0.35, metalness: 0.7 })
-    const carGlassMat = new THREE.MeshStandardMaterial({ color: '#0a1420', roughness: 0.12, metalness: 0.9 })
+    const carBodyMat = new THREE.MeshStandardMaterial({ color: '#3a4a63', roughness: 0.32, metalness: 0.62 })
+    const carGlassMat = new THREE.MeshStandardMaterial({ color: '#0d1a28', roughness: 0.12, metalness: 0.9 })
     const headLightMat = new THREE.MeshBasicMaterial({ color: '#dff1ff', toneMapped: false })
     const tailLightMat = new THREE.MeshBasicMaterial({ color: '#ff5a5a', toneMapped: false })
     const craftGeom = buildCraftGeometry()
