@@ -20,10 +20,7 @@ import {
   CROSSWALK_STRIPES,
   CROSSWALK_X,
   HOLO_HEIGHT,
-  HOLO_WIDTH,
   HOLO_X,
-  HOLO_Z_FROM,
-  HOLO_Z_TO,
   LAMP_HEAD,
   LAMP_HEIGHT,
   PODIUM_HEIGHT,
@@ -60,23 +57,6 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
       podium: new THREE.MeshStandardMaterial({ color: '#2b3138', roughness: 0.82, metalness: 0.06 }),
       plaza: new THREE.MeshStandardMaterial({ color: '#39414a', roughness: 0.86, metalness: 0.05 }),
       stripe: new THREE.MeshStandardMaterial({ color: '#dfe5ec', roughness: 0.7, metalness: 0.02 }),
-      holoSurface: new THREE.MeshBasicMaterial({
-        color: '#6fd6ff',
-        transparent: true,
-        opacity: 0.2,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      }),
-      holoEdge: new THREE.MeshBasicMaterial({
-        color: '#a8ecff',
-        transparent: true,
-        opacity: 0.7,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        toneMapped: false,
-      }),
       lamp: new THREE.MeshStandardMaterial({ color: '#3a3f46', roughness: 0.6, metalness: 0.35 }),
       lampHead: new THREE.MeshBasicMaterial({ color: '#ffe6b8' }),
       // 路灯体积光锥：开口圆锥 + 加法混合，越往下越淡（片元里按 uv.y 衰减太重，这里靠两层叠）
@@ -139,7 +119,6 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
     return out
   }, [])
 
-  const holoLen = HOLO_Z_TO - HOLO_Z_FROM
   /** 广场：街区里没被楼占掉的内角（技术楼/办公/商业围出的 8×8 空地） */
   const plazaMin = -8
   const plazaSize = -plazaMin
@@ -227,23 +206,7 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
         />
       </group>
 
-      {/* ── 全息空中道路：贴 +x 边缘、沿 z 通长、抬高 14、无虚线无桥墩 ── */}
-      <group position={[HOLO_X, HOLO_HEIGHT, (HOLO_Z_FROM + HOLO_Z_TO) / 2]}>
-        <mesh
-          geometry={new THREE.PlaneGeometry(HOLO_WIDTH, holoLen)}
-          material={materials.holoSurface}
-          rotation={[-Math.PI / 2, 0, 0]}
-        />
-        {[-1, 1].map((side) => (
-          <mesh
-            key={`holo-edge-${side}`}
-            geometry={new THREE.PlaneGeometry(0.18, holoLen)}
-            material={materials.holoEdge}
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[side * (HOLO_WIDTH / 2 - 0.15), 0.01, 0]}
-          />
-        ))}
-      </group>
+      {/* 旧的全息平板轨道已删除：空中轨道改由 CitySkyTrack（螺旋、水平截面、全息材质）承担 */}
 
       {/* ── 全息广告屏（贴在朝向道路的墙面上，加法混合）── */}
       <mesh
