@@ -66,6 +66,17 @@ export const spaceConfig: SceneConfig = {
       group: '画面',
     },
     {
+      key: 'twinkleSpeed',
+      label: '闪烁速度',
+      type: 'slider',
+      default: 2,
+      min: 0.2,
+      max: 6,
+      step: 0.1,
+      description: '星点闪烁的快慢倍率（1 ≈ 3–18 秒一次；越大越快）',
+      group: '星空',
+    },
+    {
       key: 'stepQuality',
       label: '测地线精度',
       type: 'slider',

@@ -18,6 +18,8 @@ interface BlackHoleProps {
   starDensity: number
   /** 星云/银河带强度 */
   nebulaIntensity: number
+  /** 星点闪烁速度倍率 */
+  twinkleSpeed: number
   /** 曝光 */
   exposure: number
   /** 引力透镜强度倍率（1 = 物理值） */
@@ -60,6 +62,7 @@ export default function BlackHole({
   diskIntensity,
   starDensity,
   nebulaIntensity,
+  twinkleSpeed,
   exposure,
   lensing,
   doppler,
@@ -96,13 +99,14 @@ export default function BlackHole({
     uniforms.uDiskIntensity.value = diskIntensity
     uniforms.uStarDensity.value = starDensity
     uniforms.uNebula.value = nebulaIntensity
+    uniforms.uTwinkleSpeed.value = twinkleSpeed
     uniforms.uExposure.value = exposure
     uniforms.uLensing.value = lensing
     uniforms.uDoppler.value = doppler
     uniforms.uRing.value = ring
     uniforms.uRingWidth.value = ringWidth
     uniforms.uRingScale.value = ringScale
-  }, [uniforms, diskSpeed, diskIntensity, starDensity, nebulaIntensity, exposure, lensing, doppler, ring, ringWidth, ringScale])
+  }, [uniforms, diskSpeed, diskIntensity, starDensity, nebulaIntensity, twinkleSpeed, exposure, lensing, doppler, ring, ringWidth, ringScale])
 
   useFrame((_, delta) => {
     if (!active) return

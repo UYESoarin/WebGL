@@ -23,6 +23,7 @@ export default function SpaceScene({ active, quality, params, onReady }: SceneRu
   const diskIntensity = num(params.diskIntensity, 1.15)
   const starDensity = num(params.starDensity, 1)
   const nebulaIntensity = num(params.nebulaIntensity, 0.8)
+  const twinkleSpeed = num(params.twinkleSpeed, 2)
   const exposure = num(params.exposure, 1.1)
   const stepQuality = num(params.stepQuality, 1)
   const lensing = num(params.lensing, 1)
@@ -44,6 +45,7 @@ export default function SpaceScene({ active, quality, params, onReady }: SceneRu
         diskIntensity={diskIntensity}
         starDensity={quality === 'low' ? starDensity * 0.6 : starDensity}
         nebulaIntensity={nebulaIntensity}
+        twinkleSpeed={twinkleSpeed}
         exposure={exposure}
         lensing={lensing}
         doppler={doppler}
