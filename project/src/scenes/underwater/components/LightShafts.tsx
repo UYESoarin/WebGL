@@ -71,10 +71,13 @@ void main() {
 
   // 水面以上不出现光束：截止带收窄到 1 个单位，避免「光柱穿出水面」
   float aboveWater = smoothstep(uSurfaceY + 0.4, uSurfaceY - 1.0, vWorldY);
+  // 相机在水面之上时也完全隐藏：这些是「竖直立在水里的半透明片」，
+  // 俯视时会看成一圈放射状条纹（用户截图里的扇形）。水下体积光本就不该从水面上看到。
+  float cameraUnderwater = smoothstep(uSurfaceY + 0.6, uSurfaceY - 0.6, cameraPosition.y);
 
   float alpha = soft * vfade * shimmer * volume * aboveWater
     * (0.10 + filaments * 0.34) * uIntensity;
-  gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.45));
+  gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.45) * cameraUnderwater);
 }
 `
 

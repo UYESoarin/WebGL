@@ -227,6 +227,12 @@ export default function GodRays({
     const mesh = meshRef.current
     if (!mesh) return
 
+    // 相机在水面之上时整条效果不参与渲染：屏幕空间光柱是「水下」的现象，
+    // 从水面上方往下看会变成围绕水面的一片放射条纹。
+    const belowSurface = camera.position.y < material.uniforms.uSurfaceY.value - 0.4
+    mesh.visible = belowSurface
+    if (!belowSurface) return
+
     material.uniforms.uTime.value += Math.min(delta, 0.05)
     ;(material.uniforms.uInvProjection.value as THREE.Matrix4)
       .copy((camera as THREE.PerspectiveCamera).projectionMatrixInverse)

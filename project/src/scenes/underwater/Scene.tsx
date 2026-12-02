@@ -193,7 +193,7 @@ export default function UnderwaterScene({
           surfaceY={SURFACE_Y}
           // 海面要一直铺到雾里，而不是刚好盖住展台：
           // 半径按世界尺度给（120 单位），再除以展开台缩放 k 换回作者尺度。
-          radius={120 / k}
+          radius={60 / k}
           intensity={values.beamIntensity}
           waveHeight={values.waveHeight}
           waveSpeed={values.waveSpeed}
@@ -209,6 +209,7 @@ export default function UnderwaterScene({
 
         {/* R2-U2：屏幕空间体积光束（?god=1 开启）；与实体 LightShafts 叠加，近景仍由实体平面提供 */}
         <GodRays
+          // 只有相机在水下才启用：从水面上方看，屏幕空间光柱没有物理意义
           enabled={active && godRaysEnabled}
           direction={[9, 20, 7]}
           // high 档 28 步、medium 16 步：步数越多光柱边缘越干净，也是两档的可见差异
