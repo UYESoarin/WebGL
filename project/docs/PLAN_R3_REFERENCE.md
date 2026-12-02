@@ -13,10 +13,10 @@
 | 1 | **MOTHLIGHT // Vesper-9** | 雨夜赛博城市（步行/驾驶） | <https://github.com/hahaliu1029/fable5.2demo>（`mothlight/`） | ✅ 源码 + `mothlight/REPORT.md` 详述实现与「造假」清单 | three.js r170 + 全自写 GLSL + EffectComposer + Reflector，单文件 586 KB |
 | 2 | **Tidebell** | 水下探索（珊瑚礁→深渊） | 同上仓库（`tidebell/`） | ✅ 源码 + `tidebell/README.md` | three.js r170 + 全自写着色器；48 个模型由 Blender Python 脚本生成 |
 | 3 | **Abyssal Garden** | 梦幻海藻林/沉船/蝠鲼 | <https://github.com/Noniv/abyssal-garden> | ✅ `source/src/{world,shaders,main,quality}.js` | **WebGPU 直写**（无引擎），单文件 96 KB，全程序化 |
-| 4 | **Painted Valley** | 绘画感山谷 | <https://patch.gg/blendi/painted-valley> | ⚠️ 页面为 JS 应用，未取到源码；仅作**视觉风格**参考 | Patch/Build + Blender 资产 |
+| 4 | **Painted Valley** | 绘画感山谷 | <https://git.patch.gg/blendi/painted-valley.git> | ✅ **源码已取到**（自建 git 客户端拉取 95 objects / 82 文件，见 §九）；贴图是 LFS 指针，二进制资产拿不到 | three.js + 全自写 GLSL（`src/lib/{blades,ground,glsl,frame}.js`、`src/valley/*.js`） |
 | 5 | **Petalwake** | 花海/海崖/港口小镇飞行 | <https://github.com/jjcm/petalwake> | ✅ 源码 + README 详述管线 | three.js r187 + 自写 GLSL；地形与建筑由离线脚本烘焙 |
 
-> 说明：1 与 2 是同一个仓库里的两个 demo，`README.md` 的「How it is made」按项目分节，两个子目录各有自己的报告。3 是 WebGPU，我们**只借技法不借架构**（我们坚持 WebGL2 + R3F）。4 只能拿到项目页，若需要其具体做法，请提供截图或说明（我按图反推）。
+> 说明：1 与 2 是同一个仓库里的两个 demo，`README.md` 的「How it is made」按项目分节，两个子目录各有自己的报告。3 是 WebGPU，我们**只借技法不借架构**（我们坚持 WebGL2 + R3F）。4 的源码已通过自建客户端取到（`git.patch.gg`，direct `git clone` 在本机因 schannel `SEC_E_NO_CREDENTIALS` 失败），做法见 §九。
 
 ---
 
@@ -91,7 +91,7 @@
 | N2 | 草地改 **GPU 摆放**（视距内恒定密度、随相机重落位） | `GrassField.tsx` | Petalwake | 扩大可视范围而不增加 draw 数 |
 | N3 | 云**烘焙成天空纹理**（一次性 ray-march），只留平移 | 新 `CloudBake.ts` + `SkyDome.tsx` | Petalwake | 云有体积感、不抖 |
 | N4 | 河面加**岸边泡沫 + 菲涅尔**（Gerstner 已在） | `river`/`water` 相关 | Petalwake / Abyssal | 水岸过渡自然 |
-| N5 | 参考 4（Painted Valley）的**绘画感**：轮廓暗化 + 少量色阶分离（posterize 很轻）可选 | 场景后期 | Painted Valley | 与其它场景风格协调（谨慎，先做 A/B） |
+| N5 | 参考 4（Painted Valley）的**绘画感后期**：`painted()` 4 窗口方差取平 + 深度自适应笔刷半径 + 只压高光的画家曲线（A/B 开关） | 场景后期 | Painted Valley `frame.js` | 中景平涂、近景保留草叶、远景保留轮廓 |
 
 ### R3.4 太空（小幅收尾）
 
@@ -147,5 +147,83 @@
 - MOTHLIGHT // Vesper-9：<https://github.com/hahaliu1029/fable5.2demo>（`mothlight/`，报告 `mothlight/REPORT.md`）
 - Tidebell：<https://github.com/hahaliu1029/fable5.2demo>（`tidebell/`，`tidebell/README.md`）
 - Abyssal Garden：<https://github.com/Noniv/abyssal-garden>（`source/src/`，WebGPU）
-- Painted Valley：<https://patch.gg/blendi/painted-valley>（仅项目页）
+- Painted Valley：<https://git.patch.gg/blendi/painted-valley.git>（源码已取，见 §九；演示页 <https://patch.gg/blendi/painted-valley>）
 - Petalwake：<https://github.com/jjcm/petalwake>（`src/`、`tools/terrain/bake.py`、`tools/town/`）
+
+---
+
+## 九、Painted Valley 源码分析（2026-12-03 补）
+
+### 9.1 怎么拿到的（可复用的工具）
+
+`git clone` 在本机直接失败：`fatal: unable to access ...: schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS (0x8009030e)`（沙箱里 Git for Windows 的 schannel 拿不到凭据；`http.sslBackend=openssl` 被忽略）。该 host 也不支持 dumb HTTP（`/HEAD`、`/archive/*.tar.gz`、Gitea/GitLab 风格 API 全 404），只能走 smart 协议。
+
+因此写了 `scripts/gitless_fetch.py`（纯 Python stdlib，约 300 行）：解析 `info/refs?service=git-upload-pack` → 用 **pkt-line 编码**发 `want <sha> multi_ack_detailed no-progress side-band-64k thin-pack ofs-delta` + `deepen 1`（浅拉，只要 HEAD 树）+ `done` → 解 `side-band-64k` → 解 pack v2（ofs-delta / ref-delta / zlib 增量）→ 用 `sha1("<type> <len>\0"+data)` 建索引 → 遍历 tree 还路径。
+
+```bash
+python scripts/gitless_fetch.py https://git.patch.gg/blendi/painted-valley.git .tmp-pv --list
+python scripts/gitless_fetch.py <url> .tmp-pv --dump     # 文件落到 .tmp-pv/src/
+python scripts/gitless_fetch.py <url> .tmp-pv --cat src/valley/sky.js
+```
+结果：`pack v2, 95 objects, 1.87 MB`，82 个文件。`.tmp-pv/` 已加进 `.gitignore`（临时检出，不入库）。贴图是 **Git LFS 指针**（131 字节），二进制资产拿不到，但着色器与逻辑全在。
+
+### 9.2 文件地图
+
+| 文件 | 行数级 | 作用 |
+| --- | --- | --- |
+| `src/valley/strokes.js` | 2.9 KB | **笔触贴图**：R = 明暗调子（128 = 无），B = 石头位置；9 次偏移绘制保证平铺无缝 |
+| `src/lib/ground.js` | 10.4 KB | 地面：`groundAt(xz)` 解析高度 + 有限差分法线；片元叠 `tMap`（笔触/色）、`tState`、`tFire` |
+| `src/lib/blades.js` | 13.7 KB | **四层相机跟随草环**（cell 0.05/0.09/0.2/0.625 m，8/4/3/3 行顶点），逐层 fade |
+| `src/valley/clouds.js` | 19.4 KB | 积云 = 球堆 + 噪声鼓包 → ray-march 进 **cubemap**，每帧只画一条带 |
+| `src/valley/backdrop.js` | 26.6 KB | 远山 = 高度图一次算好 → 着色器长距离读图「画」成环绕天际的一条画，颜色拆成「受光/背光/照度/空气量」 |
+| `src/valley/sky.js` | 11.1 KB | 天空与光照：**按太阳高度插值的 KEYS 表**，同一组颜色同时喂草/远山/云 |
+| `src/lib/frame.js` | 33.0 KB | 后期：火体积 → 烟/火星 → Bloom → **绘画化 pass** + ink 线 + 画家曲线 + ACES |
+| `src/valley/{farwoods,floor,horizon,trees,village,water,world,main}.js` | — | 远景林/地面/地平线/树/村落/水/世界装配/主循环 |
+
+### 9.3 六个可迁移技法（原理 → 我们怎么用）
+
+1. **笔触贴图 + 多尺度采样**（`strokes.js` + `ground.js`）
+   512² canvas 上画三层密度（70 个宽软斑 → 420 条短笔触 → 900 个小点）+ 9 组蓝色石头；每次绘制都在 9 个 ±size 偏移处重复 → 无缝平铺；`CanvasTexture` + `RepeatWrapping` + mipmap + 最大各向异性。地面在**多个尺度上采样同一张图**，于是「近处是草叶笔触、中景是一团团的色块、远景是平的」，这正是我们要的「绘画感」而不是「贴图感」。
+   落点：`src/scenes/nature/terrain.ts` 的顶点色改为「基础色 + 笔触调子」，`createNatureTerrain` 生成时按 2–3 个尺度采样同一张程序化 canvas 纹理（复用我们已有的 `mulberry32`），成本≈0（一张 512² 纹理 + 一次 Canvas 生成）。
+
+2. **相机跟随的草环**（`blades.js`）
+   四环 `{cell, tile, tiles, rows, fade}`：环的覆盖范围 `tile × tiles` 米，**每根草不存位置**——它站在哪个世界格、多高、往哪歪、什么颜色，全由「格编号 + salt」的哈希决定（`cellRand(cell, uSalt)`），所以走开再回来还是同一根草。每个环用 `smoothstep` 在**自己的随机距离**上淡入淡出，避免整体 pop；中远环用更少行数（8→4→3 行）和更宽（1→2→4.6→10 倍宽）的草「一叶代多叶」。
+   落点：我们 `GrassField.tsx` 现在是 CPU 摆 26000 个实例、一次性 `InstancedMesh`。改成「GPU 由 `aCell` 生成 + 相机跟随四环」可以把草推到 10 万级而 CPU 零成本；**这是自然场景最值得先做的一步**（N2）。
+
+3. **云 = 球堆 → 预渲染 cubemap**（`clouds.js`）
+   14 朵云、每朵最多 44 个球（240 个 puff），球面用三层噪声鼓包；用 ray-march 把云**渲进 cubemap**，而且**每帧只画一条带**（360°/N 条，几秒走完一圈）；天空着色器只做一次采样。成本从「每帧体积步进」变「每帧一次 2D lookup」。
+   落点：`src/scenes/nature/components/SkyDome.tsx` 的云改「离线/首帧烘一张 cubemap」；`quality` 决定立方体分辨率与条带数。适合我们「四个场景都要 40+ FPS」的预算。
+
+4. **远景 = 一张环绕天际的画**（`backdrop.js`）
+   先把地面高度算进一张 map（`SPAN = 86 km`），再让着色器**沿每条视线的长距离读图**画出丘陵/雪山/更淡的一层；每个点的颜色拆成「受光色、背光色、照度、空气量」四件，天空穹顶再按时辰把它们混起来——**换时辰不用重画山**。
+   落点：自然场景的「角部锥形山」现在是真几何（`terrain.ts` + 远山体块）。可以保留近处真山，把**更远的两层**换成 backdrop 式「贴图长距采样」，既补纵深又省三角面（N1 的延伸）。
+
+5. **绘画化后期**（`frame.js` 的 `painted()`）
+   对每个像素取 4 个**重叠窗口**的均值与方差，选「最平静」的那个（权重 `1/(var⁴)`，软混合避免闪烁）→ 得到「一块块平涂」；笔刷半径**按深度**变：`away < 16 m` 或 `> 140 m` 时 r=1（近处保留草叶、远处保留房屋轮廓），中景 r=2。再叠 ink 线（用 alpha 差 + 深度判定「谁挡住谁」）、画家曲线（只压高光：`min(c,0.62) + 0.38*(1-exp(-hi/0.38))`）、暗角、ACES、dither。
+   落点：`ScenePostFx` 尾部加一个可开关的 `paint` pass（低分辨率 + 上采样），自然场景先 A/B。这是「Painted Valley 风格」最廉价、最见效的一步——**不动几何、不动材质**。
+
+6. **天空/光照由一个数字驱动**（`sky.js` 的 `KEYS`）
+   `{e: 太阳高度角, sun, amb, bounce, zenith, mid, horizon, glow, fog, fogSun}` 一组关键帧插值，同一组颜色同时喂草、远山、云、雾。我们的自然场景已有三档 `timePreset`（dawn/noon/dusk），可以升级成「连续时间 + 关键帧插值」，顺便把雾色/天光/地表色统一到一个来源。
+
+### 9.4 对我们的 R3.3（自然）重排
+
+原 N1–N5 保留，插入两项并用 Painted Valley 的做法替换：
+
+| 步 | 内容（更新） | 参考 | 验收 |
+| --- | --- | --- | --- |
+| N1 | 地形烘焙：顶点色 + 曲率 AO + 花丛/草簇 mask，并引入**笔触贴图多尺度采样** | PV `strokes.js`/`ground.js` | 中景能看出「笔触」而非平滑渐变 |
+| N2 | **GPU 相机跟随草环**（四环、哈希生成、逐环随机淡出）替换 CPU 实例 | PV `blades.js` | 草覆盖到 60 m 且 CPU 帧耗时下降；无 pop |
+| N3 | 云改「球堆 → cubemap 预渲染」，每帧只画一条带 | PV `clouds.js` | 抬头看云有体积感，帧率不掉 |
+| N4 | 远山加「backdrop 式长距采样层」，近处保留真几何 | PV `backdrop.js` | 天际有三层空气透视，深度感明确 |
+| N5 | 绘画化后期 A/B（`paint` pass，可开关） | PV `frame.js` | 中景平涂、边缘干净；与其它三场景风格协调 |
+| N6 | 岸边/水面泡沫与河道材质精修（保留原计划） | Tidebell | 水陆交界不脏 |
+
+> 顺序理由：N2 收益最大（性能 + 数量级）；N1 是 N2 与 N5 的前置（草的颜色与笔触来自地形 mask）；N5 最后做，因为它会放大前四项的瑕疵。
+
+### 9.5 不该照抄的
+
+- 它的**整体是单场景作品**（一个山谷），没有「四场景 + 首页 + 参数面板」的框架；我们只借技法，不借结构（与本文档开头硬约束一致）。
+- 它大量依赖 **Blender 预生成资产 + LFS 贴图**，我们拿不到二进制，所以「资产形状」不能抄；能抄的是**运行时技法**。
+- `frame.js` 的火/烟体积是它的叙事核心，我们有四个独立主题，**不必**引入体积火。
+
+
