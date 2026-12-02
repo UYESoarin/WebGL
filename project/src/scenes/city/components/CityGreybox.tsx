@@ -96,7 +96,7 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
           createFacadeMaterial({
             color: b.color,
             litRatio: b.id === 'commercial' ? 0.20 : b.id === 'office' ? 0.12 : 0.16,
-            windowIntensity: 1.15 + neon * 0.85,
+            windowIntensity: 0.92 + neon * 0.38,
             seed: 11.3 + index * 7.7,
           }),
         ]),

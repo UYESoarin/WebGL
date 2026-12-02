@@ -20,12 +20,13 @@ function num(value: unknown, fallback: number): number {
 }
 
 /**
- * 未来科技城市 —— greybox 阶段。
+ * 未来科技城市 —— 灰盒布局 + 效果层。
  *
- * 当前只交付「位置与尺寸」：一条贴 +z 边的单行道、一条横跨场景的空中车道、
- * 三栋闭合盒体楼，以及占位车/飞行器。精致效果（窗灯、全息屏、积水反射、
- * 雨雾、车流动画）暂缓，等这套布局被确认后再逐个接回——之前的实现都在
- * git 历史里（提交 `acdc020`），接回时按新布局改坐标即可。
+ * 布局唯一真源是 `roadPlan.ts`（道路/人行道/街区/全息路/路灯/交通灯/建筑），
+ * `CityGreybox` 只负责渲染，`scripts/check-city-plan.ts` 对同一份数据做几何断言。
+ * 效果层：幕墙窗格（`cityMaterials.ts` 的对象空间切窗）、全息屏与霓虹灯箱（程序化
+ * CanvasTexture）、湿路面（积水遮罩压低 roughness + 程序化 IBL 反射）、雨丝与溅射、
+ * 车流沿含圆弧的道路中心线行驶、飞行器带拖尾；后处理见 `config.ts` 的 `postfx`。
  */
 export default function CityScene({
   active,

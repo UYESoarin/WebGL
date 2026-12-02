@@ -39,9 +39,12 @@ vec2 facadePlane = facadeN.x > facadeN.z ? vFacadePos.zy : vFacadePos.xy;
 if (facadeN.y > 0.5) {
   facadePlane = vec2(0.0);
 }
-vec2 facadeCell = vec2(facadePlane.x / 1.9, vFacadePos.y / 3.3);
+// 窗格世界尺度：列宽 3.0、层高 4.6（16 宽的塔 = 5 列、96 高 = 21 层）。
+// 太小会在大屏上糊成噪点，太大又不像办公楼——3.0/4.6 是折中值。
+vec2 facadeCell = vec2(facadePlane.x / 3.0, vFacadePos.y / 4.6);
 vec2 facadeF = fract(facadeCell);
-float facadeWin = step(0.20, facadeF.x) * step(facadeF.x, 0.80) * step(0.24, facadeF.y) * step(facadeF.y, 0.82);
+// 窗洞占格子的 46%×52%，留出明显的竖向壁柱与楼层线
+float facadeWin = step(0.27, facadeF.x) * step(facadeF.x, 0.73) * step(0.26, facadeF.y) * step(facadeF.y, 0.78);
 facadeWin *= step(0.5, 1.0 - facadeN.y);
 float facadeHashV = facadeHash(facadeCell + uSeed);
 float facadeLit = step(1.0 - uLitRatio, facadeHashV);
@@ -206,6 +209,10 @@ export function createHoloScreenTexture(seed = 1): THREE.CanvasTexture {
   for (let y = 0; y < size; y += 4) ctx.fillRect(0, y, size, 1)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
+  // 斜视时的高频闪烁（用户看到的「噪点」）主要来自贴图采样，开各向异性 + mipmap
+  texture.anisotropy = 8
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
   return texture
 }
 
@@ -234,5 +241,9 @@ export function createNeonSignTexture(seed = 0): THREE.CanvasTexture {
   }
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
+  // 斜视时的高频闪烁（用户看到的「噪点」）主要来自贴图采样，开各向异性 + mipmap
+  texture.anisotropy = 8
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
   return texture
 }

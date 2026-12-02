@@ -21,6 +21,7 @@ const SPLASH_COUNT_LOW = 36
 const RAIN_VERTEX = /* glsl */ `
 attribute vec3 aOrigin;
 attribute float aSeed;
+attribute float aTail;
 uniform float uTime;
 uniform float uHeight;
 uniform float uAmount;
@@ -32,9 +33,9 @@ void main() {
   // 轻微风向偏移：越高的雨滴偏移越大，形成斜雨
   float wind = 0.16 + aSeed * 0.22;
   vec3 pos = vec3(aOrigin.x + (uHeight - y) * wind, y, aOrigin.z + (uHeight - y) * wind * 0.55);
-  // 每滴是一条短竖线：端点由 aOrigin.y 的小数部分区分
-  float tail = step(0.5, fract(aSeed * 37.0));
-  pos.y += tail * 0.36;
+  // 每滴是一条短竖线：两个端点靠 aTail(0/1) 拉开 0.36 的长度
+  pos.y += aTail * 0.36;
+  pos.x += aTail * wind * 0.18;
   vFade = (0.35 + aSeed * 0.65) * uAmount;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
 }
@@ -99,31 +100,35 @@ export default function CityRain({ amount = 0.3, quality = 'high' }: CityRainPro
         return s / 4294967296
       }
     })()
-    const origins = new Float32Array(dropCount * 3)
-    const seeds = new Float32Array(dropCount)
-    const positions = new Float32Array(dropCount * 6)
-    const positionsSeeds = new Float32Array(dropCount * 2)
+    const origins = new Float32Array(dropCount * 2 * 3)
+    const seeds = new Float32Array(dropCount * 2)
+    const tails = new Float32Array(dropCount * 2)
+    const positions = new Float32Array(dropCount * 2 * 3)
     for (let i = 0; i < dropCount; i += 1) {
       const x = (rng() * 2 - 1) * (CITY_HALF + 2)
       const z = (rng() * 2 - 1) * (CITY_HALF + 2)
       const y = rng() * 32
-      origins[i * 3] = x
-      origins[i * 3 + 1] = y
-      origins[i * 3 + 2] = z
-      seeds[i] = rng()
-      positionsSeeds[i * 2] = rng()
-      positionsSeeds[i * 2 + 1] = rng()
-      positions[i * 6] = x
-      positions[i * 6 + 1] = y
-      positions[i * 6 + 2] = z
-      positions[i * 6 + 3] = x
-      positions[i * 6 + 4] = y + 0.36
-      positions[i * 6 + 5] = z
+      const seed = rng()
+      // aOrigin / aSeed / aTail 是**逐顶点**属性：一条线两个端点写同一份数据，
+      // 只有第二端点抬高 0.36 形成雨丝长度。（此前只写了 dropCount 份，
+      // 第二端点读到越界数据 → 满屏随机长线，这就是「杂乱细丝」的根因。）
+      for (let v = 0; v < 2; v += 1) {
+        const vi = i * 2 + v
+        origins[vi * 3] = x
+        origins[vi * 3 + 1] = y
+        origins[vi * 3 + 2] = z
+        seeds[vi] = seed
+        tails[vi] = v
+        positions[vi * 3] = x
+        positions[vi * 3 + 1] = y + v * 0.36
+        positions[vi * 3 + 2] = z
+      }
     }
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
     geometry.setAttribute('aOrigin', new THREE.BufferAttribute(origins, 3))
     geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1))
+    geometry.setAttribute('aTail', new THREE.BufferAttribute(tails, 1))
     const uniforms = {
       uTime: { value: 0 },
       uHeight: { value: 32 },

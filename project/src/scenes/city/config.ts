@@ -5,10 +5,10 @@ import { CITY_HALF } from './roadPlan'
  * 城市场景参数（V2-C 重做）。
  *
  * 尺度基准（作者尺度，会被 k = halfSize / CITY_HALF 缩放到展台）：
- *   - 展台/场景半径 CITY_HALF = 26；
- *   - 地面道路宽 14、贴着场景两条边绕一个转角；
- *   - 空中道路宽 5.2、抬高 7.2，与地面道路的一段平行；
- *   - 三栋楼贴边排布，只做朝向场景内的墙面。
+ *   - 展台/场景半径 CITY_HALF = 20，展台 halfSize = 11；
+ *   - 地面单行道宽 9、贴着 +z/+x 两条边绕一个内圆角（内 7.5 / 外 6），人行道 5.5；
+ *   - 全息车道宽 8、抬高 14、沿 z 通长；
+ *   - 三栋楼铺满街区并四边贴边（塔 96 高 > 办公 52 > 商业 26），占地比 41%。
  */
 export const cityConfig: SceneConfig = {
   camera: {
@@ -34,7 +34,7 @@ export const cityConfig: SceneConfig = {
   },
   // 效果层：雨夜霓虹需要 Bloom，但阈值抬高、强度压低，避免窗格过曝成白团
   postfx: {
-    bloom: { intensity: 0.46, luminanceThreshold: 1.0, luminanceSmoothing: 0.3, radius: 0.72 },
+    bloom: { intensity: 0.42, luminanceThreshold: 1.25, luminanceSmoothing: 0.32, radius: 0.7 },
     vignette: 0.26,
     saturation: 0.08,
     clearColor: '#04060b',
