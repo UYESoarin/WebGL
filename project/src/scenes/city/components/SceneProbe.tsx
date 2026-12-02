@@ -62,6 +62,7 @@ export default function SceneProbe({ enabled = true }: SceneProbeProps) {
     pmrem.dispose()
 
     scene.environment = filtered.texture
+    scene.environmentIntensity = 1.35
     // 保留旧引用以便热更新时不悬空
     void previous
   })

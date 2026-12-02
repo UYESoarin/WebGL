@@ -36,6 +36,8 @@ const CAR_LENGTH = 7.2
 const CAR_HEIGHT = 1.05
 const CAR_BASE_Y = 0.62
 
+/** 基准时速（展台单位/秒），实际速度 = BASE_SPEED × 面板倍率 */
+const BASE_SPEED = 6.2
 const MAX_CARS = 1
 
 interface CarPathSample {
@@ -95,6 +97,10 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
     }
   }, [])
 
+  /** 速度倍率实时读取：滑条改动后立即作用到已在路上的车（原来只在生成时读一次） */
+  const speedRef = useRef(speed)
+  speedRef.current = speed
+
   const cars = useRef<CarSlot[]>(
     Array.from({ length: MAX_CARS }, (_, i) => ({ active: false, distance: 0, speed: 0, cooldown: 0.4 + i * 1.6 })),
   )
@@ -108,10 +114,10 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
         if (car.cooldown <= 0) {
           car.active = true
           car.distance = 0
-          car.speed = 6.2 * speed * (0.95 + Math.random() * 0.1)
+          car.speed = 0.95 + Math.random() * 0.1
         }
       } else {
-        car.distance += car.speed * delta * q
+        car.distance += BASE_SPEED * speedRef.current * car.speed * delta * q
         if (car.distance > PATH_LEN) {
           car.active = false
           car.distance = 0
