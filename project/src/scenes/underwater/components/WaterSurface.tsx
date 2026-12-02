@@ -194,7 +194,8 @@ void main() {
   float ripple2 = view_noise(vec2(p.x * 9.0 * uRippleDensity - uTime * 0.12, p.y * 7.0 * uRippleDensity + uTime * 0.08));
 
   // 径向软边：水面在到达展台边缘之前淡出，避免出现矩形硬边
-  float rimFade = smoothstep(0.98, 0.42, r);
+  // 圆盘边缘在 r=1；从 0.86 开始淡出，配合 alpha 归零，边界不可见
+  float rimFade = smoothstep(1.0, 0.86, r);
 
   bool eyeBelow = cameraPosition.y < uSurfaceY;
 
@@ -291,7 +292,8 @@ export default function WaterSurface({
   const { geometry, material } = useMemo(() => {
     // 半径放大到内容范围的 1.4 倍：配合 rimFade，硬边落在画面之外；
     // 128×128 细分：本轮加入最短 3.3 波长的细节波，96 段会把它抹平。
-    const geometry = new THREE.PlaneGeometry(radius * 3.6, radius * 3.6, 128, 128).rotateX(-Math.PI / 2)
+    // 用圆盘而不是方板：方板的四条直边在水下仰视时会露出来（用户反馈「面片显现」）。
+    const geometry = new THREE.CircleGeometry(radius * 2.0, 128).rotateX(-Math.PI / 2)
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
