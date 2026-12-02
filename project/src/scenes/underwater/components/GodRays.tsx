@@ -90,9 +90,8 @@ const FRAGMENT = /* glsl */ `
     // 距光源越远越弱。注意不能让它归零：水下视角常常「太阳在画面之外」，
     // 那样整屏都是 0，看起来就像特效没开（high/low 没区别的真因之一）。
     // 所以保留 0.30 的下限，再由平方项给出方向感。
-    // 离上方收敛点越远越弱，但保留中段强度（否则整屏只有顶部一条亮）
-    float radial = 1.0 - clamp(length((uv - uSunUv) * vec2(1.0, 0.55)) / 1.25, 0.0, 1.0);
-    radial = mix(0.35, 1.0, radial);
+    float radial = 1.0 - clamp(length(uv - uSunUv) / 1.15, 0.0, 1.0);
+    radial = mix(0.40, 1.0, radial * radial);
 
     // 水面裁剪：用到该像素的深度重建世界坐标，水面之上直接淡出。
     // 之前没有这一步，光束会「穿出水面」继续画到天空里（用户截图指出的问题）。
@@ -231,13 +230,14 @@ export default function GodRays({
       .copy((camera as THREE.PerspectiveCamera).projectionMatrixInverse)
     ;(material.uniforms.uCameraMatrixWorld.value as THREE.Matrix4).copy(camera.matrixWorld)
 
-    // 收敛点固定在屏幕上方（水面所在方向），而不是投影太阳：
-    // 太阳经常在画面之外，把它钳到边缘会让整屏朝一个边角拉扯成扇形。
-    // 水下光柱本来就是「从水面向下发散」，锚在上方中心才符合观感。
+    // 光源方向 → 屏幕坐标（取很远的一点，保证落在视锥内或按方向裁剪）
     const sunWorld = lightDir.clone().multiplyScalar(1000).add(camera.position)
     const sunNdc = sunWorld.project(camera)
-    const anchorX = THREE.MathUtils.clamp(0.5 + sunNdc.x * 0.12, 0.3, 0.7)
-    material.uniforms.uSunUv.value.set(anchorX, 1.22)
+    const clampUv = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+    material.uniforms.uSunUv.value.set(
+      clampUv(sunNdc.x * 0.5 + 0.5, -0.15, 1.15),
+      clampUv(sunNdc.y * 0.5 + 0.5, -0.15, 1.15),
+    )
 
     // 深度 pass：隐藏自身，临时替换材质，渲染到半分辨率 RT，再还原状态
     mesh.visible = false
