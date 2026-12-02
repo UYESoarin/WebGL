@@ -64,7 +64,7 @@ export default function CityScene({
       />
 
       <group scale={k}>
-        <CityGreybox halfSize={AUTHORED_HALF} quality={quality} />
+        <CityGreybox />
       </group>
     </group>
   )

@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "check:glsl": "node scripts/check-glsl.mjs",
-    "check": "npm run typecheck && npm run check:glsl"
+    "check": "tsc -b && node scripts/check-glsl.mjs && node --experimental-strip-types scripts/check-city-plan.ts",
+    "check:plan": "node --experimental-strip-types scripts/check-city-plan.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
