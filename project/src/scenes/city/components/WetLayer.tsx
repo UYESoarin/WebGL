@@ -49,12 +49,12 @@ const FRAGMENT = /* glsl */ `
   // 必须与城市路面材质里的 roadPuddle **同参数**，否则水洼与反光对不上。
   // 只用两层低频噪声：三层叠加会碎成 1–2 像素的明暗斑，远看就是脏。
   float puddleMask(vec2 q, float wet) {
-    float a = vnoise(q * 0.085 + 3.1);
-    float b = vnoise(q * 0.24 + 11.7);
-    float v = a * 0.68 + b * 0.32;
-    float spread = mix(1.0, 0.55, vSurface);
-    return smoothstep(0.50 - wet * 0.10 * spread, 0.66 - wet * 0.06 * spread, v);
-  }
+    // 只要一层超低频噪声：不做多层叠加，水洼就是几块干净的大斑，
+    // 也就不存在碎纹理（用户 m08654：先不要噪声，要看到明显的水坑）。
+    float v = vnoise(q * 0.09 + 3.1);
+    float spread = mix(1.0, 0.60, vSurface);
+    return smoothstep(0.42 - wet * 0.06 * spread, 0.56 - wet * 0.06 * spread, v);
+    }
 
   // 雨滴落水：每格随机中心/相位/速度的扩散环（沿用重构前的写法）
   float ripple(vec2 p, float t) {

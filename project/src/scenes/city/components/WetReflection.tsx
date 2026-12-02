@@ -55,12 +55,12 @@ const FRAGMENT = /* glsl */ `
 
   // 与路面材质 roadPuddle() 完全同参：保证倒影正好落在水洼里
   float puddleMask(vec2 q, float wet) {
-    float a = vnoise(q * 0.085 + 3.1);
-    float b = vnoise(q * 0.24 + 11.7);
-    float v = a * 0.68 + b * 0.32;
-    float spread = mix(1.0, 0.55, vSurface);
-    return smoothstep(0.50 - wet * 0.10 * spread, 0.66 - wet * 0.06 * spread, v);
-  }
+    // 只要一层超低频噪声：不做多层叠加，水洼就是几块干净的大斑，
+    // 也就不存在碎纹理（用户 m08654：先不要噪声，要看到明显的水坑）。
+    float v = vnoise(q * 0.09 + 3.1);
+    float spread = mix(1.0, 0.60, vSurface);
+    return smoothstep(0.42 - wet * 0.06 * spread, 0.56 - wet * 0.06 * spread, v);
+    }
 
   void main() {
     float wet = clamp(uWetness, 0.0, 1.0);
@@ -131,7 +131,7 @@ export default function WetReflection({ wetness = 0.85, quality = 'high' }: WetR
     mat.fragmentShader = FRAGMENT
     mat.uniforms.uTime = { value: 0 }
     mat.uniforms.uWetness = { value: wetness }
-    mat.uniforms.uStrength = { value: 1.15 }
+    mat.uniforms.uStrength = { value: 1.45 }
     mat.transparent = true
     mat.depthWrite = false
     mat.blending = THREE.AdditiveBlending
