@@ -80,7 +80,7 @@ export const underwaterConfig: SceneConfig = {
       key: 'fogDensity',
       label: '水体浓度',
       type: 'slider',
-      default: 0.036,
+      default: 0.08,
       min: 0.012,
       max: 0.16,
       step: 0.002,
