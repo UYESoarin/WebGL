@@ -15,14 +15,18 @@ import { CITY_HALF, HOLO_HEIGHT, HOLO_X, HOLO_Z_FROM, HOLO_Z_TO, ROAD_CENTER, RO
  *   - 全部槽位制 + 每帧写矩阵，不产生 React 重渲染。
  */
 
-/** 转角圆弧半径：必须保证 z = ROAD_CENTER - R 仍在车行道内（≥ ROAD_INNER = 11） */
+/**
+ * 转角圆弧半径：圆心在 (ROAD_CENTER-R, ROAD_CENTER-R) = (11.5, 11.5)，
+ * 两个切点分别是 (11.5, 15.5) 与 (15.5, 11.5)，正好落在 +z 车行道与 +x 车行道的
+ * 中心线上、且不越出车行道内边界 ROAD_INNER = 11。
+ */
 const TURN_R = 4
-/** 车辆进场点（展台外一点）与出场点 */
-const PATH_X_START = CITY_HALF + 3
-const PATH_Z_END = -CITY_HALF - 3
-const ARC_CX = ROAD_CENTER + TURN_R
+const ARC_CX = ROAD_CENTER - TURN_R
 const ARC_CZ = ROAD_CENTER - TURN_R
-const L1 = PATH_X_START - ARC_CX
+/** 入场 = +z 车行道的 -x 端；出场 = +x 车行道的 -z 端；都在展台边沿内 */
+const PATH_X_START = -CITY_HALF
+const PATH_Z_END = -CITY_HALF
+const L1 = ARC_CX - PATH_X_START
 const L2 = (Math.PI / 2) * TURN_R
 const L3 = ARC_CZ - PATH_Z_END
 const PATH_LEN = L1 + L2 + L3
@@ -34,30 +38,34 @@ interface CarPathSample {
 }
 
 /**
- * 单行道中心线：从 +x 端沿 z = ROAD_CENTER 驶向转角，
- * 绕过半径 TURN_R 的圆弧后沿 x = ROAD_CENTER 驶向 -z 端。
- * heading 是绕 Y 的旋转角，车身建模朝向 -x，因此 heading=0 表示朝 -x。
+ * 单行道中心线（按 roadPlan 的真实道路几何）：
+ *   ① 沿 +z 边车行道中心线 z = ROAD_CENTER，从 x = -CITY_HALF 驶向转角；
+ *   ② 绕内转角圆弧（圆心 (11.5,11.5)、R=4）转到 +x 边车行道；
+ *   ③ 沿 x = ROAD_CENTER 从转角驶向 z = -CITY_HALF。
+ * heading 是绕 Y 的旋转角；车身建模朝向 -x，故 heading=0 朝 -x、π 朝 +x、-π/2 朝 -z。
  */
 function sampleCarPath(s: number): CarPathSample {
   const d = ((s % PATH_LEN) + PATH_LEN) % PATH_LEN
+  // ① 沿 +z 边车行道中心线，从 -x 端向 +x 行驶
   if (d < L1) {
-    return { x: PATH_X_START - d, z: ROAD_CENTER, heading: 0 }
+    return { x: PATH_X_START + d, z: ROAD_CENTER, heading: Math.PI }
   }
+  // ② 绕过内转角圆弧：θ 从 90° 转到 0°，切点 (ARC_CX, ROAD_CENTER) → (ROAD_CENTER, ARC_CZ)
   if (d < L1 + L2) {
-    // θ 从 90° 转到 180°：切点分别是 (ARC_CX, ROAD_CENTER) 与 (ROAD_CENTER, ARC_CZ)
-    const theta = Math.PI / 2 + (d - L1) / TURN_R
+    const theta = Math.PI / 2 - (d - L1) / TURN_R
     const x = ARC_CX + TURN_R * Math.cos(theta)
     const z = ARC_CZ + TURN_R * Math.sin(theta)
-    const dx = -Math.sin(theta)
-    const dz = Math.cos(theta)
+    const dx = Math.sin(theta)
+    const dz = -Math.cos(theta)
     return { x, z, heading: Math.atan2(dz, -dx) }
   }
+  // ③ 沿 +x 边车行道中心线，从转角驶向 -z 端
   const t = d - L1 - L2
   return { x: ROAD_CENTER, z: ARC_CZ - t, heading: -Math.PI / 2 }
 }
 
-const MAX_CARS = 3
-const MAX_CRAFTS = 2
+const MAX_CARS = 1
+const MAX_CRAFTS = 1
 
 interface CarSlot {
   active: boolean
@@ -162,7 +170,7 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
         if (car.cooldown <= 0) {
           car.active = true
           car.distance = 0
-          car.speed = (6.4 + i * 1.6) * speed * (0.92 + Math.random() * 0.16)
+          car.speed = 4.8 * speed * (0.95 + Math.random() * 0.1)
         }
       } else {
         car.distance += car.speed * delta * q
@@ -202,7 +210,7 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
       }
       const node = craftRefs.current[i]
       if (!node) return
-      const inside = craft.active && craft.z > HOLO_Z_FROM - 1 && craft.z < HOLO_Z_TO + 1
+      const inside = craft.active && craft.z > HOLO_Z_FROM + 0.4 && craft.z < HOLO_Z_TO - 0.4
       node.visible = inside
       const trail = trailRefs.current[i]
       if (!inside) {
@@ -212,9 +220,13 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
       const offset = (craft.lane - 0.5) * (ROAD_WIDTH * 0.62)
       node.position.set(HOLO_X + offset, HOLO_HEIGHT + 0.6, craft.z)
       if (trail) {
-        trail.visible = true
-        trail.position.set(HOLO_X + offset, HOLO_HEIGHT + 0.52, craft.z - 3.6)
-        trail.scale.set(1, 1, 3.6)
+        // 拖尾只在完全进入展台内部时出现，避免在场景外飘出一块蓝片
+        const insideForTrail = craft.z > HOLO_Z_FROM + 5 && craft.z < HOLO_Z_TO - 5
+        trail.visible = insideForTrail
+        if (insideForTrail) {
+          trail.position.set(HOLO_X + offset, HOLO_HEIGHT + 0.52, craft.z - 3.6)
+          trail.scale.set(1, 1, 3.6)
+        }
       }
     })
   })

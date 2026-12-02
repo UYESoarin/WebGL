@@ -39,30 +39,31 @@ vec2 facadePlane = facadeN.x > facadeN.z ? vFacadePos.zy : vFacadePos.xy;
 if (facadeN.y > 0.5) {
   facadePlane = vec2(0.0);
 }
-// 窗格世界尺度：列宽 3.0、层高 4.6（16 宽的塔 = 5 列、96 高 = 21 层）。
-// 太小会在大屏上糊成噪点，太大又不像办公楼——3.0/4.6 是折中值。
-vec2 facadeCell = vec2(facadePlane.x / 3.0, vFacadePos.y / 4.6);
-vec2 facadeF = fract(facadeCell);
-// 抗摩尔纹：格子在一个像素内被压缩得太快（斜视/远看）时把窗格淡出，
-// 否则 step() 的硬边会采样成一片乱点——这就是用户看到的「窗格纹理像噪点」。
-vec2 facadeW = fwidth(facadeCell);
+
+// 夜景立面改用**楼层亮带**而不是逐窗格子：
+// 逐窗格子在本项目的视距下每扇窗只有几个像素，加上 Bloom 就糊成一片噪点（用户反复提的问题）。
+// 亮带是连续的，远看是「楼里有灯」，近看仍有楼层分隔与水平分段差异。
+float floorH = 4.2;
+float floorIdx = floor(vFacadePos.y / floorH);
+float fy = fract(vFacadePos.y / floorH);
+float bandWin = smoothstep(0.24, 0.32, fy) * (1.0 - smoothstep(0.66, 0.74, fy));
+float segIdx = floor(facadePlane.x / 6.0);
+float segRand = facadeHash(vec2(segIdx + uSeed, floorIdx * 1.7 + uSeed));
+float floorRand = facadeHash(vec2(floorIdx + uSeed * 2.3, uSeed));
+float floorLit = step(1.0 - uLitRatio * 2.2, floorRand);
+float bandLevel = floorLit * mix(0.22, 1.0, segRand);
+// 抗摩尔纹：楼层带在屏幕上一像素跨太多时淡出，避免斜视时的细密条纹
+vec2 facadeW = fwidth(vec2(facadePlane.x / 6.0, vFacadePos.y / floorH));
 float facadeDetail = 1.0 - smoothstep(0.30, 0.85, max(facadeW.x, facadeW.y));
-// 窗洞占格子的 46%×52%，留出明显的竖向壁柱与楼层线
-float facadeWin = step(0.27, facadeF.x) * step(facadeF.x, 0.73) * step(0.26, facadeF.y) * step(facadeF.y, 0.78);
-facadeWin *= step(0.5, 1.0 - facadeN.y);
-float facadeHashV = facadeHash(facadeCell + uSeed);
-float facadeLit = step(1.0 - uLitRatio, facadeHashV);
-float facadeFloor = floor(facadeCell.y);
-float facadeBand = facadeHash(vec2(facadeFloor + uSeed, uSeed));
-facadeLit *= mix(0.18, 1.0, step(0.45, facadeBand));
+float facadeFace = step(0.5, 1.0 - facadeN.y);
 vec3 facadeWarm = vec3(1.00, 0.74, 0.44);
 vec3 facadeCool = vec3(0.56, 0.82, 1.00);
-vec3 facadeLight = mix(facadeCool, facadeWarm, step(0.52, fract(facadeHashV * 7.31)));
-totalEmissiveRadiance += facadeWin * facadeLit * facadeLight * uWindowIntensity * facadeDetail;
-diffuseColor.rgb *= mix(vec3(0.86), vec3(1.02), facadeWin * facadeDetail);
+vec3 facadeLight = mix(facadeCool, facadeWarm, segRand);
+totalEmissiveRadiance += bandWin * bandLevel * facadeLight * uWindowIntensity * facadeDetail * facadeFace;
+diffuseColor.rgb *= mix(vec3(0.82), vec3(1.0), bandWin * facadeDetail * facadeFace * 0.55);
 // 底层商业灯带：只有朝外的面、贴近台基的一段
-float shopBand = (1.0 - smoothstep(0.6, 3.4, vFacadePos.y)) * step(0.5, 1.0 - facadeN.y);
-totalEmissiveRadiance += shopBand * vec3(0.45, 0.85, 1.0) * uWindowIntensity * 0.22 * facadeDetail;
+float shopBand = (1.0 - smoothstep(0.6, 3.4, vFacadePos.y)) * facadeFace;
+totalEmissiveRadiance += shopBand * vec3(0.45, 0.85, 1.0) * uWindowIntensity * 0.2 * facadeDetail;
 `
 
 export interface FacadeOptions {

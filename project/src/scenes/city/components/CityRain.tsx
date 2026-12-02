@@ -13,8 +13,8 @@ import { CITY_HALF, ROAD_INNER } from '../roadPlan'
  * - 全静态几何 + 每帧只更新 uniform，draw call 2。
  */
 
-const DROP_COUNT_HIGH = 1400
-const DROP_COUNT_LOW = 500
+const DROP_COUNT_HIGH = 2200
+const DROP_COUNT_LOW = 700
 const SPLASH_COUNT_HIGH = 90
 const SPLASH_COUNT_LOW = 36
 
@@ -107,7 +107,7 @@ export default function CityRain({ amount = 0.3, quality = 'high' }: CityRainPro
     for (let i = 0; i < dropCount; i += 1) {
       const x = (rng() * 2 - 1) * (CITY_HALF + 2)
       const z = (rng() * 2 - 1) * (CITY_HALF + 2)
-      const y = rng() * 32
+      const y = rng() * 62
       const seed = rng()
       // aOrigin / aSeed / aTail 是**逐顶点**属性：一条线两个端点写同一份数据，
       // 只有第二端点抬高 0.36 形成雨丝长度。（此前只写了 dropCount 份，
@@ -131,7 +131,7 @@ export default function CityRain({ amount = 0.3, quality = 'high' }: CityRainPro
     geometry.setAttribute('aTail', new THREE.BufferAttribute(tails, 1))
     const uniforms = {
       uTime: { value: 0 },
-      uHeight: { value: 32 },
+      uHeight: { value: 62 },
       uAmount: { value: amount },
       uColor: { value: 0 },
     }
