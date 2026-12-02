@@ -165,10 +165,9 @@ vec3 sampleSky(vec3 dir) {
       float core = 1.0 - smoothstep(0.0, 0.20, d);
       float halo = (1.0 - smoothstep(0.0, 0.46, d)) * 0.22;
 
-      // 闪烁：慢速（周期 9–63 秒）且**深度足够**——之前看不到变暗，是因为星点
-      // 峰值亮度远超 1，Reinhard 压缩后 0.62–1.0 的调制几乎不可见；
-      // 这里同时把深度拉到 0.45–1.0，并把星点峰值压到 tone map 的中段。
-      float twinkle = 0.45 + 0.55 * sin(uTime * (0.10 + h * 0.60) + h * 43.0);
+      // 闪烁：深度 0.45–1.0（峰值已在 tone map 线性段，明暗差异肉眼可见）。
+      // 速率 0.35–1.95 → 周期约 3–18 秒：能看出在闪，但不会像警示灯那样急促。
+      float twinkle = 0.45 + 0.55 * sin(uTime * (0.35 + h * 1.60) + h * 43.0);
       float mag = (1.0 - float(layer) * 0.26) * (0.45 + 2.2 * pow(fract(h * 97.3), 3.0));
       vec3 tint = mix(vec3(0.70, 0.80, 1.00), vec3(1.00, 0.84, 0.64), fract(h * 31.7));
 
