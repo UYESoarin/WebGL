@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
-import { HOLO_HEIGHT, HOLO_X, HOLO_Z_FROM, TOWER_SIZE, X0 } from '../roadPlan'
+import { HOLO_HEIGHT, HOLO_WIDTH, HOLO_X, HOLO_Z_FROM, TOWER_SIZE, X0 } from '../roadPlan'
 
 /**
  * 空中轨道：从全息车道起飞、绕整片街区盘旋上升的螺旋线（严格贴用户手绘轨迹）。
@@ -33,7 +33,11 @@ const SPIRAL_Y_TO = 100
 const SPIRAL_TURNS = 1.5
 const SPIRAL_START_ANGLE = Math.atan2(RUNWAY_Z_TO - SPIRAL_CZ, HOLO_X - SPIRAL_CX)
 
-const RIBBON_HALF_WIDTH = 1.15
+/** 前 28% 的弧长先贴着车道面平飞，之后才明显爬升（红线是绕过前面、在左侧才拉起来） */
+const CLIMB_DELAY = 0.28
+
+/** 轨道宽度与全息车道一致（HOLO_WIDTH = 8），起跑段完全盖住车道面 → 看不出接缝 */
+const RIBBON_HALF_WIDTH = HOLO_WIDTH / 2
 const SAMPLES = 420
 
 interface TrackBuild {
@@ -60,7 +64,8 @@ function buildTrack(): TrackBuild {
     const t = i / SPIRAL_STEPS
     const theta = SPIRAL_START_ANGLE + sweep * t
     const r = SPIRAL_R_FROM + (SPIRAL_R_TO - SPIRAL_R_FROM) * t
-    const y = SPIRAL_Y_FROM + (SPIRAL_Y_TO - SPIRAL_Y_FROM) * Math.pow(t, 0.85)
+    const climbT = Math.min(1, Math.max(0, (t - CLIMB_DELAY) / (1 - CLIMB_DELAY)))
+    const y = SPIRAL_Y_FROM + (SPIRAL_Y_TO - SPIRAL_Y_FROM) * Math.pow(climbT, 1.15)
     points.push(new THREE.Vector3(SPIRAL_CX + Math.cos(theta) * r, y, SPIRAL_CZ + Math.sin(theta) * r))
   }
 
@@ -175,21 +180,21 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
       {/* 磁浮列车：沿曲线推进，几何朝 +z */}
       <group ref={trainRef}>
         <mesh material={resources.trainBodyMat} castShadow>
-          <boxGeometry args={[2.1, 0.86, 6.2]} />
+          <boxGeometry args={[4.2, 1.5, 9]} />
         </mesh>
-        <mesh material={resources.trainBodyMat} position={[0, 0.52, 0]}>
-          <boxGeometry args={[1.7, 0.34, 5.4]} />
+        <mesh material={resources.trainBodyMat} position={[0, 0.95, 0]}>
+          <boxGeometry args={[3.4, 0.6, 7.8]} />
         </mesh>
         {[-1, 1].map((side) => (
-          <mesh key={`win-${side}`} material={resources.trainWindowMat} position={[side * 1.06, 0.02, 0]}>
-            <boxGeometry args={[0.06, 0.22, 4.6]} />
+          <mesh key={`win-${side}`} material={resources.trainWindowMat} position={[side * 2.11, 0.05, 0]}>
+            <boxGeometry args={[0.08, 0.36, 7.2]} />
           </mesh>
         ))}
-        <mesh material={resources.trainHeadMat} position={[0, 0.02, -3.14]}>
-          <boxGeometry args={[1.5, 0.2, 0.08]} />
+        <mesh material={resources.trainHeadMat} position={[0, 0.05, -4.54]}>
+          <boxGeometry args={[3, 0.28, 0.1]} />
         </mesh>
-        <mesh material={resources.trainHeadMat} position={[0, 0.02, 3.14]}>
-          <boxGeometry args={[1.5, 0.14, 0.08]} />
+        <mesh material={resources.trainHeadMat} position={[0, 0.05, 4.54]}>
+          <boxGeometry args={[3, 0.2, 0.1]} />
         </mesh>
       </group>
     </group>
