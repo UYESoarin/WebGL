@@ -18,7 +18,7 @@ interface TreesProps {
   windSpeed: number
 }
 
-const BASE_COUNT = 60
+const BASE_COUNT = 78
 
 /**
  * 树（instruction/03 §2 的分布规则 + §3 风动）。
@@ -117,51 +117,89 @@ uniform float uWindSpeed;
     let written = 0
     const half = TERRAIN_SIZE / 2
 
-    // 成组生长：每次先选一个「林斑」中心，再在其周围 1.6–3.4 半径内放 2–5 棵，
-    // 组与组之间留出草甸空隙。比逐棵均匀撒点更像针叶林边缘。
-    const clusterCount = Math.max(1, Math.ceil(count / 3.4))
-    for (let c = 0; c < clusterCount * 2 && written < count; c += 1) {
-      const cx = (rand() * 2 - 1) * (half - 8)
-      const cz = (rand() * 2 - 1) * (half - 8)
-      if (sampleSlope(cx, cz) > 0.36) continue
-      const qc = riverQuery(cx, cz)
-      if (qc.shore < 2.5) continue
-      // 林斑只出现在两种地方：山地侧的中低坡（针叶林），或河岸带（河岸林）
-      // d<0 = 远侧山地（针叶林），d>=-3 且离河近 = 河岸林
-      const mountainForest = mountainWeight(cx, cz, qc.d) > 0.20
-      const riparian = qc.shore < 10
-      if (!mountainForest && !riparian) continue
-      const cy = sampleHeight(cx, cz)
-      if (cy < 0.4 || cy > 17) continue
-      const patch = Math.sin(cx * 0.09) * Math.cos(cz * 0.08) + Math.sin((cx + cz) * 0.05)
-      if (patch < 0.15) continue
+    // 成组生长：先选一个「林斑」中心，再在其周围 1.6–3.4 半径内放 2–5 棵。
+    // 分四类生境（按用户要求补足「草场边缘 / 山脚」并给山坡加点缀）：
+    //   1. foot   山脚林带：山坡刚起势的裙裾（mountainWeight 0.05–0.30）
+    //   2. rim    草场边缘：平原靠近切片边缘的一圈（形成林缘收口）
+    //   3. slope  山坡点缀：中高坡的稀疏针叶（小尺寸、低密度）
+    //   4. riparian 河岸林：贴河的两岸
+    type Zone = 'foot' | 'rim' | 'slope' | 'riparian'
+    const ZONE_ORDER: readonly Zone[] = ['foot', 'foot', 'foot', 'rim', 'rim', 'slope', 'slope', 'riparian']
 
-      const groupSize = 2 + Math.floor(rand() * 4)
+    const pickCenter = (zone: Zone): { cx: number; cz: number } | null => {
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const cx = (rand() * 2 - 1) * (half - 4)
+        const cz = (rand() * 2 - 1) * (half - 4)
+        const qc = riverQuery(cx, cz)
+        if (qc.shore < 1.6) continue
+        const slope = sampleSlope(cx, cz)
+        const y = sampleHeight(cx, cz)
+        if (y < 0.2) continue
+        const mw = mountainWeight(cx, cz, qc.d)
+        const edge = Math.max(Math.abs(cx), Math.abs(cz))
+        const rimDist = half - edge
+
+        if (zone === 'foot') {
+          // 山脚裙裾：坡刚起势、坡度还不陡的位置
+          if (mw < 0.03 || mw > 0.40) continue
+          if (slope > 0.55) continue
+          return { cx, cz }
+        }
+        if (zone === 'rim') {
+          // 草场边缘：平原侧靠近切片边界的一圈（避免贴到切面，留 2 单位）
+          if (rimDist > 6 || rimDist < 1.8) continue
+          if (mw > 0.14) continue
+          if (slope > 0.34) continue
+          return { cx, cz }
+        }
+        if (zone === 'slope') {
+          // 山坡点缀：中高坡、能站住树的缓台
+          if (mw < 0.30 || mw > 0.86) continue
+          if (slope > 0.62) continue
+          if (y > 24) continue
+          return { cx, cz }
+        }
+        // 河岸林
+        if (qc.shore > 8.5) continue
+        if (slope > 0.4) continue
+        return { cx, cz }
+      }
+      return null
+    }
+
+    const clusterCount = Math.max(1, Math.ceil(count / 3.4))
+    for (let c = 0; c < clusterCount * 3 && written < count; c += 1) {
+      const zone = ZONE_ORDER[c % ZONE_ORDER.length]
+      const center = pickCenter(zone)
+      if (!center) continue
+      const { cx, cz } = center
+      const groupSize = zone === 'slope' ? 1 + Math.floor(rand() * 3) : 2 + Math.floor(rand() * 4)
       for (let gi = 0; gi < groupSize && written < count; gi += 1) {
         const ang = rand() * Math.PI * 2
-        const rr = 1.6 + Math.sqrt(rand()) * 1.8
+        const rr = zone === 'slope' ? 0.8 + Math.sqrt(rand()) * 1.4 : 1.4 + Math.sqrt(rand()) * 2.0
         const x = cx + Math.cos(ang) * rr
         const z = cz + Math.sin(ang) * rr
-        if (Math.abs(x) > half - 6 || Math.abs(z) > half - 6) continue
-        if (sampleSlope(x, z) > 0.38) continue
-        if (riverQuery(x, z).shore < 1.5) continue
+        if (Math.abs(x) > half - 2.5 || Math.abs(z) > half - 2.5) continue
+        const slope = sampleSlope(x, z)
+        if (slope > (zone === 'slope' ? 0.7 : 0.42)) continue
+        if (riverQuery(x, z).shore < 1.2) continue
         const y = sampleHeight(x, z)
-        if (y < 0.4 || y > 17) continue
+        if (y < 0.2 || y > 25) continue
 
-        const s = 0.72 + rand() * 0.75
-      dummy.position.set(x, y - 0.1, z)
-      dummy.rotation.set(0, rand() * Math.PI * 2, 0)
-      dummy.scale.setScalar(s)
-      dummy.updateMatrix()
+        // 山坡上的树更小（高海拔/风大），山脚与边缘的是正常尺寸
+        const baseScale = zone === 'slope' ? 0.5 + rand() * 0.35 : 0.72 + rand() * 0.75
+        const s = baseScale
+        dummy.position.set(x, y - 0.1, z)
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0)
+        dummy.scale.setScalar(s)
+        dummy.updateMatrix()
         trunkMesh.setMatrixAt(written, dummy.matrix)
 
         dummy.position.y = y + 2.55 * s
         dummy.updateMatrix()
         canopyMesh.setMatrixAt(written, dummy.matrix)
-        // 少量色差，避免「一片同色」
         color.setHSL(0.27 + rand() * 0.05, 0.34 + rand() * 0.14, 0.24 + rand() * 0.09)
         canopyMesh.setColorAt(written, color)
-        // 树脚下的接触阴影（贴地形高度，半径随树体缩放）
         spots.push({ x, z, y: y + 0.04, radius: 1.05 * s, strength: 0.3 })
         written += 1
       }

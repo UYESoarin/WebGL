@@ -47,11 +47,13 @@ export default function Rocks({ density, colored = true }: RocksProps) {
       const riverDist = Math.abs(q.shore)
       const y = sampleHeight(x, z)
 
-      // 陡坡成堆的碎石 / 河岸卵石 / 林线以上的裸岩；平地几乎不放
+      // 陡坡成堆的碎石 / 河岸卵石 / 山腰裸岩与山脊碎石；平地几乎不放
       const steep = slope > 0.42 ? 0.75 : 0
       const bank = riverDist < 7 ? 0.55 * (1 - riverDist / 7) : 0
       const high = y > 11 ? 0.4 : 0
-      const chance = steep + bank + high + 0.04
+      // 山坡点缀：山的裙裾到岩壁之间，石头比平地明显多（读作坡积物）
+      const onSlope = y > 3.5 ? Math.min(0.5, 0.16 + slope * 0.45) : 0
+      const chance = steep + bank + high + onSlope + 0.04
       if (rand() > chance) continue
 
       const s = 0.22 + Math.pow(rand(), 2.2) * (0.5 + slope * 1.6)
