@@ -165,7 +165,9 @@ vec3 sampleSky(vec3 dir) {
       float core = 1.0 - smoothstep(0.0, 0.20, d);
       float halo = (1.0 - smoothstep(0.0, 0.46, d)) * 0.22;
 
-      float twinkle = 0.70 + 0.30 * sin(uTime * (0.7 + h * 2.4) + h * 43.0);
+      // 闪烁：幅度 0.55–1.0（原来是 0.70–1.0），速率也拉开，
+      // 这样一屏里星星是各闪各的，而不是整片同频呼吸（用户 m08999）
+      float twinkle = 0.55 + 0.45 * sin(uTime * (0.55 + h * 3.4) + h * 43.0);
       float mag = (1.0 - float(layer) * 0.26) * (0.45 + 2.2 * pow(fract(h * 97.3), 3.0));
       vec3 tint = mix(vec3(0.70, 0.80, 1.00), vec3(1.00, 0.84, 0.64), fract(h * 31.7));
 
@@ -196,9 +198,17 @@ vec3 sampleSky(vec3 dir) {
   // 银河带更窄（4.6 → 6.5）：带外彻底黑，带内才有云气
   float band = exp(-pow(rd.y * 6.5, 2.0));
   // S4：三层星云——大尺度云气、中尺度色块、小尺度丝状细节，各层流速不同形成视差
-  float cloud = fbm3(rd * 2.6 + vec3(0.0, uTime * 0.004, 0.0), 4);
-  float cloud2 = fbm3(rd * 6.4 - vec3(2.7, uTime * 0.009, 1.3), 3);
-  float cloud3 = fbm3(rd * 12.5 + vec3(5.1, uTime * 0.014, -3.4), 2);
+  // 星云流动：先给视线方向加一个缓慢的「域扭曲」漂移，再让三层云以不同速度平移，
+  // 于是云团会自己慢慢变形、错动，而不是一张静止的贴图（用户 m08999）
+  vec3 flow = vec3(
+    sin(uTime * 0.045) * 0.055,
+    cos(uTime * 0.037) * 0.030,
+    sin(uTime * 0.052 + 1.7) * 0.055
+  );
+  vec3 rdf = rd + flow;
+  float cloud = fbm3(rdf * 2.6 + vec3(0.0, uTime * 0.022, 0.0), 4);
+  float cloud2 = fbm3(rdf * 6.4 - vec3(2.7, uTime * 0.055, 1.3), 3);
+  float cloud3 = fbm3(rdf * 12.5 + vec3(5.1, uTime * 0.095, -3.4), 2);
   float dust = smoothstep(0.42, 0.78, fbm3(rd * 5.4 + 7.3, 3));
   // 星云配色不固定：用一层低频噪声在「蓝紫 / 青绿 / 暗红」三色间过渡，
   // 避免整片背景是同一个色相（用户反馈「颜色过于单调」）。
@@ -212,13 +222,13 @@ vec3 sampleSky(vec3 dir) {
   vec3 saturated = mix(vec3(dot(nebColor, vec3(0.299, 0.587, 0.114))), nebColor, 2.1);
   // 星云不要连成一片：用两层掩码把云气切成一团团孤立的云团——
   // clump 决定「哪里有云团」（大尺度、稀疏），cloudMask 决定「云团里哪块是实的」。
-  float clump = smoothstep(0.52, 0.82, fbm3(rd * 1.15 + vec3(3.7, 0.0, -2.1), 2));
-  float cloudMask = smoothstep(0.50, 0.78, cloud);
-  vec3 neb = saturated * cloud * 0.16
-    + vec3(0.78, 0.30, 0.46) * pow(cloud, 3.2) * 0.09
-    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.4) * 0.06
-    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.4) * 0.03;
-  neb *= clump * cloudMask * 1.6;
+  float clump = smoothstep(0.44, 0.74, fbm3(rd * 1.15 + vec3(3.7, 0.0, -2.1), 2));
+  float cloudMask = smoothstep(0.42, 0.72, cloud);
+  vec3 neb = saturated * cloud * 0.30
+    + vec3(0.78, 0.30, 0.46) * pow(cloud, 3.2) * 0.16
+    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.4) * 0.12
+    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.4) * 0.06;
+  neb *= clump * cloudMask * 1.7;
   // band^2.2：只让星云贴近银河带，带外保持干净的黑，不再整片发灰
   float bandCore = pow(band, 3.0);
   col += neb * bandCore * uNebula * (1.0 - dust * 0.85);
