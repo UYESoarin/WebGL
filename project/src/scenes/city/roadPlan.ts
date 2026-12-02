@@ -1,92 +1,96 @@
 /**
- * 城市场景规划层（greybox v5：按真实「城市街角」结构重排）。
+ * 城市场景规划层（greybox v6：削减为三栋楼、修正尺寸、空中轨道横跨场景）。
  *
- * 现实城市街角的结构（本文件的所有数值都由此推导）：
+ * 结构（作者坐标，`CITY_HALF = 20`，x 向右、z 朝相机）：
  *
  *   ┌──────────── 建筑街区（block）────────────┐
- *   │  五栋楼坐落在统一的「地面层台基」上        │
- *   │  （podium = 建筑的地面层，人行道贴着它）   │
- *   ├── 人行道 ──┬─────────────────────────────┤
- *   │  路缘    │  车行道（单行）              │
- *   └───────────┴─────────────────────────────┘
+ *   │  塔（街角）   商业楼                       │
+ *   │  办公楼                                    │
+ *   │              ← 留白（广场）→               │
+ *   ├── 人行道 3.5 ─────────────────────────────┤
+ *   │  车行道 7（贴 +z / +x 两条边，L 形）        │
+ *   └───────────────────────────────────────────┘
  *
- * 约定（作者坐标，`CITY_HALF = 20`，x 向右、z 朝相机）：
- *   - 车行道贴 +z 边与 +x 边（各 7 宽），两条路在 (+x,+z) 角相遇 → L 形；
- *   - 人行道 3.5 宽，夹在车行道与街区台基之间，绕转角连续；
- *   - 街区台基（podium）高 0.42，覆盖整个街区内部；五栋楼立在台基上，
- *     台基边缘就是建筑的「地面层」，人行道紧贴台基外侧；
- *   - 斑马线横跨 +z 边车行道，**条纹长轴平行于车流（x）**、沿路宽（z）重复；
- *   - 交通灯只有一根，站在斑马线端头的路缘（人行道内缘）上；
- *   - 空中道路沿 z（与 +x 边车行道同向），长度明显短于地面道路。
+ * 三栋楼全部**贴街区远角**排布，把近侧（+x/+z 一侧）留成空广场——这是本场景
+ * 刻意留的「留白」，也是相机看过来的前景。
  *
- * 修改位置/尺寸**只改本文件**，`CityGreybox` 只负责按这些数值拼几何体。
+ * 修改位置/尺寸**只改本文件**；`CityGreybox` 只按这些数值拼几何体，
+ * `scripts/check-city-plan.ts` 会对越界/重叠/带内位置做断言。
  */
 
 export const CITY_HALF = 20
 
 // ── 道路 ───────────────────────────────────────────────────────────────
-/** 车行道宽度（单行道，两方向各一条路） */
 export const ROAD_WIDTH = 7
-/** 车行道内缘：13 */
-export const ROAD_INNER = CITY_HALF - ROAD_WIDTH
-/** +z 边车行道中心线 z */
-export const ROAD_Z = CITY_HALF - ROAD_WIDTH / 2
-/** +x 边车行道中心线 x */
-export const ROAD_X = CITY_HALF - ROAD_WIDTH / 2
+export const ROAD_INNER = CITY_HALF - ROAD_WIDTH // 13
+export const ROAD_Z = CITY_HALF - ROAD_WIDTH / 2 // 16.5
+export const ROAD_X = CITY_HALF - ROAD_WIDTH / 2 // 16.5
 
 // ── 人行道 / 台基 ──────────────────────────────────────────────────────
-/** 人行道宽度 */
 export const SIDEWALK_WIDTH = 3.5
-/** 人行道内缘 = 街区台基外缘：9.5 */
-export const BLOCK_EDGE = ROAD_INNER - SIDEWALK_WIDTH
-/** 街区台基高度（= 建筑地面层） */
+export const BLOCK_EDGE = ROAD_INNER - SIDEWALK_WIDTH // 9.5
 export const PODIUM_HEIGHT = 0.42
 
 // ── 斑马线 / 交通灯 ────────────────────────────────────────────────────
-/**
- * 斑马线中心 x（横跨 +z 边车行道）。
- * 放在**靠近转角**的一侧：真实路口的斑马线都紧贴交叉口，而不是路中段。
- */
+/** 靠近转角一侧（真实路口的斑马线紧贴交叉口） */
 export const CROSSWALK_X = 9.4
-/** 斑马线沿车流方向的长度（跨过整条路的人行横道进深） */
 export const CROSSWALK_DEPTH = 2.8
-/** 条纹：宽 0.42、间距 1.12，覆盖 7 宽车道 */
 export const CROSSWALK_STRIPES = 6
 export const CROSSWALK_STRIPE_WIDTH = 0.42
 
-// ── 空中道路 ───────────────────────────────────────────────────────────
-export const SKYWAY_WIDTH = 4.6
-export const SKYWAY_HEIGHT = 9.6
-/** 沿 z 的起止（长度 26，明显短于地面路 40） */
-export const SKYWAY_Z_FROM = -6
-export const SKYWAY_Z_TO = 20
+// ── 空中轨道：横跨整个场景（沿 x），从展台一侧穿到另一侧 ────────────────
+export const SKYWAY_Z = 11.4 // 落在「人行道/车道分界」上空，避开街区建筑
+export const SKYWAY_Y = 9.6
+export const SKYWAY_WIDTH = 4.2
 
-// ── 建筑（全部为闭合体块，坐落在台基上） ────────────────────────────────
+// ── 建筑（三栋，闭合体块，坐落在台基上） ────────────────────────────────
 export interface CityBuildingSpec {
-  id: 'tower' | 'commercial' | 'office' | 'right-a' | 'right-b'
-  /** 平面矩形（作者坐标） */
+  id: 'tower' | 'commercial' | 'office'
   xMin: number
   xMax: number
   zMin: number
   zMax: number
   height: number
-  /** 顶部额外造型 */
   crown?: 'spire' | 'chamfer' | 'antenna'
   chamfer?: number
   color: string
 }
 
 export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
-  // 深蓝塔：街区最远角（视觉左上），最高、带塔尖
-  { id: 'tower', xMin: -19.6, xMax: -9, zMin: -19.6, zMax: -9, height: 34, crown: 'spire', color: '#2f4f8f' },
-  // 浅绿商业楼：塔的右后方，带朝向街角的切角
-  { id: 'commercial', xMin: -8.4, xMax: -1.4, zMin: -18.6, zMax: -11.6, height: 22, crown: 'chamfer', chamfer: 2.4, color: '#9ccf45' },
-  // 深绿办公楼：贴 -x 边，中层
-  { id: 'office', xMin: -19.6, xMax: -11.6, zMin: -7.2, zMax: -0.4, height: 15, color: '#2f7d52' },
-  // 右侧上栋：近街角，高层
-  { id: 'right-a', xMin: 1.2, xMax: BLOCK_EDGE, zMin: -18.6, zMax: -11.6, height: 26, crown: 'antenna', color: '#3f6f52' },
-  // 右侧下栋：靠 +z 车道，中层
-  { id: 'right-b', xMin: 1.2, xMax: BLOCK_EDGE, zMin: -7.2, zMax: -0.4, height: 22, color: '#4a6f43' },
+  // 塔：街区最远角（视觉左上），带塔尖
+  {
+    id: 'tower',
+    xMin: -18.6,
+    xMax: -10.4,
+    zMin: -18.6,
+    zMax: -10.4,
+    height: 30,
+    crown: 'spire',
+    color: '#2f4f8f',
+  },
+  // 商业楼：塔右侧，切角朝广场
+  {
+    id: 'commercial',
+    xMin: -8.6,
+    xMax: -2.0,
+    zMin: -18.0,
+    zMax: -12.2,
+    height: 17,
+    crown: 'chamfer',
+    chamfer: 2.2,
+    color: '#9ccf45',
+  },
+  // 办公楼：塔正下方，贴 -x 边
+  {
+    id: 'office',
+    xMin: -18.6,
+    xMax: -12.0,
+    zMin: -8.4,
+    zMax: -2.6,
+    height: 12,
+    crown: 'antenna',
+    color: '#2f7d52',
+  },
 ] as const
 
 export interface CityLamp {
@@ -94,21 +98,18 @@ export interface CityLamp {
   z: number
 }
 
-/** 路灯：沿两条人行道的内侧边（贴台基）均匀布置 */
+/** 路灯：只两盏，沿 +z 边人行道内侧（不铺满、不重复） */
 export function createLampPositions(): CityLamp[] {
-  const inset = 1.15
+  const z = ROAD_INNER - 1.2
   return [
-    { x: -15.5, z: ROAD_INNER - inset },
-    { x: -3.5, z: ROAD_INNER - inset },
-    { x: 7.5, z: ROAD_INNER - inset },
-    { x: ROAD_INNER - inset, z: -13 },
-    { x: ROAD_INNER - inset, z: 2.5 },
+    { x: -12.5, z },
+    { x: 2.5, z },
   ]
 }
 
-/** 交通灯：只有一根，站在斑马线端头的路缘（人行道内缘）上 */
+/** 交通灯：一根，站在斑马线端头的路缘（人行道内缘）上 */
 export function trafficLightPosition(): { x: number; z: number } {
-  return { x: CROSSWALK_X + CROSSWALK_DEPTH / 2 + 0.65, z: ROAD_INNER - 0.55 }
+  return { x: CROSSWALK_X + CROSSWALK_DEPTH / 2 + 0.7, z: ROAD_INNER - 0.55 }
 }
 
 /** 地面车辆：沿 +z 边单行道，从 +x 向 -x 行驶 */
@@ -119,10 +120,10 @@ export function roadEnd(): { x: number; z: number } {
   return { x: -CITY_HALF - 2.5, z: ROAD_Z }
 }
 
-/** 空中车道：沿 z（与 +x 边地面路同向） */
+/** 空中轨道：沿 x 横跨整个场景 */
 export function skywayStart(): [number, number, number] {
-  return [ROAD_X, SKYWAY_HEIGHT, SKYWAY_Z_FROM]
+  return [-CITY_HALF - 1.5, SKYWAY_Y, SKYWAY_Z]
 }
 export function skywayEnd(): [number, number, number] {
-  return [ROAD_X, SKYWAY_HEIGHT, SKYWAY_Z_TO]
+  return [CITY_HALF + 1.5, SKYWAY_Y, SKYWAY_Z]
 }
