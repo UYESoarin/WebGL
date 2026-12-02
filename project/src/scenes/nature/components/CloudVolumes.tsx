@@ -24,6 +24,7 @@ interface CloudVolumesProps {
 const CLOUD_VERTEX = /* glsl */ `
   attribute vec3 aCenter;
   attribute vec2 aSize;   // x = 半径, y = 明暗偏移
+  attribute vec2 aAspect; // x = 横向拉伸, y = 纵向压缩（椭圆团块）
   attribute float aSeed;
 
   varying vec2 vQuad;
@@ -36,7 +37,8 @@ const CLOUD_VERTEX = /* glsl */ `
     vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
     vQuad = position.xy * 2.0;
-    vec3 world = aCenter + (right * position.x + up * position.y) * aSize.x;
+    // 椭圆：横向拉宽、纵向压扁，读作「横卧的云团」而不是圆片
+    vec3 world = aCenter + (right * position.x * aAspect.x + up * position.y * aAspect.y) * aSize.x;
     vWorld = world;
     vSeed = aSeed;
     vTone = aSize.y;
@@ -94,6 +96,8 @@ interface Puff {
   radius: number
   tone: number
   seed: number
+  /** 椭圆拉伸：横向放大 / 纵向压缩 */
+  aspect: [number, number]
 }
 
 /**
@@ -125,10 +129,10 @@ export default function CloudVolumes({
     for (let c = 0; c < clusterCount; c += 1) {
       // 云团分两组：**围绕山顶**（更密、更低）与**围绕场景中心**（更散、略高），
       // 两组叠在一起才不会只剩一团孤云，也不会在画面上方留出大片空天。
-      const aroundPeak = rand() < 0.62
+      const aroundPeak = rand() < 0.7
       const baseX = aroundPeak ? focus[0] : 0
       const baseZ = aroundPeak ? focus[1] : 0
-      const spread = aroundPeak ? radius * 0.28 : radius * 0.44
+      const spread = aroundPeak ? radius * 0.22 : radius * 0.34
       const ang = rand() * Math.PI * 2
       const rr = Math.pow(rand(), 0.6) * spread
       const cx = baseX + Math.cos(ang) * rr
@@ -137,16 +141,23 @@ export default function CloudVolumes({
       const perCluster = 4 + Math.floor(rand() * 4)
       for (let i = 0; i < perCluster; i += 1) {
         const a = rand() * Math.PI * 2
-        const rr = Math.pow(rand(), 0.65) * 4.0 * thickness
+        const clusterR = Math.pow(rand(), 0.65) * 3.4 * thickness
+        const puffR = 1.9 + rand() * 2.8
+        const aspectX = 1.25 + rand() * 0.5
+        const aspectY = 0.5 + rand() * 0.2
+        // 正方形边界：按「团块横向半宽」留边，避免云伸出展台上空
+        const halfW = puffR * aspectX
+        const limit = Math.max(0, radius * 0.94 - halfW)
         list.push({
           center: [
-            Math.max(-radius * 0.90, Math.min(radius * 0.90, cx + Math.cos(a) * rr)),
-            cy + rand() * 2.4 * thickness,
-            Math.max(-radius * 0.90, Math.min(radius * 0.90, cz + Math.sin(a) * rr)),
+            Math.max(-limit, Math.min(limit, cx + Math.cos(a) * clusterR)),
+            cy + rand() * 2.0 * thickness,
+            Math.max(-limit, Math.min(limit, cz + Math.sin(a) * clusterR)),
           ],
-          radius: 1.9 + rand() * 2.8,
+          radius: puffR,
           tone: rand(),
           seed: rand() * 13.7,
+          aspect: [aspectX, aspectY],
         })
       }
     }
@@ -162,15 +173,19 @@ export default function CloudVolumes({
     const centers = new Float32Array(puffs.length * 3)
     const sizes = new Float32Array(puffs.length * 2)
     const seeds = new Float32Array(puffs.length)
+    const aspects = new Float32Array(puffs.length * 2)
     puffs.forEach((p, i) => {
       centers.set(p.center, i * 3)
       sizes[i * 2] = p.radius
       sizes[i * 2 + 1] = p.tone
       seeds[i] = p.seed
+      aspects[i * 2] = p.aspect[0]
+      aspects[i * 2 + 1] = p.aspect[1]
     })
     inst.setAttribute('aCenter', new THREE.InstancedBufferAttribute(centers, 3))
     inst.setAttribute('aSize', new THREE.InstancedBufferAttribute(sizes, 2))
     inst.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1))
+    inst.setAttribute('aAspect', new THREE.InstancedBufferAttribute(aspects, 2))
     inst.instanceCount = puffs.length
     quad.dispose()
     return inst
