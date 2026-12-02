@@ -48,7 +48,7 @@ export function createBlackHoleUniforms(): BlackHoleUniforms {
     uDiskIntensity: { value: 1 },
     uStarDensity: { value: 1 },
     uNebula: { value: 0.8 },
-    uTwinkleSpeed: { value: 2.0 },
+    uTwinkleSpeed: { value: 5.0 },
     uExposure: { value: 1.1 },
     uLensing: { value: 1 },
     uDoppler: { value: 1 },

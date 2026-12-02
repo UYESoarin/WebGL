@@ -23,7 +23,7 @@ export default function SpaceScene({ active, quality, params, onReady }: SceneRu
   const diskIntensity = num(params.diskIntensity, 1.15)
   const starDensity = num(params.starDensity, 1)
   const nebulaIntensity = num(params.nebulaIntensity, 0.8)
-  const twinkleSpeed = num(params.twinkleSpeed, 2)
+  const twinkleSpeed = num(params.twinkleSpeed, 5)
   const exposure = num(params.exposure, 1.1)
   const stepQuality = num(params.stepQuality, 1)
   const lensing = num(params.lensing, 1)
