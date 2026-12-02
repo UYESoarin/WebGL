@@ -432,3 +432,16 @@ Node 脚本抽查花簇 1500 个采样点、树篱候选落在田块边界 1.6 �
 
 多出 5 个 draw call（底座/女儿墙/冠环/天线/设备箱各 1 个 InstancedMesh），城市仍在预算内。
 验收：`npx tsc -b`、`npm run check`（GLSL 30 单元 0 问题）、`npx vite build` 通过；Node 脚本核对栋数/族分布/外扩/地标存在。
+
+## V2-U6 珊瑚真实化 + V3 资产管线（占位可替换）
+
+| 项 | 改动 |
+| --- | --- |
+| 珊瑚群落 | 每个集群由 1 丛改为 2–3 丛（错位 + 朝向抖动），单丛尺寸递减；颜色按「根深梢浅」归一化（`thickness/thicknessMax`）向暖白插值，并保留每丛 ±3% 色相抖动 |
+| 占位资产 | `scripts/make-placeholders.mjs` 生成 3 个 GLB（礁石/珊瑚/树）+ 2 张 PNG（岩石/地表）+ `public/assets/manifest.json` |
+| 运行时管线 | `src/engine/assets/assetPipeline.tsx`：清单唯一来源、GLTFLoader 缓存、`unifyMaterials()` 统一材质（roughness 0.45–0.95、metalness ≤0.2、单面、sRGB、envMapIntensity 0.55、开阴影）、包围盒归一化到「底部中心」、失败 warn + 回落不白屏 |
+| 自测开关 | `?assets=on` 时水下额外渲染一块 GLB 礁石，验证「清单→加载→归一化→摆放」全链路 |
+| 文档 | `docs/ASSET_PIPELINE.md`：目录与命名、占位生成、运行时链路、6 步导入流程、统一材质表、替换点表、面数/贴图红线 |
+
+验收：`npx tsc -b`、`npm run check`（GLSL 30 单元 0 问题）、`npx vite build` 通过；
+用 Python 校验 3 个 GLB 头/节点/材质与 2 张 PNG 尺寸（256²、RGB）。

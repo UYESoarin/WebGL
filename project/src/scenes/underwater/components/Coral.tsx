@@ -114,36 +114,56 @@ function buildBranchInstances(clusters: ClusterSpec[]): InstanceData[] {
   const scaleVec = new THREE.Vector3()
   const segments: CoralSegment[] = []
 
-  for (const cluster of clusters) {
-    segments.length = 0
-    buildBranchSegments(rand, (0.55 + rand() * 0.75) * ECO_SCALE, segments)
-    if (segments.length === 0) continue
+  const pale = new THREE.Color()
 
-    const baseColor = new THREE.Color(
+  for (const cluster of clusters) {
+    // 一个珊瑚集群里放 2–3 丛，互相错开位置与朝向：
+    // 单丛看起来永远像一株标本，成簇之后才像「礁盘上长了一片」。
+    const colonies = 2 + (rand() > 0.62 ? 1 : 0)
+    const clusterColor = new THREE.Color(
       BRANCH_PALETTE[Math.floor(rand() * BRANCH_PALETTE.length)],
-    )
-    const origin = new THREE.Vector3(
-      cluster.x,
-      cluster.height - 0.08,
-      cluster.z,
     )
     const clusterQuat = new THREE.Quaternion().setFromAxisAngle(
       new THREE.Vector3(0, 1, 0),
       cluster.yaw,
     )
 
-    for (const segment of segments) {
-      scaleVec.set(segment.thickness, segment.length, segment.thickness)
-      const pos = origin.clone().add(segment.position.clone().applyQuaternion(clusterQuat))
-      matrix.compose(
-        pos,
-        segment.quaternion.clone().premultiply(clusterQuat),
-        scaleVec,
+    for (let c = 0; c < colonies; c += 1) {
+      segments.length = 0
+      const colonySize = (0.5 + rand() * 0.7) * ECO_SCALE * (c === 0 ? 1 : 0.72)
+      buildBranchSegments(rand, colonySize, segments)
+      if (segments.length === 0) continue
+
+      // 每丛略偏一点色相，避免整片同色
+      const baseColor = clusterColor.clone().offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.06)
+      const offAng = (c / colonies) * Math.PI * 2 + rand() * 0.6
+      const offR = c === 0 ? 0 : (0.35 + rand() * 0.55) * ECO_SCALE
+      const origin = new THREE.Vector3(
+        cluster.x + Math.cos(offAng) * offR,
+        cluster.height - 0.08,
+        cluster.z + Math.sin(offAng) * offR,
       )
-      // 枝梢提亮：模拟珊瑚尖端受光
-      const tipness = THREE.MathUtils.clamp(segment.thickness * 6, 0, 0.4)
-      color.copy(baseColor).multiplyScalar(0.82 + tipness)
-      instances.push({ matrix: matrix.clone(), color: color.clone() })
+
+      // 枝段最粗值用来做「从根到梢」的归一化：梢部更亮更浅
+      let thickMax = 0
+      for (const seg of segments) thickMax = Math.max(thickMax, seg.thickness)
+      const invThick = 1 / Math.max(thickMax, 1e-4)
+
+      for (const segment of segments) {
+        scaleVec.set(segment.thickness, segment.length, segment.thickness)
+        const pos = origin.clone().add(segment.position.clone().applyQuaternion(clusterQuat))
+        matrix.compose(
+          pos,
+          segment.quaternion.clone().premultiply(clusterQuat),
+          scaleVec,
+        )
+        // 根深梢浅：real 珊瑚的尖端常年受光、组织更薄，颜色比根部浅一档
+        const tipness = THREE.MathUtils.clamp(1 - segment.thickness * invThick, 0, 1)
+        pale.copy(baseColor).lerp(new THREE.Color('#f0d6c8'), tipness * 0.42)
+        pale.multiplyScalar(0.86 + tipness * 0.3)
+        color.copy(pale)
+        instances.push({ matrix: matrix.clone(), color: color.clone() })
+      }
     }
   }
   return instances

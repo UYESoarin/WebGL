@@ -77,3 +77,5 @@ project/
 - 不使用 StrictMode（避免 dev 下双挂载导致资源提前 dispose）；
 - 后处理 `multisampling` 固定为 0（MSAA 与 Bloom 的 half-float RT 在某些驱动上产出垃圾帧缓冲）；
 - 无实时阴影贴图：用「底面接触暗化 + 顶点色 + 展台 AO」表达体积关系。
+
+- [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md)：资产导入与统一材质流程

@@ -1,0 +1,40 @@
+{
+  "generatedAt": "2026-12-02T10:27:53.399Z",
+  "note": "这是占位资产清单。正式资产请用同名文件覆盖，或按 id 追加条目；代码只读本文件。",
+  "models": [
+    {
+      "id": "ph-boulder-a",
+      "url": "/assets/models/ph-boulder-a.glb",
+      "placeholder": true,
+      "replaceWith": "ph-boulder-a.glb（真实资产，建议 < 8k tri、单一材质、原点在接地点）"
+    },
+    {
+      "id": "ph-coral-a",
+      "url": "/assets/models/ph-coral-a.glb",
+      "placeholder": true,
+      "replaceWith": "ph-coral-a.glb（真实资产，建议 < 8k tri、单一材质、原点在接地点）"
+    },
+    {
+      "id": "ph-tree-a",
+      "url": "/assets/models/ph-tree-a.glb",
+      "placeholder": true,
+      "replaceWith": "ph-tree-a.glb（真实资产，建议 < 8k tri、单一材质、原点在接地点）"
+    }
+  ],
+  "textures": [
+    {
+      "id": "ph-rock-albedo",
+      "url": "/assets/textures/ph-rock-albedo.png",
+      "placeholder": true,
+      "colorSpace": "srgb",
+      "replaceWith": "ph-rock-albedo.png（1k–2k、可平铺、sRGB）"
+    },
+    {
+      "id": "ph-ground-albedo",
+      "url": "/assets/textures/ph-ground-albedo.png",
+      "placeholder": true,
+      "colorSpace": "srgb",
+      "replaceWith": "ph-ground-albedo.png（1k–2k、可平铺、sRGB）"
+    }
+  ]
+}

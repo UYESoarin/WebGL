@@ -14,6 +14,7 @@ import Bubbles from './components/Bubbles'
 import Coral from './components/Coral'
 import Seagrass from './components/Seagrass'
 import Boulders from './components/Boulders'
+import { AssetModel, assetsEnabledByQuery } from '../../engine/assets/assetPipeline'
 import GodRays from './components/GodRays'
 
 /** 水面高度（作者尺度）：光束从上方打下来，水面在光束上三分之一处 */
@@ -147,6 +148,10 @@ export default function UnderwaterScene({
 
       {/* R2-U4：礁岩（置换几何 + 细节法线）、珊瑚丛（分形分支实例化）、海草（风动条带） */}
       <Boulders active={active} quality={quality} />
+      {/* 资产管线自测：?assets=on 时用 GLB 占位替换一块礁石的观感检查点 */}
+      {assetsEnabledByQuery() && (
+        <AssetModel id="ph-boulder-a" position={[2.5, -3.4, -2.2]} rotationY={0.6} scale={1.6} />
+      )}
       <Coral amount={values.coralAmount} active={active} />
       <Seagrass
         amount={quality === 'low' ? values.seagrassAmount * 0.55 : values.seagrassAmount}
