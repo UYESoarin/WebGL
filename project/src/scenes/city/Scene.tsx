@@ -9,7 +9,6 @@ import CityTraffic from './components/CityTraffic'
 import RoofDetails from './components/RoofDetails'
 import CityRain from './components/CityRain'
 import WetLayer from './components/WetLayer'
-import WetReflection from './components/WetReflection'
 import CitySkyTrack from './components/CitySkyTrack'
 import SceneProbe from './components/SceneProbe'
 import { CITY_HALF } from './roadPlan'
@@ -83,7 +82,10 @@ export default function CityScene({
         <CityTraffic speed={trafficSpeed} quality={quality} />
         <RoofDetails neon={neonIntensity} />
         {/* 水洼的真实平面反射（Reflector：镜像相机渲一张 RT，按遮罩贴回路面） */}
+        {/* 平面反射暂时关闭（用户 m08768：倒影先不要了）。
+            组件与 `reflectionExclusions` 排除表都保留，恢复时把下面这行注释放开即可。
         <WetReflection wetness={wetness} quality={quality} />
+        */}
         {/* 涟漪/水面微光层 */}
         <WetLayer wetness={wetness} intensity={1} />
         {/* 一次性立方体捕获：给幕墙与湿路面提供真实环境反射 */}
