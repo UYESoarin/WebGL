@@ -25,6 +25,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uWetness;
   uniform float uIntensity;
   varying vec3 vWorld;
+  varying vec2 vLocal;
 
   float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -45,9 +46,9 @@ const FRAGMENT = /* glsl */ `
 
   // 与城市路面材质里的 roadPuddle 完全一致，保证两层落在同一块水里
   float puddleMask(vec2 q, float wet) {
-    float a = vnoise(q * 0.085 + 3.1);
-    float b = vnoise(q * 0.27 + 11.7);
-    float c = vnoise(q * 0.62 - 5.3);
+    float a = vnoise(q * 0.16 + 3.1);
+    float b = vnoise(q * 0.45 + 11.7);
+    float c = vnoise(q * 0.95 - 5.3);
     float v = a * 0.55 + b * 0.30 + c * 0.15;
     return smoothstep(0.62 - wet * 0.10, 0.70 - wet * 0.08, v);
   }
@@ -75,17 +76,17 @@ const FRAGMENT = /* glsl */ `
   }
 
   void main() {
-    vec2 world = vWorld.xz;
+    vec2 local = vLocal;
     float wet = clamp(uWetness, 0.0, 1.0);
 
-    float water = puddleMask(world, wet);
+    float water = puddleMask(local, wet);
 
     // 两层涟漪：低密度、细环，只做「水面在动」的暗示
-    float r1 = ripple(world * 0.26, uTime);
-    float r2 = ripple(world * 0.62 + 7.3, uTime * 1.25);
+    float r1 = ripple(local * 0.5, uTime);
+    float r2 = ripple(local * 1.1 + 7.3, uTime * 1.25);
 
     // 一点点沿街噪声，避免整片亮度完全均匀
-    float grain = vnoise(world * vec2(0.9, 1.7));
+    float grain = vnoise(local * vec2(1.6, 2.4));
     float sheen = water * (0.02 + 0.03 * grain);
 
     // 涟漪只提亮环本身，不做大面积染色（否则会变成一片土黄色斑块）
@@ -104,9 +105,11 @@ const FRAGMENT = /* glsl */ `
 
 const VERTEX = /* glsl */ `
   varying vec3 vWorld;
+  varying vec2 vLocal;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
     vWorld = world.xyz;
+    vLocal = position.xz;
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `
