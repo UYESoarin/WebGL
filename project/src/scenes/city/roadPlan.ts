@@ -4,7 +4,7 @@
  * 用户判据（v9）：缩小建筑群占地；修地面丢失；空中道路抬高；科技楼（深蓝）分层成阶梯塔；整体高度翻倍。
  *
  * 比例基准（**以单行道宽为 1 个基准单位**）：
- *   - 车行道 ROAD_WIDTH = 9，人行道 SIDEWALK_WIDTH = 4，全息路 HOLO_WIDTH = 5.6
+ *   - 车行道 ROAD_WIDTH = 9，人行道 SIDEWALK_WIDTH = 5.5，全息路 HOLO_WIDTH = 8
  *   - 路灯 LAMP_HEIGHT = 11（1.22 路宽），交通灯 TRAFFIC_LIGHT_HEIGHT = 7.4（0.82 路宽）
  *
  * 平面结构（作者坐标，x 右、z 朝相机，CITY_HALF = 20）：
@@ -28,14 +28,14 @@ export const ROAD_INNER = CITY_HALF - ROAD_WIDTH // 11
 export const ROAD_CENTER = CITY_HALF - ROAD_WIDTH / 2 // 15.5
 
 // ── 人行道 / 台基 ──────────────────────────────────────────────────────
-export const SIDEWALK_WIDTH = 4
+export const SIDEWALK_WIDTH = 5.5
 /** 街区边界（人行道内缘）：x, z ∈ [-CITY_HALF, BLOCK_EDGE] */
 export const BLOCK_EDGE = ROAD_INNER - SIDEWALK_WIDTH // 7
 export const BLOCK_SIZE = BLOCK_EDGE + CITY_HALF // 20
 export const PODIUM_HEIGHT = 0.42
 
 // ── 圆角 ───────────────────────────────────────────────────────────────
-export const ROAD_CORNER_RADIUS = 6
+export const ROAD_CORNER_RADIUS = 7.5
 export const ROAD_OUTER_RADIUS = 6
 /** 人行道内缘与车道内缘同心：半径 = 车道内缘半径 − 人行道宽 */
 export const SIDEWALK_CORNER_RADIUS = ROAD_CORNER_RADIUS - SIDEWALK_WIDTH
@@ -47,7 +47,7 @@ export const CROSSWALK_STRIPES = 7
 export const CROSSWALK_STRIPE_WIDTH = 0.5
 
 // ── 全息空中道路（贴 +x 边、通长；v9 抬高） ─────────────────────────────
-export const HOLO_WIDTH = 5.6
+export const HOLO_WIDTH = 8
 export const HOLO_HEIGHT = 14
 export const HOLO_X = CITY_HALF - HOLO_WIDTH / 2 - 0.2
 export const HOLO_Z_FROM = -CITY_HALF
@@ -101,29 +101,30 @@ export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
     ],
     color: '#2f4f8f',
   },
-  // 办公楼（深绿）：12×15，贴 -x 边一直铺到人行道边界，两段阶梯，总高 40
+  // 办公楼（深绿）：12×13.5，贴 -x 边铺到人行道边界，三段阶梯，总高 52（用户要求抬高）
   {
     id: 'office',
     xMin: X0,
     xMax: X0 + 12,
     zMin: Z0 + 12,
     zMax: BLOCK_EDGE,
-    height: 40,
+    height: 52,
     tiers: [
-      { inset: 0, top: 28 },
-      { inset: 1.5, top: 36 },
+      { inset: 0, top: 34 },
+      { inset: 1.5, top: 46 },
+      { inset: 3, top: 52 },
     ],
     color: '#2f7d52',
   },
-  // 商业楼（浅绿）：15×27 把余下街区铺满（贴 -z 边与人行道边界），切角正对道路转角，总高 34
+  // 商业楼（浅绿）：13.5×25.5 把余下街区铺满（贴 -z 边与人行道边界），切角正对道路转角，总高 26（用户要求降低）
   {
     id: 'commercial',
     xMin: X0 + 12,
     xMax: BLOCK_EDGE,
     zMin: Z0,
     zMax: BLOCK_EDGE,
-    height: 34,
-    tiers: [{ inset: 0, top: 34 }],
+    height: 26,
+    tiers: [{ inset: 0, top: 26 }],
     crown: 'chamfer',
     chamfer: 3.6,
     color: '#9ccf45',

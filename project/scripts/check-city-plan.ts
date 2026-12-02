@@ -87,7 +87,8 @@ for (let i = 0; i < CITY_BUILDINGS.length; i += 1) {
 assert(byId.tower.tiers.length >= 3, '科技楼应至少 3 段阶梯（用户要求分层阶梯塔）')
 assert(byId.tower.height >= 70, `科技楼总高 ${byId.tower.height} 应 ≥ 70（整体高度翻倍）`)
 assert(byId.office.height > byId.commercial.height, '深绿办公楼应高于浅绿商业楼')
-assert(byId.tower.height / byId.office.height >= 1.6, '塔应显著高于办公楼')
+// 用户要求抬高深绿办公楼后，塔仍应明显更高（1.3 倍以上），但不必保持旧比值
+assert(byId.tower.height / byId.office.height >= 1.3, '塔应显著高于办公楼')
 /** 占地缩小：建筑群平面占比（相对展台）应显著小于 v8 的 45% */
 const footprintRatio = builtArea / slabArea
 assert(footprintRatio <= 0.50, `建筑群占地比 ${(footprintRatio * 100).toFixed(0)}% 偏大（应 ≤ 50%）`)
