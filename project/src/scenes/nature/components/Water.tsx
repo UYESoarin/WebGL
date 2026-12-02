@@ -5,7 +5,7 @@ import { NOISE_GLSL } from '../../../engine/shaders/noise'
 import { usePlanarReflection } from '../../../engine/fx/usePlanarReflection'
 import type { PlanarReflectionUniforms } from '../../../engine/fx/usePlanarReflection'
 import type { Quality } from '../../../types/scene'
-import { TERRAIN_SIZE, WATER_LEVEL, riverCenter, sampleHeight } from '../terrain'
+import { TERRAIN_SIZE, WATER_LEVEL, riverCenter, riverWidth, sampleHeight } from '../terrain'
 
 interface WaterProps {
   /** 0 = 关闭（不渲染），>0 为水量系数（影响透明度与反射强度） */
@@ -180,7 +180,9 @@ export default function Water({
       const x = -half + t * half * 2
       const zc = riverCenter(x)
       // 河宽随位置变化，避免「水管」感
-      const width = 6.0 + 2.8 * (0.5 + 0.5 * Math.sin(x * 0.12 + 1.7)) + 1.4 * Math.sin(x * 0.05)
+      // 与地形共用同一条宽度曲线：水面宽度 = 地形「水面区间」宽度，
+      // 这样水缘永远贴着河床抬升的位置（留 0.15 的轻微内缩避免与岸面 z-fighting）。
+      const width = Math.max(2.2, riverWidth(x) - 0.15)
       // 横向 4 个采样点：边缘 → 中心 → 边缘，深度才能连续变化
       const ACROSS = 4
       for (let s = 0; s <= ACROSS; s += 1) {

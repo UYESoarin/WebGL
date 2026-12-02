@@ -110,10 +110,14 @@ function height(x: number, z: number): number {
   // 2) 主山体：大尺度高斯包络 × ridged 山脊，最高约 34（作者尺度）
   const massifMask = gauss(u, v, -0.30, -0.36, 0.40)
   const ridge = ridged(x * 0.019 + 3.7, z * 0.019 + 9.1)
-  const massif = massifMask * (14 + ridge * 20)
+  const massif = massifMask * (10 + ridge * 14)
 
-  // 3) 尖锐主峰：在主山体中心再叠一个窄高斯锥，形成「高海拔峰顶」
-  const summit = Math.exp(-(((u + 0.30) * (u + 0.30) + (v + 0.36) * (v + 0.36)) / 0.010)) * 13
+  // 3) 主峰：不再用窄高斯锥（会形成尖塔状的「尖峰」），
+  //    改为更宽的圆顶 + 一圈山肩，读起来像被侵蚀过的山体而不是锥子。
+  const peakDist2 = (u + 0.30) * (u + 0.30) + (v + 0.36) * (v + 0.36)
+  const summit = Math.exp(-peakDist2 / 0.026) * 7.5
+  const shoulderMask = gauss(u, v, -0.34, -0.40, 0.62)
+  const shoulder = shoulderMask * (1.8 + ridged(x * 0.026 + 5.1, z * 0.026 + 1.7) * 1.3)
 
   // 4) 次山脊（画面另一侧，形成夹峙）
   const spurMask = gauss(u, v, 0.46, 0.30, 0.22)
@@ -123,22 +127,58 @@ function height(x: number, z: number): number {
   const farMask = gauss(u, v, 0.02, 0.58, 0.16)
   const farPeak = farMask * (7 + ridged(x * 0.045 + 1.9, z * 0.045 + 4.4) * 9)
 
-  // 6) 河谷：沿蛇形线下切。u 里需要看见「河道是凹下去的」，所以切得比之前深（1.6 → 3.6），
-  //    并放宽影响范围，避免只有一条细缝。
-  const d = Math.abs(z - riverCenter(x))
-  const valley = -(1 - smoothstep(3.0, 15, d)) * 3.6 * (1 - massifMask * 0.9)
+  // 6) 河谷横剖面（本次重做的重点）：
+  //    水面（|d| < waterHalf）→ 河床从 RIVER_BED 抬到水面高度 WATER_LEVEL（浅滩/沙岸）
+  //    → 岸上（d > waterHalf）→ 从 WATER_LEVEL 平滑抬到岸顶地形（草甸/坡地）
+  //    两侧用「外岸陡、内岸缓」的 bankWidth 控制坡度；山脚处 bankWidth 放大，避免峡谷夹壁。
+  //    这样水面边缘永远贴着「高程 = 水面」的岸线，水深连续到 0，不会出现悬空水片或深槽；
+  //    也顺带解决了「水面被地形盖过」的问题（bedFlat 只需要压平河床，不需要外插到岸上）。
+  const centerZ = riverCenter(x)
+  const dz = z - centerZ
+  const d = Math.abs(dz)
+  const waterHalf = riverWidth(x) * 0.5
+  const curvature = riverCurvature(x)
+  const onOuterSide = Math.sign(dz || 1) === Math.sign(curvature || 1)
+  const bankSteep = onOuterSide ? 1 + Math.abs(curvature) * 1.2 : 1 - Math.abs(curvature) * 0.55
+  const bankWidth = (3.2 + 3.0 * bankSteep) * (1 + 1.6 * massifMask)
 
-  let y = meadow + massif + summit + spur + farPeak + valley
+  // 山体在河道附近被削开，形成山口而不是夹壁
+  const riverCarve = 1 - smoothstep(waterHalf + 2, waterHalf + 22, d)
+  const massifCut = massif * (1 - 0.5 * riverCarve)
+  const terrainBase = meadow + massifCut + summit + shoulder + spur + farPeak
 
-  // 6b) 河床压平：|d| < 4.2 的区域插值到一个固定高度，
-  //     这样水面可以放在恒定高度上，靠「水深」过渡到岸，而不是薄薄一层膜。
-  const bedFlat = 1 - smoothstep(2.6, 5.4, d)
-  y = y * (1 - bedFlat) + RIVER_BED * bedFlat
+  let y: number
+  if (d <= waterHalf) {
+    // 水下：中心最深，靠近水缘抬到水面高度（水深连续 → 无悬空水片）
+    const t = smoothstep(waterHalf * 0.35, waterHalf, d)
+    y = RIVER_BED + (WATER_LEVEL - RIVER_BED) * t
+  } else {
+    // 岸上：从水面高度平滑抬到地形高度
+    const t = smoothstep(0, 1, Math.min(1, (d - waterHalf) / bankWidth))
+    y = WATER_LEVEL + (terrainBase - WATER_LEVEL) * t
+  }
 
   // 7) 山体为连续曲面：按用户反馈去掉「崖壁台阶化」（量化高度会让山看起来像千层饼），
   //    改为仅用 ridged 噪声本身的山脊起伏表现岩壁，不再做高度量化。
 
   return y
+}
+
+/** 河面宽度（作者尺度，含深浅变化）：3.6–7.4 */
+export function riverWidth(x: number): number {
+  return 4.6 + Math.sin(x * 0.071 + 1.9) * 1.0 + Math.sin(x * 0.023 + 0.4) * 1.6
+}
+
+/** 河道的弯曲程度（归一化到 −1..1）：用于「外岸陡、内岸缓」的不对称河岸 */
+export function riverCurvature(x: number): number {
+  const e = 2.5
+  const second = (riverCenter(x + e) - 2 * riverCenter(x) + riverCenter(x - e)) / (e * e)
+  return Math.max(-1, Math.min(1, second * 60))
+}
+
+/** 到水缘的距离：<=0 表示在水面内，>0 是岸上的距离 */
+export function riverDistance(x: number, z: number): number {
+  return Math.abs(z - riverCenter(x)) - riverWidth(x) * 0.5
 }
 
 export function sampleHeight(x: number, z: number): number {

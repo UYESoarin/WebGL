@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { TERRAIN_SIZE, mulberry32, sampleHeight, sampleSlope, riverCenter } from '../terrain'
+import { TERRAIN_SIZE, mulberry32, riverDistance, sampleHeight, sampleSlope } from '../terrain'
 
 interface GrassFieldProps {
   active: boolean
@@ -20,11 +20,13 @@ const SPREAD = (TERRAIN_SIZE / 2) * 0.99
 /** 两片交叉四边形组成一株草，基部在 y=0（便于按高度做风动权重） */
 function createBladeGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry()
+  // 叶片做宽一点（0.08→0.105）并略高（0.95→1.05）：
+  // 单根细针会读成「栅栏」，宽一点的叶片才像草。
   const positions = new Float32Array([
     // 朝 +Z 的一片
-    -0.08, 0, 0, 0.08, 0, 0, 0.035, 0.95, 0, -0.035, 0.95, 0,
+    -0.105, 0, 0, 0.105, 0, 0, 0.05, 1.05, 0, -0.05, 1.05, 0,
     // 旋转 90° 的一片
-    0, 0, -0.08, 0, 0, 0.08, 0, 0.95, 0.035, 0, 0.95, -0.035,
+    0, 0, -0.105, 0, 0, 0.105, 0, 1.05, 0.05, 0, 1.05, -0.05,
   ])
   const uvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1])
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
@@ -91,21 +93,42 @@ uniform float uWindSpeed;
     const rand = mulberry32(1777)
     const dummy = new THREE.Object3D()
     let written = 0
-    for (let i = 0; i < count; i += 1) {
-      const x = (rand() * 2 - 1) * SPREAD
-      const z = (rand() * 2 - 1) * SPREAD
-      if (Math.hypot(x, z) > SPREAD) continue
-      if (sampleSlope(x, z) > 0.55) continue
-      if (Math.abs(z - riverCenter(x)) < 5) continue
-      const y = sampleHeight(x, z)
-      if (y > 16) continue
-      dummy.position.set(x, y - 0.03, z)
-      dummy.rotation.set(0, rand() * Math.PI * 2, 0)
-      const s = 0.7 + rand() * 0.8
-      dummy.scale.set(s, s * (0.8 + rand() * 0.5), s)
-      dummy.updateMatrix()
-      instanced.setMatrixAt(written, dummy.matrix)
-      written += 1
+
+    // 从「单叶均匀撒点」改为「成簇生长」：
+    // 先选草丛中心（坡度/离水/斑块掩码决定哪里能长草），
+    // 再在簇内 0.3–0.85 半径撒 4–9 片叶。这样从俯视看是草丛与空隙，
+    // 而不是一层等距的针状栅栏。
+    const maxClusters = Math.ceil(count / 4) + 8
+    for (let c = 0; c < maxClusters && written < count; c += 1) {
+      const cx = (rand() * 2 - 1) * SPREAD
+      const cz = (rand() * 2 - 1) * SPREAD
+      if (Math.hypot(cx, cz) > SPREAD) continue
+      if (sampleSlope(cx, cz) > 0.5) continue
+      // 水面与湿岸不长草
+      if (riverDistance(cx, cz) < 1.4) continue
+      if (sampleHeight(cx, cz) > 15) continue
+      // 密度斑块：让草成片，留出裸地
+      const patch = Math.sin(cx * 0.11 + 1.7) * Math.cos(cz * 0.09 - 0.6) + Math.sin((cx - cz) * 0.05)
+      if (patch < -0.35) continue
+      if (rand() > 0.86) continue
+
+      const blades = 4 + Math.floor(rand() * 6)
+      const radius = 0.30 + rand() * 0.55
+      const baseScale = 0.85 + rand() * 0.45
+      for (let b = 0; b < blades && written < count; b += 1) {
+        const ang = rand() * Math.PI * 2
+        const rr = Math.sqrt(rand()) * radius
+        const x = cx + Math.cos(ang) * rr
+        const z = cz + Math.sin(ang) * rr
+        const y = sampleHeight(x, z)
+        dummy.position.set(x, y - 0.03, z)
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0)
+        const s = baseScale * (0.8 + rand() * 0.5)
+        dummy.scale.set(s, s * (0.85 + rand() * 0.55), s)
+        dummy.updateMatrix()
+        instanced.setMatrixAt(written, dummy.matrix)
+        written += 1
+      }
     }
     instanced.count = written
     instanced.instanceMatrix.needsUpdate = true

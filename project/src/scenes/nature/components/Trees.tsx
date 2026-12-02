@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import ContactShadows, { type ContactSpot } from '../../../engine/diorama/ContactShadows'
-import { mulberry32, sampleHeight, sampleSlope, riverCenter, TERRAIN_SIZE } from '../terrain'
+import { mulberry32, riverDistance, sampleHeight, sampleSlope, TERRAIN_SIZE } from '../terrain'
 
 interface TreesProps {
   active: boolean
@@ -110,34 +110,48 @@ uniform float uWindSpeed;
     let written = 0
     const half = TERRAIN_SIZE / 2
 
-    for (let i = 0; i < count; i += 1) {
-      const x = (rand() * 2 - 1) * (half - 8)
-      const z = (rand() * 2 - 1) * (half - 8)
-      if (sampleSlope(x, z) > 0.34) continue
-      if (Math.abs(z - riverCenter(x)) < 7) continue
-      const y = sampleHeight(x, z)
-      if (y < 0.5 || y > 15) continue
-      // 密度掩码：森林成片而不是均匀铺满
-      const patch = Math.sin(x * 0.09) * Math.cos(z * 0.08) + Math.sin((x + z) * 0.05)
-      if (patch < 0.1) continue
-      if (rand() > 0.72) continue
+    // 成组生长：每次先选一个「林斑」中心，再在其周围 1.6–3.4 半径内放 2–5 棵，
+    // 组与组之间留出草甸空隙。比逐棵均匀撒点更像针叶林边缘。
+    const clusterCount = Math.max(1, Math.ceil(count / 3.4))
+    for (let c = 0; c < clusterCount * 2 && written < count; c += 1) {
+      const cx = (rand() * 2 - 1) * (half - 8)
+      const cz = (rand() * 2 - 1) * (half - 8)
+      if (sampleSlope(cx, cz) > 0.32) continue
+      if (riverDistance(cx, cz) < 4.5) continue
+      const cy = sampleHeight(cx, cz)
+      if (cy < 0.5 || cy > 15) continue
+      const patch = Math.sin(cx * 0.09) * Math.cos(cz * 0.08) + Math.sin((cx + cz) * 0.05)
+      if (patch < 0.15) continue
 
-      const s = 0.72 + rand() * 0.75
+      const groupSize = 2 + Math.floor(rand() * 4)
+      for (let gi = 0; gi < groupSize && written < count; gi += 1) {
+        const ang = rand() * Math.PI * 2
+        const rr = 1.6 + Math.sqrt(rand()) * 1.8
+        const x = cx + Math.cos(ang) * rr
+        const z = cz + Math.sin(ang) * rr
+        if (Math.abs(x) > half - 6 || Math.abs(z) > half - 6) continue
+        if (sampleSlope(x, z) > 0.34) continue
+        if (riverDistance(x, z) < 3.5) continue
+        const y = sampleHeight(x, z)
+        if (y < 0.5 || y > 15) continue
+
+        const s = 0.72 + rand() * 0.75
       dummy.position.set(x, y - 0.1, z)
       dummy.rotation.set(0, rand() * Math.PI * 2, 0)
       dummy.scale.setScalar(s)
       dummy.updateMatrix()
-      trunkMesh.setMatrixAt(written, dummy.matrix)
+        trunkMesh.setMatrixAt(written, dummy.matrix)
 
-      dummy.position.y = y + 2.55 * s
-      dummy.updateMatrix()
-      canopyMesh.setMatrixAt(written, dummy.matrix)
-      // 少量色差，避免「一片同色」
-      color.setHSL(0.27 + rand() * 0.05, 0.34 + rand() * 0.14, 0.24 + rand() * 0.09)
-      canopyMesh.setColorAt(written, color)
-      // 树脚下的接触阴影（贴地形高度，半径随树体缩放）
-      spots.push({ x, z, y: y + 0.04, radius: 1.05 * s, strength: 0.3 })
-      written += 1
+        dummy.position.y = y + 2.55 * s
+        dummy.updateMatrix()
+        canopyMesh.setMatrixAt(written, dummy.matrix)
+        // 少量色差，避免「一片同色」
+        color.setHSL(0.27 + rand() * 0.05, 0.34 + rand() * 0.14, 0.24 + rand() * 0.09)
+        canopyMesh.setColorAt(written, color)
+        // 树脚下的接触阴影（贴地形高度，半径随树体缩放）
+        spots.push({ x, z, y: y + 0.04, radius: 1.05 * s, strength: 0.3 })
+        written += 1
+      }
     }
 
     trunkMesh.count = written
