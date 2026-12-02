@@ -129,6 +129,17 @@ export const underwaterConfig: SceneConfig = {
       group: '海面',
     },
     {
+      key: 'waveDensity',
+      label: '涌浪密度',
+      type: 'slider',
+      default: 1,
+      min: 0.5,
+      max: 2.5,
+      step: 0.05,
+      description: '缩放六组涌浪的波长：越大波峰越密、传播越快（默认 1 为原始波长）',
+      group: '海面',
+    },
+    {
       key: 'rippleDensity',
       label: '波纹密度',
       type: 'slider',

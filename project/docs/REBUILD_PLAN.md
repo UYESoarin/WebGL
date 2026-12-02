@@ -338,3 +338,9 @@ slope    += ∇layerA*0.26*h + ∇layerB*0.12*h
 参数表、**与游戏级实现的能力差距表**（FFT/反射探针/SSR/折射/泡沫贴图/浅水深度色/LOD）、性能与降级建议、
 后续优先级（深度纹理浅水色 → 平面反射 RT → 泡沫贴图）。
 README 文档地图与 ARCHITECTURE 第 8 节已加指路。
+
+## V1-U 第十轮：天空对齐水面、不透明度、反射/折射插值、水下仰视去灰白、涌浪密度参数
+
+见 `docs/WATER.md` 第 7 节。要点：`Backdrop` 新增 `horizonY`（世界 Y 对齐水面）+ 与水面共用天空色；
+水面 alpha 提到 0.94 起；`mix(refracted, reflected, reflAmount)` 显式插值；水下仰视窗口收紧、天空色压暗去饱和；
+新增 `waveDensity`（0.5–2.5，默认 1），与 `rippleDensity` 正交（一个管涌浪波长、一个管细纹密度）。

@@ -16,6 +16,8 @@ interface WaterSurfaceProps {
   waveSpeed?: number
   /** 波纹密度倍率：1 = 校准值；越大波纹越细密，越小越舒缓 */
   rippleDensity?: number
+  /** 涌浪密度：>1 波长变短、波峰更密（默认 1） */
+  waveDensity?: number
 }
 
 /**
@@ -41,6 +43,7 @@ uniform float uTime;
 uniform float uWaveHeight;
 uniform float uWaveSpeed;
 uniform float uRippleDensity;
+uniform float uWaveDensity;
 varying vec2 vUv;
 varying vec3 vWorld;
 varying vec3 vNormalW;
@@ -66,6 +69,8 @@ void main() {
   vec2 p = position.xz;
   float t = uTime * uWaveSpeed;
   float h = clamp(uWaveHeight, 0.0, 2.5);
+  // 涌浪密度：波长 ÷ wd → 越大波峰越密（深水色散下短波传播更快）
+  float wd = clamp(uWaveDensity, 0.5, 2.5);
 
   vec2 slope = vec2(0.0);
   vec3 offset = vec3(0.0);
@@ -75,12 +80,12 @@ void main() {
   float ampMod = 0.45 + 1.05 * view_fbm(p * 0.075 + vec2(t * 0.018, -t * 0.013), 3);
   float swell  = 0.55 + 0.85 * view_noise(p * 0.048 + vec2(-t * 0.011, t * 0.016));
 
-  offset += gerstner(p, vec2( 0.94,  0.34), 0.20 * h * ampMod, 17.0, 0.85, t, slope);
-  offset += gerstner(p, vec2(-0.36,  0.93), 0.16 * h * ampMod, 12.5, 0.95, t, slope);
-  offset += gerstner(p, vec2( 0.72, -0.69), 0.13 * h * swell,   9.0, 1.10, t, slope);
-  offset += gerstner(p, vec2(-0.83, -0.56), 0.10 * h * ampMod,  6.4, 1.25, t, slope);
-  offset += gerstner(p, vec2( 0.20,  0.98), 0.07 * h * swell,   4.6, 1.45, t, slope);
-  offset += gerstner(p, vec2(-0.97,  0.24), 0.05 * h * ampMod,  3.3, 1.70, t, slope);
+  offset += gerstner(p, vec2( 0.94,  0.34), 0.20 * h * ampMod, 17.0 / wd, 0.85, t, slope);
+  offset += gerstner(p, vec2(-0.36,  0.93), 0.16 * h * ampMod, 12.5 / wd, 0.95, t, slope);
+  offset += gerstner(p, vec2( 0.72, -0.69), 0.13 * h * swell,   9.0 / wd, 1.10, t, slope);
+  offset += gerstner(p, vec2(-0.83, -0.56), 0.10 * h * ampMod,  6.4 / wd, 1.25, t, slope);
+  offset += gerstner(p, vec2( 0.20,  0.98), 0.07 * h * swell,   4.6 / wd, 1.45, t, slope);
+  offset += gerstner(p, vec2(-0.97,  0.24), 0.05 * h * ampMod,  3.3 / wd, 1.70, t, slope);
 
   // 波纹 = 两层不同方向的流动噪声动画混合（用户要求）。
   // 第 1 层：西北向慢速大尺度（打散 Gerstner 的周期性波脊）；
@@ -148,9 +153,11 @@ ${NOISE_GLSL}
 // 而不是整片均匀加一层白 —— 均匀白正是上一版看起来像奶白色的原因。
 vec3 waterSkyColor(vec3 dir) {
   float h = clamp(dir.y, 0.0, 1.0);
-  vec3 horizon = vec3(0.78, 0.90, 0.97);
-  vec3 zenith = vec3(0.34, 0.60, 0.88);
-  vec3 c = mix(horizon, zenith, pow(h, 0.55));
+  // 与 Backdrop 的天顶/地平线同色（#7db4e6 / #d7e9f5）：
+  // 水面反射的天空必须就是背景那片天空，否则地平线处会出现色带断层。
+  vec3 horizon = vec3(0.843, 0.914, 0.961);
+  vec3 zenith = vec3(0.490, 0.706, 0.902);
+  vec3 c = mix(horizon, zenith, pow(h, 0.75));
   float sd = max(dot(dir, normalize(uSunDir)), 0.0);
   c += vec3(1.0, 0.93, 0.80) * (pow(sd, 180.0) * 1.4 + pow(sd, 14.0) * 0.18);
   return c;
@@ -173,26 +180,30 @@ void main() {
   bool eyeBelow = cameraPosition.y < uSurfaceY;
 
   if (eyeBelow) {
-    // —— 水下仰视：全反射深色顶 + 斯涅尔窗（边界随波法线抖动）+ 临界角窄环
+    // 水下仰视：以「水体青色 + 全反射暗顶」为主，只留一小片透光窗。
+    // 之前窗口太宽、天空色太亮，蓝天被漫反射成一大片灰白云块。
     vec3 v = normalize(cameraPosition - vWorld);
     float ndv = clamp(dot(n, v), 0.0, 1.0);
-    // 窗的半径不再固定：由波法线的水平分量推动，波峰经过时窗口会「呼吸」
-    float wobble = dot(n.xz, vec2(0.9, 0.55)) * 0.22 + (ripple - 0.5) * 0.05;
-    float window = smoothstep(0.62, 0.10, r + wobble);
 
-    // 临界角亮环：窄、随波峰增强，而不是一大圈静态白光
-    float crit = exp(-pow((r + wobble * 0.6 - 0.40) / 0.045, 2.0));
-    crit *= 0.35 + 0.65 * vCrest;
+    // 透光窗半径：只随波法线轻微抖动，保持一小片透光而不是大片亮斑
+    float wobble = dot(n.xz, vec2(0.9, 0.55)) * 0.10 + (ripple - 0.5) * 0.03;
+    float window = smoothstep(0.34, 0.05, r + wobble);
 
-    vec3 tir = uDeepColor * (0.65 + 0.5 * ripple);
-    vec3 sky = uSkyColor * (0.85 + 0.35 * ndv);
-    vec3 col = mix(tir, sky, window);
-    col += uSkyColor * crit * 0.9;
-    // 波峰处的碎光：让水面有「白帽子」的通透感
-    col += vec3(0.55, 0.85, 1.0) * smoothstep(0.55, 1.0, vCrest) * 0.16;
+    // 临界角亮环：窄、随波峰增强，作为透光区边界的读数
+    float crit = exp(-pow((r + wobble * 0.5 - 0.30) / 0.030, 2.0));
+    crit *= 0.30 + 0.70 * vCrest;
 
-    col *= mix(0.6, 1.0, rimFade);
-    float alpha = clamp(mix(0.80, 0.94, window) + crit * 0.3, 0.0, 1.0) * uIntensity * rimFade;
+    // 全反射区：深海色（不是黑），带波面起伏的明暗
+    vec3 tir = uDeepColor * (0.85 + 0.45 * ripple);
+    // 透光区：天空色压暗去饱和并混入水色 —— 水下看到的天空是暗青白而非纯白
+    vec3 skyUnder = mix(uSkyColor * 0.30, uDeepColor * 1.6, 0.45) * (0.75 + 0.25 * ndv);
+    vec3 col = mix(tir, skyUnder, window);
+    col += mix(uSkyColor * 0.55, vec3(1.0), 0.15) * crit * 0.6;
+    // 波峰碎光：克制一点点，不铺白雾
+    col += vec3(0.45, 0.78, 0.95) * smoothstep(0.70, 1.0, vCrest) * 0.07;
+
+    col *= mix(0.55, 1.0, rimFade);
+    float alpha = clamp(mix(0.90, 0.97, window) + crit * 0.15, 0.0, 1.0) * uIntensity * rimFade;
     gl_FragColor = vec4(col, alpha);
   } else {
     // —— 水上俯视：真实水面的读法 = 深水底色 + 菲涅尔天空反射 + 波面高光 + 浪尖白沫。
@@ -215,7 +226,11 @@ void main() {
     vec3 shallowTint = mix(uDeepColor, vec3(0.07, 0.26, 0.55), 0.50);
     vec3 body = mix(deepTint, shallowTint, smoothstep(0.15, 0.95, vCrest) * 0.55 + 0.10 * ripple2);
 
-    vec3 col = mix(body, skyRefl, reflAmount);
+    // 反射与折射显式插值：refracted = 水色（透射），reflected = 天空（反射），
+    // 权重由菲涅尔给出 —— 掠射趋近反射、俯视趋近水色，中间连续无跳变。
+    vec3 refracted = body;
+    vec3 reflected = skyRefl;
+    vec3 col = mix(refracted, reflected, reflAmount);
     // 太阳高光：锐利核心 + 宽泛光晕，构成「水面闪」而不是一片白
     float sunDot = clamp(dot(R, normalize(uSunDir)), 0.0, 1.0);
     col += skyRefl * (pow(sunDot, 900.0) * 6.0 + pow(sunDot, 60.0) * 0.5) * reflAmount;
@@ -225,7 +240,8 @@ void main() {
     col = mix(col, vec3(0.86, 0.94, 1.0), foam * 0.50);
     // 水面本身要「有颜色」：即使俯视也以水色为主，只有掠射才让位给天空反射
     // 「减少透射」：水面基本不透明（0.86 起），只有极掠射角度才略微增亮
-    float alpha = clamp(0.86 + 0.12 * fresnel + 0.05 * trough + foam * 0.10, 0.0, 0.99) * uIntensity * rimFade;
+    // 「减小透明混合」：水面基本不透明（0.94 起），水色盖住海床，不再像一层薄膜。
+    float alpha = clamp(0.94 + 0.05 * fresnel - 0.02 * trough + foam * 0.04, 0.0, 0.995) * uIntensity * rimFade;
     gl_FragColor = vec4(col, alpha);
   }
 }
@@ -239,6 +255,7 @@ export default function WaterSurface({
   waveHeight = 1.3,
   waveSpeed = 1,
   rippleDensity = 1,
+  waveDensity = 1,
 }: WaterSurfaceProps) {
   const meshRef = useRef<THREE.Mesh>(null)
   const { geometry, material } = useMemo(() => {
@@ -253,6 +270,7 @@ export default function WaterSurface({
         uWaveHeight: { value: 1.3 },
         uWaveSpeed: { value: 1 },
         uRippleDensity: { value: 1 },
+        uWaveDensity: { value: 1 },
         uSkyColor: { value: new THREE.Color('#bfe4f2') },
         uDeepColor: { value: new THREE.Color('#05182f') },
         uSunDir: { value: new THREE.Vector3(0.35, 0.8, 0.25).normalize() },
@@ -282,6 +300,10 @@ export default function WaterSurface({
   useEffect(() => {
     material.uniforms.uRippleDensity.value = rippleDensity
   }, [material, rippleDensity])
+
+  useEffect(() => {
+    material.uniforms.uWaveDensity.value = waveDensity
+  }, [material, waveDensity])
 
   useEffect(
     () => () => {

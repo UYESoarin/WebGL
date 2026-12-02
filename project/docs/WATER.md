@@ -115,7 +115,8 @@ alpha = 0.86 + 0.12·fresnel + 0.05·trough + foam·0.10   // 上限 0.99
 | --- | --- | --- | --- |
 | `waveHeight` | 1.3 | 0–2.5 | 浪高倍率（乘到所有 Gerstner 陡度） |
 | `waveSpeed` | 1 | 0.2–2.2 | 整体时间流速 |
-| `rippleDensity` | 1 | 0.2–3 | **本轮新增**：缩放两层噪声的频率（位移与法线同时生效），越大越细密 |
+| `rippleDensity` | 1 | 0.2–3 | 缩放**两层流动噪声**的频率（位移与法线同时生效），越大波纹越细密 |
+| `waveDensity` | 1 | 0.5–2.5 | 缩放**六组涌浪**的波长（λ ÷ wd），越大波峰越密、深水色散下传播也更快 |
 
 `rippleDensity` 同时缩放 `p*0.18 → p*0.18·density`、`p*0.44 → p*0.44·density`，并把差分步长改为 `0.45/density`，保证梯度准确。
 
@@ -143,3 +144,23 @@ alpha = 0.86 + 0.12·fresnel + 0.05·trough + foam·0.10   // 上限 0.99
 - 顶点：128×128 = 16.4k 顶点；每顶点 6 组 Gerstner + 11 次 3 阶 fBm（≈33 次噪声采样）。移动端可降细分到 96² 或把 fBm 阶数降到 2。
 - 片元：1 次 `waterSkyColor`×2 + 2 次噪声，成本很低。
 - 水面单个 draw call（一个 PlaneGeometry + 一个 ShaderMaterial）。
+
+
+---
+
+## 7. 最近一轮：天空对齐、不透明度、反射/折射插值、水下仰视去灰白
+
+1. **天空过渡面对齐水面**：`Backdrop` 新增 `horizonY`，片元把方向 `dir.y` 换成
+   `(vWorldY - uHorizonY) / uRadius`，渐变过渡带正好落在水面高度（水下场景传 `SURFACE_Y * k`）。
+   同时 `waterSkyColor()` 的 zenith/horizon 改成与 Backdrop 相同的色值（#7db4e6 / #d7e9f5），
+   水面反射的天空与背景天空是同一片 → 地平线处不再有色带断层。
+2. **减小透明混合**：水面 alpha 从 `0.86 + …` 提到 `0.94 + 0.05*fresnel - 0.02*trough`（上限 0.995），
+   水色足以盖住海床，不再是一层薄膜。
+3. **反射/折射显式插值**：`vec3 col = mix(refracted, reflected, reflAmount)`，
+   其中 `refracted = body`（水色/透射）、`reflected = skyRefl`（天空反射）、
+   权重 `reflAmount = fresnel*1.45 + 0.06`。连续、无跳变。
+4. **水下仰视去灰白**：透光窗半径从 0.62→0.34 收紧、抖动 0.22→0.10；
+   透光区颜色 `mix(uSkyColor*0.30, uDeepColor*1.6, 0.45)` 压暗去饱和；
+   全反射区用 `uDeepColor*(0.85+0.45*ripple)` 的青黑而不是亮灰；alpha 0.90–0.97。
+5. **新增 `waveDensity`**（见上表）：只缩放 Gerstner 波长，与 `rippleDensity`（噪声频率）正交，
+   一个管「涌浪大小/疏密」，一个管「细纹密度」。

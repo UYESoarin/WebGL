@@ -73,6 +73,7 @@ export default function UnderwaterScene({
       waveHeight: num(params.waveHeight, 1.3),
       waveSpeed: num(params.waveSpeed, 1),
       rippleDensity: num(params.rippleDensity, 1),
+      waveDensity: num(params.waveDensity, 1),
       particleCount: num(params.particleCount, 160),
       fishCount: num(params.fishCount, 12),
       fishSpeed: num(params.fishSpeed, 0.8),
@@ -119,6 +120,7 @@ export default function UnderwaterScene({
         sunDir={[0.39, 0.87, 0.3]}
         sunColor="#fff6e0"
         sunIntensity={1.15}
+        horizonY={SURFACE_Y * k}
       />
 
       {stage && <DioramaBase {...stage} silhouette={silhouette} />}
@@ -174,6 +176,7 @@ export default function UnderwaterScene({
           waveHeight={values.waveHeight}
           waveSpeed={values.waveSpeed}
           rippleDensity={values.rippleDensity}
+          waveDensity={values.waveDensity}
         />
         <Bubbles
           active={active}

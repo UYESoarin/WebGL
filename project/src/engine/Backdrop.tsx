@@ -3,9 +3,12 @@ import * as THREE from 'three'
 
 const VERTEX = /* glsl */ `
 varying vec3 vDir;
+varying float vWorldY;
 
 void main() {
   vDir = normalize(position);
+  // 世界空间高度：用来把天空的「地平线」对齐到真实水面/地面高度
+  vWorldY = (modelMatrix * vec4(position, 1.0)).y;
   // 大球包住相机：直接输出裁剪空间坐标，永远铺满背景
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
@@ -13,6 +16,7 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 varying vec3 vDir;
+varying float vWorldY;
 
 uniform vec3 uTop;
 uniform vec3 uHorizon;
@@ -21,10 +25,14 @@ uniform float uExponent;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uSunIntensity;
+uniform float uHorizonY;
+uniform float uRadius;
 
 void main() {
   vec3 dir = normalize(vDir);
-  float h = dir.y;
+  // 用「相对地平线高度的归一化世界 Y」代替方向 y：
+  // 这样渐变过渡面正好落在水面高度上，水面倒影与背景天空能对上。
+  float h = clamp((vWorldY - uHorizonY) / max(uRadius, 1.0), -1.0, 1.0);
   vec3 col = mix(uHorizon, uTop, pow(clamp(h, 0.0, 1.0), uExponent));
   // 地平线以下略暗：给「大地/深水在下方」一点体积感，避免纯色背景
   col = mix(uBottom, col, smoothstep(-0.18, 0.02, h));
@@ -53,6 +61,11 @@ interface BackdropProps {
   sunColor?: string
   /** 太阳强度（0 关闭） */
   sunIntensity?: number
+  /**
+   * 地平线所在的世界 Y（默认 0）。
+   * 有水面/地面的场景应传真实高度，让天空渐变的过渡带与水面对齐。
+   */
+  horizonY?: number
 }
 
 /**
@@ -71,6 +84,7 @@ export default function Backdrop({
   sunDir = [0.45, 0.62, 0.35],
   sunColor = '#fff4dc',
   sunIntensity = 1,
+  horizonY = 0,
 }: BackdropProps) {
   const material = useMemo(
     () =>
@@ -85,13 +99,15 @@ export default function Backdrop({
           uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
           uSunColor: { value: new THREE.Color(sunColor) },
           uSunIntensity: { value: sunIntensity },
+          uHorizonY: { value: horizonY },
+          uRadius: { value: radius },
         },
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: false,
         fog: false,
       }),
-    [top, horizon, bottom, exponent, sunDir, sunColor, sunIntensity],
+    [top, horizon, bottom, exponent, sunDir, sunColor, sunIntensity, horizonY, radius],
   )
 
   return (
