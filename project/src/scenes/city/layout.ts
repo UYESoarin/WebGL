@@ -36,8 +36,20 @@ export interface CityBuilding {
   roof: RoofKind
 }
 
+/** 人行道宽度（R2-C4 街道层）：主车道两侧各一条，抬高的路缘带 */
+export const SIDEWALK_WIDTH = 2.6
+
+/** 广场（R2-C4）：主塔前的一块开阔硬地，是「主干道 → 广场 → 主塔」的落点 */
+export interface CityPlaza {
+  x: number
+  z: number
+  halfX: number
+  halfZ: number
+}
+
 export interface CityLayout {
   buildings: CityBuilding[]
+  plaza: CityPlaza
   /** 主干道沿 Z 轴，x ∈ [-AVENUE_HALF, AVENUE_HALF] */
   avenueHalf: number
   avenueLength: number
@@ -131,7 +143,7 @@ export function createCityLayout(seed = 51): CityLayout {
           seed: rand(),
           warm,
           style: glass ? 'glass' : 'concrete',
-          litRatio: 0.25 + rand() * 0.3,
+          litRatio: 0.1 + rand() * 0.16,
           tone: warm * 0.7 + rand() * 0.3,
           family,
           baseHeight: family === 'landmark' ? 1.8 : family === 'corporate' ? 1.2 : 0.8,
@@ -160,7 +172,7 @@ export function createCityLayout(seed = 51): CityLayout {
           seed: rand(),
           warm: warmBack,
           style: rand() < 0.18 ? 'glass' : 'concrete',
-          litRatio: 0.22 + rand() * 0.3,
+          litRatio: 0.08 + rand() * 0.14,
           tone: warmBack * 0.6 + rand() * 0.4,
           family: backFamily,
           baseHeight: 0.6,
@@ -183,5 +195,30 @@ export function createCityLayout(seed = 51): CityLayout {
     tallest.style = 'glass'
   }
 
-  return { buildings, avenueHalf: AVENUE_HALF, avenueLength: AVENUE_LENGTH }
+  // 广场（R2-C4）：主塔前面的退让空地 —— 把主塔往后让、清掉它门前的临街楼，
+  // 于是「主干道 → 人行道 → 广场 → 主塔」四层进深才读得出来。
+  const landmarkB = buildings.reduce(
+    (best, b) => (b.height > (best?.height ?? -1) ? b : best),
+    buildings[0] as CityBuilding | undefined,
+  )
+  let plaza: CityPlaza = { x: 0, z: 0, halfX: 5, halfZ: 7 }
+  let kept = buildings
+  if (landmarkB) {
+    const sx = Math.sign(landmarkB.x) || 1
+    const plazaHalfX = 5
+    const plazaX = sx * (AVENUE_HALF + SIDEWALK_WIDTH + 0.6 + plazaHalfX)
+    plaza = { x: plazaX, z: landmarkB.z, halfX: plazaHalfX, halfZ: 7 }
+    // 主塔后移，给门前的广场让出空间（仍必须整体落在展台内）
+    landmarkB.x = sx * Math.min(
+      CITY_HALF - landmarkB.width / 2 - 2,
+      plaza.x + plazaHalfX + landmarkB.width / 2 + 1.2,
+    )
+    kept = buildings.filter(
+      (b) =>
+        b === landmarkB ||
+        Math.abs(b.x - plaza.x) > plaza.halfX + b.width / 2 + 1.2 ||
+        Math.abs(b.z - plaza.z) > plaza.halfZ + b.depth / 2 + 1.2,
+    )
+  }
+  return { buildings: kept.length >= 4 ? kept : buildings, plaza, avenueHalf: AVENUE_HALF, avenueLength: AVENUE_LENGTH }
 }

@@ -202,6 +202,10 @@ varying vec3 vFaceNormal;
   // R2-C1：每栋楼自己的亮灯比例（0.25–0.55）。整栋全亮很假，真实夜景是零散亮着
   float ratio = clamp(vLit, 0.0, 0.9);
   float lit = step(1.0 - ratio, fract(sin(dot(cellId + vSeed * 61.7, vec2(12.9898, 78.233))) * 43758.5453));
+  // R2-C1 节奏：不是每个亮窗都孤零零亮着——整层成组亮/暗更接近真实办公楼
+  float floorIdx = floor(uvScaled.y);
+  float floorBand = fract(sin((floorIdx + vSeed * 31.7) * 12.9898) * 43758.5453);
+  lit *= mix(0.25, 1.0, step(0.42, floorBand));
   // R2-C1：色温冷白 → 中性 → 暖白连续插值
   vec3 cool = vec3(0.42, 0.86, 1.0);
   vec3 neutral = vec3(0.86, 0.92, 1.0);
@@ -211,13 +215,13 @@ varying vec3 vFaceNormal;
     : mix(neutral, warm, (vTone - 0.5) * 2.0);
   // R2-C2：玻璃幕墙整面有一点冷色自发光，近似天光反射（无 envMap 的廉价替代）
   totalEmissiveRadiance += glass * (1.0 - step(0.5, abs(vFaceNormal.y))) * vec3(0.02, 0.045, 0.075) * uNeonIntensity;
-  totalEmissiveRadiance += win * lit * winColor * uNeonIntensity * 1.6;
+  totalEmissiveRadiance += win * lit * winColor * uNeonIntensity * 1.05;
   // 底商灯带：临街 1–2 层整段微亮，形成「街道被灯照亮」的底噪
   float shop = (1.0 - step(0.10, vBuildingUv.y)) * (1.0 - step(0.5, abs(vFaceNormal.y)));
   totalEmissiveRadiance += shop * winColor * uNeonIntensity * 0.25;`,
           )
       }
-      material.customProgramCacheKey = () => 'view-city-facade-v4'
+      material.customProgramCacheKey = () => 'view-city-facade-v5'
       return material
     }
 

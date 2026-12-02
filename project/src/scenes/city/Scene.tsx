@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
 import { createCityLayout } from './layout'
+import Sidewalks from './components/Sidewalks'
 import Buildings from './components/Buildings'
 import BuildingKit from './components/BuildingKit'
 import Roads from './components/Roads'
@@ -52,7 +53,7 @@ export default function CityScene({
 }: SceneRuntimeProps) {
   const neonIntensity = num(params.neonIntensity, 1.2)
   const trafficSpeed = num(params.trafficSpeed, 1)
-  const rainAmount = num(params.rainAmount, 0.45)
+  const rainAmount = num(params.rainAmount, 0.3)
   const fogDensity = num(params.fogDensity, 0.011)
   const wetness = num(params.wetness, 1)
   const skywaySpeed = num(params.skywaySpeed, 1)
@@ -126,6 +127,7 @@ export default function CityScene({
 
       <group scale={k}>
         <ContactShadows spots={contactSpots} height={0.03} />
+        {show('roads') && <Sidewalks plaza={layout.plaza} neonIntensity={neonIntensity} />}
         {show('roads') && (
           <Roads
             active={active}
