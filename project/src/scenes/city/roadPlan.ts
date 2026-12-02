@@ -234,3 +234,56 @@ export function flatShapeToGeometry(shape: THREE.Shape): THREE.BufferGeometry {
 export function outlineOf(shape: THREE.Shape, divisions = 24): Array<[number, number]> {
   return shape.getPoints(divisions).map((v) => [v.x, v.y] as [number, number])
 }
+
+// ── 建筑几何（3D 自检与场景共用同一份实现） ────────────────────────────
+export interface TierMesh {
+  geometry: THREE.BufferGeometry
+  y: number
+}
+
+/** 每栋楼按 tiers 生成若干段盒体；最底段若声明了 chamfer 则用挤出几何切角 */
+export function buildBuildingTiers(spec: CityBuildingSpec): TierMesh[] {
+  const out: TierMesh[] = []
+  let xMin = spec.xMin
+  let xMax = spec.xMax
+  let zMin = spec.zMin
+  let zMax = spec.zMax
+  let previousTop = 0
+  spec.tiers.forEach((tier, i) => {
+    const width = xMax - xMin
+    const depth = zMax - zMin
+    const height = tier.top - previousTop
+    if (i === 0 && spec.chamfer) {
+      const shape = new THREE.Shape()
+      shape.moveTo(0, 0)
+      shape.lineTo(width - spec.chamfer, 0)
+      shape.lineTo(width, spec.chamfer)
+      shape.lineTo(width, depth)
+      shape.lineTo(0, depth)
+      shape.closePath()
+      const geometry: THREE.BufferGeometry = new THREE.ExtrudeGeometry(shape, {
+        depth: height,
+        bevelEnabled: false,
+      })
+      geometry.rotateX(-Math.PI / 2)
+      geometry.translate(xMin, previousTop, zMax)
+      out.push({ geometry, y: 0 })
+    } else {
+      // 关键：BoxGeometry 以原点为中心，必须平移到该段的平面中心，
+      // 否则所有楼段都会叠在场景中心（v9 渲染成「一摞盒子」的真因）。
+      const geometry = new THREE.BoxGeometry(width, height, depth)
+      geometry.translate((xMin + xMax) / 2, 0, (zMin + zMax) / 2)
+      out.push({ geometry, y: previousTop + height / 2 })
+    }
+    previousTop = tier.top
+    const nextInset = spec.tiers[i + 1]?.inset ?? 0
+    const grow = nextInset - tier.inset
+    if (grow > 0) {
+      xMin += grow
+      xMax -= grow
+      zMin += grow
+      zMax -= grow
+    }
+  })
+  return out
+}

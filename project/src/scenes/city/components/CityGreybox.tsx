@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import type { TierMesh } from '../roadPlan'
 import {
   BLOCK_SIZE,
+  buildBuildingTiers,
   CITY_BUILDINGS,
   CITY_HALF,
   CROSSWALK_DEPTH,
@@ -26,55 +28,6 @@ import {
   trafficLightPosition,
   type CityBuildingSpec,
 } from '../roadPlan'
-
-interface TierMesh {
-  geometry: THREE.BufferGeometry
-  y: number
-}
-
-/** 每栋楼按 tiers 生成若干段盒体；最底段若声明了 chamfer 则用挤出几何切角 */
-function buildTiers(spec: CityBuildingSpec): TierMesh[] {
-  const out: TierMesh[] = []
-  let xMin = spec.xMin
-  let xMax = spec.xMax
-  let zMin = spec.zMin
-  let zMax = spec.zMax
-  let previousTop = 0
-  spec.tiers.forEach((tier, i) => {
-    const width = xMax - xMin
-    const depth = zMax - zMin
-    const height = tier.top - previousTop
-    if (i === 0 && spec.chamfer) {
-      const shape = new THREE.Shape()
-      shape.moveTo(0, 0)
-      shape.lineTo(width - spec.chamfer, 0)
-      shape.lineTo(width, spec.chamfer)
-      shape.lineTo(width, depth)
-      shape.lineTo(0, depth)
-      shape.closePath()
-      const geometry: THREE.BufferGeometry = new THREE.ExtrudeGeometry(shape, {
-        depth: height,
-        bevelEnabled: false,
-      })
-      geometry.rotateX(-Math.PI / 2)
-      geometry.translate(xMin, previousTop, zMax)
-      out.push({ geometry, y: 0 })
-    } else {
-      const geometry = new THREE.BoxGeometry(width, height, depth)
-      out.push({ geometry, y: previousTop + height / 2 })
-    }
-    previousTop = tier.top
-    const nextInset = spec.tiers[i + 1]?.inset ?? 0
-    const grow = nextInset - tier.inset
-    if (grow > 0) {
-      xMin += grow
-      xMax -= grow
-      zMin += grow
-      zMax -= grow
-    }
-  })
-  return out
-}
 
 /** 城市灰盒 v9：地面修复（绕序）、阶梯科技楼、建筑群占地减半、全息路抬高。 */
 export default function CityGreybox() {
@@ -130,7 +83,7 @@ export default function CityGreybox() {
 
   const tiersByBuilding = useMemo(() => {
     const out = {} as Record<CityBuildingSpec['id'], TierMesh[]>
-    for (const b of CITY_BUILDINGS) out[b.id] = buildTiers(b)
+    for (const b of CITY_BUILDINGS) out[b.id] = buildBuildingTiers(b)
     return out
   }, [])
 

@@ -35,6 +35,7 @@ import {
   ROAD_WIDTH,
   SIDEWALK_WIDTH,
   TRAFFIC_LIGHT_HEIGHT,
+  buildBuildingTiers,
   buildRoadShape,
   buildSidewalkShape,
   createLampPositions,
@@ -278,6 +279,31 @@ writeFileSync(
   ),
 )
 
+
+// ── 3D 几何自检：楼段必须落在自己的位置上（v9 事故：BoxGeometry 未平移 → 全叠在原点）──
+for (const b of CITY_BUILDINGS) {
+  const pieces = buildBuildingTiers(b)
+  assert(pieces.length === b.tiers.length, `${b.id} 段数不符`)
+  const cx = (b.xMin + b.xMax) / 2
+  const cz = (b.zMin + b.zMax) / 2
+  for (const piece of pieces) {
+    piece.geometry.computeBoundingBox()
+    const box = piece.geometry.boundingBox
+    if (!box) continue
+    const isBase = pieces.indexOf(piece) === 0
+    // 最底段可能带切角：包围盒仍是矩形，宽度按原矩形判断
+    const w = box.max.x - box.min.x
+    const d = box.max.z - box.min.z
+    assert(w <= b.xMax - b.xMin + 1e-3 && d <= b.zMax - b.zMin + 1e-3, `${b.id} 段尺寸超出声明`)
+    if (isBase) {
+      const mid = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2]
+      assert(Math.abs(mid[0] - cx) < 0.35 && Math.abs(mid[1] - cz) < 0.35, `${b.id} 底段中心偏离楼位（${mid[0].toFixed(2)},${mid[1].toFixed(2)} vs ${cx},${cz}）`)
+    }
+    // 段几何以自身中心为原点，实际世界高度 = mesh 位置 y + 局部包围盒
+    assert(box.max.y - box.min.y > 0.1, `${b.id} 段高度为 0`)
+    assert(piece.y + box.min.y >= -1e-3, `${b.id} 段沉到地面以下`)
+  }
+}
 console.log(problems.length === 0 ? '✓ 几何自检全部通过' : `✗ ${problems.length} 项问题:\n- ${problems.join('\n- ')}`)
 console.log(`展台 ${CITY_HALF * 2}×${CITY_HALF * 2}；车行道 ${ROAD_WIDTH}；人行道 ${SIDEWALK_WIDTH}；街区 ${BLOCK_SIZE}`)
 console.log(
