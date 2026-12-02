@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
-import { BLOCK_EDGE, CITY_HALF, HOLO_HEIGHT, HOLO_WIDTH, HOLO_X, X0 } from '../roadPlan'
+import { BLOCK_EDGE, CITY_BUILDINGS, CITY_HALF, HOLO_HEIGHT, HOLO_WIDTH, HOLO_X, X0 } from '../roadPlan'
 
 /**
  * 空中螺旋轨道（全息制式）。
@@ -15,8 +15,9 @@ import { BLOCK_EDGE, CITY_HALF, HOLO_HEIGHT, HOLO_WIDTH, HOLO_X, X0 } from '../r
  *     不做 PBR、不投影、不写深度。
  *
  * 路径：贴 +x 车道中段的**相切点**（z = 街区中心 z）离开车道后，
- * 以街区中心为圆心盘旋 1.5 圈，半径 23.05 → 22.6、高度 14.2 → 100（smoothstep）。
- * 相切保证桥面离开车道时没有折点（曲率从 0 连续增长）。
+ * 以街区中心为圆心盘旋 2 圈，半径 23.05 → 22.8、高度 14.2 → 科技楼顶（90）。
+ * 相切保证桥面离开车道时没有折点（曲率从 0 连续增长）；
+ * 顶部在楼顶高度截断，超出楼顶的部分不再生成（用户 m08228）。
  */
 
 const SPIRAL_CX = (X0 + BLOCK_EDGE) / 2
@@ -26,14 +27,10 @@ const DEPART_Z = SPIRAL_CZ
 const SPIRAL_R_FROM = HOLO_X - SPIRAL_CX
 /** 第一段（塔脚到塔顶）的收拢终点半径：内缘 4 半宽后仍>街区远角 17.68 */
 const SPIRAL_R_LOWER = 22.8
-/** 收拢段的终点半径：绕街区盘成一个小圈 */
-const SPIRAL_R_TOP = 7
-/** 收拢段起点高度 / 顶点高度（整体压低，只比商业楼高一点） */
-const SPIRAL_Y_MID = 90
-const SPIRAL_Y_TO = 98
+/** 顶点高度 = 科技楼顶（用户 m08228：超出楼顶的部分直接截断） */
+const ROOF_Y = CITY_BUILDINGS.find((b) => b.id === 'tower')?.height ?? 90
+const SPIRAL_Y_TO = ROOF_Y
 const SPIRAL_TURNS = 2
-/** 收拢段起始角：630° = 270°，正好落在 +x/−z 的低层商业楼一侧 */
-const TAPER_DEG = 630
 
 const DECK_HALF_WIDTH = HOLO_WIDTH / 2
 const SAMPLES = 560
@@ -100,27 +97,15 @@ function buildPath(): { curve: THREE.CatmullRomCurve3; centers: THREE.Vector3[] 
     cores.push(new THREE.Vector3(HOLO_X, RUNWAY_Y, runwayFrom + (DEPART_Z - runwayFrom) * t))
   }
 
-  // ② 螺旋段：平行于地面，只沿着路径爬升
-  //    前段（θ 0→630°）：半径 23.05→22.8，高度 14.2→62，8 宽桥面不压街区远角；
-  //    收拢段（θ 630→810°）：半径 22.8→7、高度 62→68，这一段只经过低层商业楼
-  //    一侧与办公楼上方（26/52 高），所以能把整个上半部分压低而不会穿楼。
+  // ② 螺旋段：平行于地面，只沿着路径爬升；到科技楼顶即截断，不再往上绕
+  //    半径 23.05→22.8（内缘 18.8 > 街区远角 17.68），高度 14.2→ROOF_Y。
   const sweep = Math.PI * 2 * SPIRAL_TURNS
-  const taperTheta = (TAPER_DEG * Math.PI) / 180
   for (let i = 1; i <= 2000; i += 1) {
     const theta = sweep * (i / 2000)
-    let r: number
-    let y: number
-    if (theta <= taperTheta) {
-      const k = theta / taperTheta
-      const eased = k * k * (3 - 2 * k)
-      r = SPIRAL_R_FROM + (SPIRAL_R_LOWER - SPIRAL_R_FROM) * eased
-      y = RUNWAY_Y + (SPIRAL_Y_MID - RUNWAY_Y) * eased
-    } else {
-      const k = Math.min(1, (theta - taperTheta) / (sweep - taperTheta))
-      const eased = k * k * (3 - 2 * k)
-      r = SPIRAL_R_LOWER + (SPIRAL_R_TOP - SPIRAL_R_LOWER) * eased
-      y = SPIRAL_Y_MID + (SPIRAL_Y_TO - SPIRAL_Y_MID) * eased
-    }
+    const k = i / 2000
+    const eased = k * k * (3 - 2 * k)
+    const r = SPIRAL_R_FROM + (SPIRAL_R_LOWER - SPIRAL_R_FROM) * eased
+    const y = RUNWAY_Y + (SPIRAL_Y_TO - RUNWAY_Y) * eased
     cores.push(new THREE.Vector3(SPIRAL_CX + Math.cos(theta) * r, y, SPIRAL_CZ + Math.sin(theta) * r))
   }
 
