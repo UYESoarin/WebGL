@@ -13,10 +13,10 @@ import { CITY_HALF } from './roadPlan'
 export const cityConfig: SceneConfig = {
   camera: {
     // 机位放在道路进场的对角一端，沿道路看过去：先看到车、再看到转角与楼群
-    // greybox v3：站在街角外侧偏右，斜看 L 形道路转角、宽人行道与远侧高塔群
-    // 塔单一体量 96 高、16×16 底面（世界 ≈53），机位略收
-    position: [32, 38, 34],
-    target: [0, 26, 0],
+    // 默认机位贴合验收截图：从道路进场一端（+x/+z 象限）斜俯视，距离约 42、
+    // 仰角约 28°，画面下半是展台与 L 形道路、上半被三栋楼占满（塔顶出画）。
+    position: [24, 20, 28],
+    target: [-2, 13, -2],
     minDistance: 8,
     maxDistance: 180,
     minPolarAngle: 0.15,

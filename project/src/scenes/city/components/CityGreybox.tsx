@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
 import {
   createFacadeMaterial,
+  createGlowTexture,
   createHoloScreenTexture,
   createNeonSignTexture,
   createWetRoadMaterial,
@@ -50,6 +51,7 @@ export interface CityGreyboxProps {
 export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'high' }: CityGreyboxProps) {
   const lamps = useMemo(() => createLampPositions(), [])
   const trafficLight = useMemo(() => trafficLightPosition(), [])
+  const glowTexture = useMemo(() => createGlowTexture(), [])
 
   const materials = useMemo(
     () => ({
@@ -77,11 +79,31 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
       }),
       lamp: new THREE.MeshStandardMaterial({ color: '#3a3f46', roughness: 0.6, metalness: 0.35 }),
       lampHead: new THREE.MeshBasicMaterial({ color: '#ffe6b8' }),
+      // 路灯体积光锥：开口圆锥 + 加法混合，越往下越淡（片元里按 uv.y 衰减太重，这里靠两层叠）
+      lampCone: new THREE.MeshBasicMaterial({
+        color: '#ffd9a0',
+        transparent: true,
+        opacity: 0.055,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+      // 落地光斑 / 招牌溢光：共用一张径向渐变贴图
+      groundGlow: new THREE.MeshBasicMaterial({
+        map: glowTexture,
+        color: '#ffd9a0',
+        transparent: true,
+        opacity: 0.32 * Math.min(1.4, 0.6 + neon * 0.5),
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
       pole: new THREE.MeshStandardMaterial({ color: '#2a2f36', roughness: 0.62, metalness: 0.4 }),
       red: new THREE.MeshBasicMaterial({ color: '#ff4d4d' }),
       greenLight: new THREE.MeshBasicMaterial({ color: '#57e08a' }),
     }),
-    [],
+    [neon, glowTexture],
   )
 
   const roadGeometry = useMemo(() => flatShapeToGeometry(buildRoadShape()), [])
@@ -271,6 +293,26 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
         </mesh>
       ))}
 
+      {/* ── 竖直霓虹灯条：贴着三栋楼的临街立面，从裙房一直拉到楼身中段 ── */}
+      {[
+        { pos: [X0 + TOWER_SIZE + 0.06, 18, Z0 + TOWER_SIZE * 0.82] as const, rot: Math.PI / 2, color: '#6fe8ff', h: 26 },
+        { pos: [X0 + TOWER_SIZE + 0.06, 12, Z0 + TOWER_SIZE * 0.3] as const, rot: Math.PI / 2, color: '#ff5fd2', h: 18 },
+        { pos: [X0 + TOWER_SIZE * 0.22, 15, BLOCK_EDGE + 0.06] as const, rot: 0, color: '#b58bff', h: 22 },
+        { pos: [X0 + TOWER_SIZE * 0.78, 9, BLOCK_EDGE + 0.06] as const, rot: 0, color: '#ffd166', h: 14 },
+      ].map((bar, i) => (
+        <mesh key={`bar-${i}`} position={bar.pos} rotation={[0, bar.rot, 0]}>
+          <planeGeometry args={[0.42, bar.h]} />
+          <meshBasicMaterial
+            color={bar.color}
+            transparent
+            opacity={Math.min(1, 0.5 + neon * 0.3)}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      ))}
+
       {/* ── 霓虹点光：路口一盏冷光、楼脚一盏暖光，模拟招牌溢光 ── */}
       <pointLight position={[ROAD_INNER - 3, 7.5, ROAD_INNER - 3]} intensity={18 * neon} distance={34} decay={2} color="#59d4ff" />
       <pointLight position={[X0 + TOWER_SIZE * 0.6, 6, BLOCK_EDGE - 2]} intensity={12 * neon} distance={26} decay={2} color="#ff8a5c" />
@@ -291,6 +333,19 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
             geometry={new THREE.SphereGeometry(LAMP_HEAD, 12, 10)}
             material={materials.lampHead}
             position={[0, LAMP_HEIGHT + LAMP_HEAD * 0.6, 0]}
+          />
+          {/* 体积光锥：圆锥底面贴地、顶点在灯头，配合加法混合形成「光柱」 */}
+          <mesh
+            geometry={new THREE.ConeGeometry(2.6, LAMP_HEIGHT * 0.94, 14, 1, true)}
+            material={materials.lampCone}
+            position={[0, LAMP_HEIGHT * 0.47, 0]}
+          />
+          {/* 落地光斑：径向渐变圆片，让灯下有湿地面反光的感觉 */}
+          <mesh
+            geometry={new THREE.CircleGeometry(3.6, 24)}
+            material={materials.groundGlow}
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, 0.045, 0]}
           />
         </group>
       ))}

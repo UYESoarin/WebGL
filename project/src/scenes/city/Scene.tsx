@@ -7,6 +7,7 @@ import Backdrop from '../../engine/Backdrop'
 import CityGreybox from './components/CityGreybox'
 import CityTraffic from './components/CityTraffic'
 import CityRain from './components/CityRain'
+import CitySkyTrack from './components/CitySkyTrack'
 import { CITY_HALF } from './roadPlan'
 
 /** 内容作者尺度：与 roadPlan 的规划半径一致 */
@@ -72,6 +73,7 @@ export default function CityScene({
 
       <group scale={k}>
         <CityGreybox wetness={wetness} neon={neonIntensity} quality={quality} />
+        <CitySkyTrack speed={trafficSpeed} quality={quality} />
         <CityTraffic speed={trafficSpeed} quality={quality} />
       </group>
       {/* 雨在世界坐标里，不跟着展台缩放 */}
