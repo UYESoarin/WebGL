@@ -128,7 +128,9 @@ float roadPuddle(vec2 q, float wet) {
   // 也就不存在碎纹理（用户 m08654：先不要噪声，要看到明显的水坑）。
   float v = roadNoise(q * 0.09 + 3.1);
   float spread = mix(1.0, 0.60, uSurface);
-  return smoothstep(0.52 - wet * 0.06 * spread, 0.66 - wet * 0.06 * spread, v);
+  // 阈值随 wetness 移动（与水膜层 / 反射层同参）：wet=0 时几乎没有水洼。
+  float lo = 0.66 - wet * 0.24 * spread;
+  return smoothstep(lo, lo + 0.18, v);
   }
 `
 
@@ -152,12 +154,13 @@ diffuseColor.rgb += vec3(0.05, 0.11, 0.16) * pudMetal * 0.35 * uNeon;
 
 const ROAD_FRAGMENT_NORMAL = /* glsl */ `
 float pudNormal = roadPuddle(vRoadLocal, uWetness);
-// 法线扰动降频降幅：高频扰动会把环境反射打碎成满屏亮点（「看起来很脏」的主因之一）
+// 水洼法线只做极低频(约 1 米)微扰：高频扰动会把 IBL 高光打碎成一圈圈碎纹
+// （用户 m08733「框中这块还是有奇怪纹路」的真因，振幅与频率都必须很小）
 vec2 rip = vec2(
-  roadNoise(vRoadLocal * 2.8 + 1.3),
-  roadNoise(vRoadLocal * 3.4 + 7.9)
+  roadNoise(vRoadLocal * 0.85 + 1.3),
+  roadNoise(vRoadLocal * 0.95 + 7.9)
 ) - 0.5;
-normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.32 * pudNormal);
+normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.10 * pudNormal);
 `
 
 const ROAD_VERTEX_PATCH = /* glsl */ `

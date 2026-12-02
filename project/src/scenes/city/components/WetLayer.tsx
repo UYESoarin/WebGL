@@ -53,7 +53,10 @@ const FRAGMENT = /* glsl */ `
     // 也就不存在碎纹理（用户 m08654：先不要噪声，要看到明显的水坑）。
     float v = vnoise(q * 0.09 + 3.1);
     float spread = mix(1.0, 0.60, vSurface);
-    return smoothstep(0.52 - wet * 0.06 * spread, 0.66 - wet * 0.06 * spread, v);
+    // 阈值随 wetness 移动：wet=0 时几乎不出现水洼（低于 0.66 的噪声极少），
+    // wet=1 时水洼铺满大半路面。三处（路面材质 / 水膜层 / 反射层）必须同参。
+    float lo = 0.66 - wet * 0.24 * spread;
+    return smoothstep(lo, lo + 0.18, v);
     }
 
   // 雨滴落水：每格随机中心/相位/速度的扩散环（沿用重构前的写法）

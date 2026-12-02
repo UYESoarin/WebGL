@@ -59,7 +59,10 @@ const FRAGMENT = /* glsl */ `
     // 也就不存在碎纹理（用户 m08654：先不要噪声，要看到明显的水坑）。
     float v = vnoise(q * 0.09 + 3.1);
     float spread = mix(1.0, 0.60, vSurface);
-    return smoothstep(0.52 - wet * 0.06 * spread, 0.66 - wet * 0.06 * spread, v);
+    // 阈值随 wetness 移动：wet=0 时几乎不出现水洼（低于 0.66 的噪声极少），
+    // wet=1 时水洼铺满大半路面。三处（路面材质 / 水膜层 / 反射层）必须同参。
+    float lo = 0.66 - wet * 0.24 * spread;
+    return smoothstep(lo, lo + 0.18, v);
     }
 
   void main() {
@@ -67,21 +70,22 @@ const FRAGMENT = /* glsl */ `
     float water = puddleMask(vLocal, wet);
     if (water <= 0.002) discard;
 
-    // 涟漪扰动：两组不同频率的噪声推动投影坐标，倒影随之晃动
+    // 涟漪扰动：**低频**噪声缓慢推动投影坐标（约 1.5 米一格）。
+    // 高频噪声会让每次采样落到不同 texel，倒影被打散成碎纹（m08733 的根因）。
     vec2 wobble = vec2(
-      vnoise(vLocal * 3.1 + uTime * 0.22),
-      vnoise(vLocal * 2.7 - uTime * 0.18)
+      vnoise(vLocal * 0.65 + uTime * 0.09),
+      vnoise(vLocal * 0.55 - uTime * 0.07)
     ) - 0.5;
 
     vec4 projected = vUv;
-    projected.xy += wobble * 0.012 * projected.w;
+    projected.xy += wobble * 0.006 * projected.w;
 
-    // 湿面柔化：4 次小偏移采样，避免倒影锐利得像玻璃
+    // 湿面柔化：4 次极小偏移采样（约 1.5 texel），只做去锐利，不做模糊
     vec3 refl = texture2DProj(tDiffuse, projected).rgb * 0.4;
-    refl += texture2DProj(tDiffuse, projected + vec4(0.0020, 0.0, 0.0, 0.0)).rgb * 0.15;
-    refl += texture2DProj(tDiffuse, projected - vec4(0.0020, 0.0, 0.0, 0.0)).rgb * 0.15;
-    refl += texture2DProj(tDiffuse, projected + vec4(0.0, 0.0020, 0.0, 0.0)).rgb * 0.15;
-    refl += texture2DProj(tDiffuse, projected - vec4(0.0, 0.0020, 0.0, 0.0)).rgb * 0.15;
+    refl += texture2DProj(tDiffuse, projected + vec4(0.0012, 0.0, 0.0, 0.0)).rgb * 0.15;
+    refl += texture2DProj(tDiffuse, projected - vec4(0.0012, 0.0, 0.0, 0.0)).rgb * 0.15;
+    refl += texture2DProj(tDiffuse, projected + vec4(0.0, 0.0012, 0.0, 0.0)).rgb * 0.15;
+    refl += texture2DProj(tDiffuse, projected - vec4(0.0, 0.0012, 0.0, 0.0)).rgb * 0.15;
 
     // 人行道反射弱一档（铺装面粗糙）
     float strength = uStrength * water * mix(1.0, 0.5, vSurface);
