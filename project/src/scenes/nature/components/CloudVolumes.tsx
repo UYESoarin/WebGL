@@ -13,6 +13,8 @@ interface CloudVolumesProps {
   radius: number
   /** 0 = 无云，1 = 厚云 */
   amount: number
+  /** 云团聚集中心（作者坐标，通常是主峰位置） */
+  focus: readonly [number, number]
   color: string
   shadowColor: string
   sunDir: readonly [number, number, number]
@@ -107,6 +109,7 @@ export default function CloudVolumes({
   thickness,
   radius,
   amount,
+  focus,
   color,
   shadowColor,
   sunDir,
@@ -120,12 +123,12 @@ export default function CloudVolumes({
     const budget = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1
     const clusterCount = Math.round(11 * budget)
     for (let c = 0; c < clusterCount; c += 1) {
-      // 云团簇中心：环形分布，**整体收在展台范围内**（ring ≤ 0.72），
-      // 高度只从云底向上生长（不再上下对称摆动），否则云会飘出展台/高过画面。
+      // 云团簇**集中在主峰上方**：以 focus 为中心的小范围散开，
+      // 高度只从云底向上生长（不再上下对称摆动），避免飘出展台/高过画面。
       const ang = rand() * Math.PI * 2
-      const ring = 0.10 + Math.pow(rand(), 0.7) * 0.62
-      const cx = Math.cos(ang) * ring * radius
-      const cz = Math.sin(ang) * ring * radius
+      const ring = Math.pow(rand(), 0.55) * radius * 0.34
+      const cx = focus[0] + Math.cos(ang) * ring
+      const cz = focus[1] + Math.sin(ang) * ring
       const cy = baseHeight + rand() * thickness * 2.2
       const perCluster = 6 + Math.floor(rand() * 7)
       for (let i = 0; i < perCluster; i += 1) {
@@ -133,9 +136,9 @@ export default function CloudVolumes({
         const rr = Math.pow(rand(), 0.65) * 5.2 * thickness
         list.push({
           center: [
-            Math.max(-radius * 0.82, Math.min(radius * 0.82, cx + Math.cos(a) * rr)),
+            Math.max(-radius * 0.86, Math.min(radius * 0.86, cx + Math.cos(a) * rr)),
             cy + rand() * 2.4 * thickness,
-            Math.max(-radius * 0.82, Math.min(radius * 0.82, cz + Math.sin(a) * rr)),
+            Math.max(-radius * 0.86, Math.min(radius * 0.86, cz + Math.sin(a) * rr)),
           ],
           radius: 2.6 + rand() * 4.2,
           tone: rand(),
@@ -144,7 +147,7 @@ export default function CloudVolumes({
       }
     }
     return list
-  }, [baseHeight, thickness, radius, quality])
+  }, [baseHeight, thickness, radius, amount, focus, quality])
 
   const geometry = useMemo(() => {
     const quad = new THREE.PlaneGeometry(1, 1)

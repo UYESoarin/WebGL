@@ -109,7 +109,7 @@ export default function NatureScene({
   const vegetationDensity = num(params.vegetationDensity, 0.85)
   const fogDensity = num(params.fogDensity, 0.013)
   const cloudAmount = num(params.cloudAmount, 0.45)
-  const cloudHeight = num(params.cloudHeight, 9)
+  const cloudHeight = num(params.cloudHeight, 14)
   const waterTransmission = num(params.waterTransmission, 0.78)
   const flowSpeed = num(params.flowSpeed, 1)
   const waterWave = num(params.waterWave, 0.35)
@@ -199,6 +199,7 @@ export default function NatureScene({
 
         <CloudVolumes
           baseHeight={cloudHeight}
+          focus={[-AUTHORED_HALF * 0.78, -AUTHORED_HALF * 0.82]}
           thickness={cloudThickness}
           radius={AUTHORED_HALF}
           amount={cloudAmount}

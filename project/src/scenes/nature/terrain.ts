@@ -138,18 +138,19 @@ type ControlPoint = readonly [number, number]
  * 走向大致 −x → +x，所以「行进方向的左侧（+z 一侧）」被定义为山地侧。
  * 控制点数量少、跨度大，是为了让河道有大弯，而不是高频抖动的细蛇。
  */
-// 河心线：沿山脚外沿的弧线（山地占 x<0,z<0 的远角，河流从它外侧绕过，不切山体）
+// 河心线：横穿展台中段，把「远角山地」与「近侧平原」分开；
+// 山体高度由「离河岸的距离」驱动 → 山脚正好落在河岸上，河贴着山脚走。
 const RIVER_CONTROL: readonly ControlPoint[] = [
-  [-33, 8],
+  [-34, 13],
   [-27, 11],
-  [-20, 13.5],
-  [-12, 15],
-  [-4, 15.5],
-  [4, 14.5],
-  [11, 12],
-  [17, 8],
-  [22, 3],
-  [26, -3],
+  [-20, 9],
+  [-13, 7.5],
+  [-6, 6.5],
+  [1, 6],
+  [8, 5],
+  [15, 3],
+  [21, 0],
+  [27, -4],
 ]
 
 /** 采样出来的河心线节点 */
@@ -438,27 +439,25 @@ function plainHeight(x: number, z: number, t: number): number {
   return rolling + mounds + fan - 0.35
 }
 
-function mountainHeight(x: number, z: number, t: number, dist: number): number {
-  void dist
-  // 角部山体 = 「完整扇状坡」：坡度随「离切片边缘的距离」单调变化。
-  //   - 靠近平原一侧（edge 小）：几乎贴地，坡度极缓；
-  //   - 越靠近切片边缘（edge → 1）：抬升越快，像山体继续延伸到盒子之外。
-  // 这样既没有「一侧陡切面」，也不会在角上立一根尖锥。
-  const edge = Math.max(Math.abs(x), Math.abs(z)) / (TERRAIN_SIZE * 0.5)
-  // 指数型坡度：中段非常缓、越靠近切片边缘抬升越快（而不是圆滑的钟形）
-  const EXP_RISE = 3.4
-  const rise = Math.min(1, Math.max(0, (Math.exp(edge * EXP_RISE) - 1) / (Math.exp(EXP_RISE) - 1)))
+function mountainHeight(x: number, z: number, t: number, d: number): number {
+  // 山体 = 「离河岸的距离」驱动的坡：山脚就在河岸边（不再有一段平坦过渡带），
+  // 坡面在 H_RAMP 的距离里缓慢爬升（ramp^1.25 前段更缓），到角部才接近峰顶。
+  const beyond = Math.max(0, -d)
+  const ramp = smoothstep(0, H_RAMP, beyond)
   const mask = cornerRegionMask(x, z)
-  if (mask <= 0.0001) return 0
+  if (mask <= 0.0001 || ramp <= 0.0001) return 0
 
-  const along = 0.78 + 0.44 * valueNoise(t * 0.03 + 5.3, 1.7)
+  const along = 0.82 + 0.36 * valueNoise(t * 0.03 + 5.3, 1.7)
   const ridge = ridgedMultifractal(x * 0.021 + 3.7, z * 0.021 + 9.1, 5)
   const detail = ridgedMultifractal(x * 0.06 + 11.2, z * 0.06 + 2.4, 4)
 
-  const body = rise * 20.0 * along * (0.80 + 0.30 * ridge)
-  const grain = rise * (detail - 0.45) * 2.4
+  const body = Math.pow(ramp, 1.25) * 17.0 * along * (0.85 + 0.30 * ridge)
+  const grain = ramp * (detail - 0.45) * 2.0
   return mask * (body + grain)
 }
+
+/** 山体坡长（作者坐标）：从河岸到接近峰顶的距离，越大坡度越缓 */
+const H_RAMP = 26
 
 /** 河道剖面（对 |d|/halfWidth 的平滑分段）：0 = 水槽底，1 = 岸顶 */
 function carveProfile(dn: number): number {
@@ -475,9 +474,11 @@ function carveProfile(dn: number): number {
  * 象限遮罩天然沿两条切片边收敛，读起来像「山体从盒子外面延伸进来」。
  */
 function cornerRegionMask(x: number, z: number): number {
-  // 山体放在 (-x, -z) 角：x、z 同为负时乘积为正 → 遮罩 1
-  const q = (x * z) / (TERRAIN_SIZE * TERRAIN_SIZE * 0.25)
-  return smoothstep(0.06, 0.52, q)
+  // 径向遮罩：以远角为心、从 10 单位到 42 单位平滑衰减。
+  // 用宽区间是刻意的——窄遮罩会让坡脚突然被「掐断」，看起来像陡升。
+  const dx = x + TERRAIN_SIZE * 0.5
+  const dz = z + TERRAIN_SIZE * 0.5
+  return smoothstep(TERRAIN_SIZE * 0.78, TERRAIN_SIZE * 0.19, Math.hypot(dx, dz))
 }
 
 /**
@@ -498,9 +499,8 @@ function blendedHeight(x: number, z: number, q: RiverQuery): number {
   // d<0 = 山地侧（远侧，背景），d>0 = 平原侧（近侧，前景）
   const mountainW = mountainWeight(x, z, q.d)
   const plainW = 1 - mountainW
-  const dist = Math.abs(q.d)
 
-  const hMountain = mountainHeight(x, z, q.t, dist)
+  const hMountain = mountainHeight(x, z, q.t, q.d)
   const hPlain = plainHeight(x, z, q.t)
 
   // 关键：先按权重混合两侧地形，再单独下切河道。
@@ -545,7 +545,7 @@ const C_GRASS_DRY: readonly [number, number, number] = [0.42, 0.52, 0.22]
 const C_ROCK: readonly [number, number, number] = [0.44, 0.4, 0.35]
 const C_ROCK_DARK: readonly [number, number, number] = [0.3, 0.28, 0.26]
 const C_SNOW: readonly [number, number, number] = [0.92, 0.94, 0.96]
-const C_SAND: readonly [number, number, number] = [0.78, 0.72, 0.56]
+const C_SAND: readonly [number, number, number] = [0.45, 0.42, 0.36]
 const C_FOREST_FLOOR: readonly [number, number, number] = [0.14, 0.24, 0.15]
 const C_SCREE: readonly [number, number, number] = [0.52, 0.49, 0.44]
 
@@ -663,7 +663,7 @@ export function createNatureTerrain(options: TerrainOptions = {}): THREE.BufferG
         g = (C_GRASS[1] * (1 - meadowT * 0.35)) * shade + tuftTint * 0.85
         b = (C_GRASS[2] * (0.85 + meadowT * 0.3)) * shade + tuftTint * 0.6
         // 河岸：细沙带收窄（缓坡上沙容易铺太宽）
-        const shore = 1 - smoothstep(0.20, 1.35, q.shore)
+        const shore = 1 - smoothstep(0.02, 0.55, q.shore)
         r = lerp(r, C_SAND[0], shore)
         g = lerp(g, C_SAND[1], shore)
         b = lerp(b, C_SAND[2], shore)
