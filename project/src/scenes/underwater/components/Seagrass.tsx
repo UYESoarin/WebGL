@@ -17,8 +17,8 @@ import { sampleSeabedHeight } from '../terrain'
  *     而这里只是想在标准材质的顶点阶段加一点位移。
  */
 
-const CLUMPS = 12
-const BLADES_PER_CLUMP = 18
+const CLUMPS = 18
+const BLADES_PER_CLUMP = 22
 const BLADE_HEIGHT = 2.6
 const BLADE_SEGMENTS = 4
 

@@ -25,8 +25,8 @@ import {
 
 /** 生态件整体放大：与鱼群同比例（个体 ≈ 1/8 场景），否则珊瑚只是地面碎屑 */
 const ECO_SCALE = 2.0
-const BASE_BRANCH_CLUSTERS = 12
-const BASE_MASSIVE_CLUSTERS = 9
+const BASE_BRANCH_CLUSTERS = 20
+const BASE_MASSIVE_CLUSTERS = 14
 /** 海床基准高度（terrain.ts baseHeight） */
 const SEABED_BASE = -3.4
 /** 礁区下界：低于此高度视为沙地，不长珊瑚 */
@@ -55,8 +55,9 @@ function slopeAt(x: number, z: number): number {
   return Math.hypot(dx, dz)
 }
 
-const BRANCH_PALETTE = ['#d98a6a', '#c76e94', '#e0a878', '#a9709a'] as const
-const MASSIVE_PALETTE = ['#b98a72', '#9c7f74', '#a89a76', '#8f7f86'] as const
+// 参照海洋图：珊瑚是饱和的粉/橙/紫，而不是灰褐色（U5）
+const BRANCH_PALETTE = ['#e8707f', '#f2894f', '#d95fb0', '#c96fe0', '#f0b64e'] as const
+const MASSIVE_PALETTE = ['#8fbf9e', '#c8a86a', '#a884c0', '#7fb9c9'] as const
 
 interface ClusterSpec {
   x: number

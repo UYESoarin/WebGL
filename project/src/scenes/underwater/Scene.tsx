@@ -84,8 +84,8 @@ export default function UnderwaterScene({
         : params.fishMode === 'orbit'
           ? 'orbit'
           : 'school') as FishMode,
-      coralAmount: num(params.coralAmount, 0.6),
-      seagrassAmount: num(params.seagrassAmount, 0.7),
+      coralAmount: num(params.coralAmount, 0.78),
+      seagrassAmount: num(params.seagrassAmount, 0.86),
     }),
     [params],
   )
@@ -108,15 +108,14 @@ export default function UnderwaterScene({
     quality === 'low' ? Math.round(values.particleCount * 0.5) : values.particleCount
 
   // R2-U2：屏幕空间体积光束要多渲一遍场景深度。
-  // 策略：high 档默认开启（用户明确要求），medium/low 关掉；`?god=0` 可强制关闭、
-  // `?god=1` 可在中低画质上预览。
+  // 策略（U2 收口）：low 档关闭；medium 16 步 / high 28 步都开启；
+  // `?god=0` 强制关、`?god=1` 在 low 档上预览。
   const godRaysEnabled = (() => {
-    if (quality === 'low') return false
-    if (typeof window === 'undefined') return quality === 'high'
+    if (typeof window === 'undefined') return quality !== 'low'
     const query = new URLSearchParams(window.location.search)
     if (query.get('god') === '0') return false
     if (query.get('god') === '1') return true
-    return quality === 'high'
+    return quality !== 'low'
   })()
 
   return (
