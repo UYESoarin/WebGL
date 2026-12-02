@@ -213,7 +213,8 @@ void main() {
     crit *= 0.30 + 0.70 * vCrest;
 
     // 全反射区：深海色（不是黑），带波面起伏的明暗
-    vec3 tir = uDeepColor * (0.85 + 0.45 * ripple);
+    // 全反射区用「深蓝 + 一点天光」，避免整片死黑
+    vec3 tir = uDeepColor * (1.05 + 0.55 * ripple) + uSkyColor * 0.05;
     // 透光区：天空色压暗去饱和并混入水色 —— 水下看到的天空是暗青白而非纯白
     vec3 skyUnder = mix(uSkyColor * 0.30, uDeepColor * 1.6, 0.45) * (0.75 + 0.25 * ndv);
     vec3 col = mix(tir, skyUnder, window);
@@ -222,7 +223,7 @@ void main() {
     col += vec3(0.45, 0.78, 0.95) * smoothstep(0.70, 1.0, vCrest) * 0.07;
 
     col *= mix(0.55, 1.0, rimFade);
-    float alpha = clamp(mix(0.90, 0.97, window) + crit * 0.15, 0.0, 1.0) * uIntensity * rimFade;
+    float alpha = clamp(mix(0.84, 0.93, window) + crit * 0.12, 0.0, 0.96) * rimFade;
     gl_FragColor = vec4(col, alpha);
   } else {
     // —— 水上俯视：真实水面的读法 = 深水底色 + 菲涅尔天空反射 + 波面高光 + 浪尖白沫。
@@ -240,7 +241,7 @@ void main() {
 
     // 水柱厚度：波谷更深、波峰更浅（透出一点海底环境色），并做「深水→浅水」双色
     float trough = 1.0 - smoothstep(0.15, 0.95, vCrest);
-    vec3 deepTint = uDeepColor * 1.15;
+    vec3 deepTint = uDeepColor * 1.20;
     // 浅水色只做很轻微的提亮，保持整体是「深蓝」而不是发青发白
     vec3 shallowTint = mix(uDeepColor, vec3(0.05, 0.18, 0.42), 0.22);
     vec3 body = mix(deepTint, shallowTint, smoothstep(0.15, 0.95, vCrest) * 0.32 + 0.06 * ripple2);
@@ -252,6 +253,9 @@ void main() {
     // 纯天空色会让掠射区显得「白花花一片」。
     vec3 reflected = mix(skyRefl, uDeepColor * 2.2, 0.55);
     vec3 col = mix(refracted, reflected, reflAmount);
+    // 少量泡沫：只在最高的一小撮波峰出现，用噪声打碎，不做成「白帽」
+    float foam = smoothstep(0.92, 1.0, vCrest) * (0.25 + 0.75 * ripple2);
+    col = mix(col, vec3(0.70, 0.84, 0.94), foam * 0.22);
     // 太阳高光：锐利核心 + 宽泛光晕，构成「水面闪」而不是一片白
     float sunDot = clamp(dot(R, normalize(uSunDir)), 0.0, 1.0);
     // 高光不再是一堆针尖亮点：锐利核心降一档、叠一个宽得多的晕，
@@ -261,7 +265,9 @@ void main() {
     // 水面本身要「有颜色」：即使俯视也以水色为主，只有掠射才让位给天空反射
     // 「减少透射」：水面基本不透明（0.86 起），只有极掠射角度才略微增亮
     // 「减小透明混合」：水面基本不透明（0.94 起），水色盖住海床，不再像一层薄膜。
-    float alpha = clamp(0.96 + 0.02 * fresnel - 0.01 * trough, 0.0, 0.99) * uIntensity * rimFade;
+    // alpha 只由水面本身决定，不再乘 uIntensity（那是光束强度的参数，
+    // 之前误耦合导致降低光束强度时水面变透明、和背景/物体混合后发黑）。
+    float alpha = clamp(0.88 + 0.03 * fresnel - 0.01 * trough + foam * 0.02, 0.0, 0.94) * rimFade;
     gl_FragColor = vec4(col, alpha);
   }
 }
@@ -292,7 +298,7 @@ export default function WaterSurface({
         uRippleDensity: { value: 1 },
         uWaveDensity: { value: 1 },
         uSkyColor: { value: new THREE.Color('#bfe4f2') },
-        uDeepColor: { value: new THREE.Color('#0a2f56') },
+        uDeepColor: { value: new THREE.Color('#071f3d') },
         uSunDir: { value: new THREE.Vector3(0.35, 0.8, 0.25).normalize() },
       },
       vertexShader: VERTEX,
