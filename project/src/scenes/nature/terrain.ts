@@ -138,17 +138,18 @@ type ControlPoint = readonly [number, number]
  * 走向大致 −x → +x，所以「行进方向的左侧（+z 一侧）」被定义为山地侧。
  * 控制点数量少、跨度大，是为了让河道有大弯，而不是高频抖动的细蛇。
  */
+// 河心线：沿山脚外沿的弧线（山地占 x<0,z<0 的远角，河流从它外侧绕过，不切山体）
 const RIVER_CONTROL: readonly ControlPoint[] = [
-  [-30, -21],
-  [-25, -13],
-  [-19, -7],
-  [-12, -3],
-  [-4, 0],
-  [4, 2],
-  [12, 5],
-  [19, 9],
-  [25, 14],
-  [30, 20],
+  [-33, 8],
+  [-27, 11],
+  [-20, 13.5],
+  [-12, 15],
+  [-4, 15.5],
+  [4, 14.5],
+  [11, 12],
+  [17, 8],
+  [22, 3],
+  [26, -3],
 ]
 
 /** 采样出来的河心线节点 */
@@ -439,21 +440,24 @@ function plainHeight(x: number, z: number, t: number): number {
 
 function mountainHeight(x: number, z: number, t: number, dist: number): number {
   void dist
-  // 角部山体：以山心为顶、向四周衰减的锥形基座（不是「离河越远越高」的墙），
-  // 再叠 ridged 噪声做山脊/沟壑。坡度从山脚到山顶由缓到陡：
-  // falloff^1.35 让山脚接近线性（缓）、接近峰顶时抬升更快（陡）。
-  const dx = x - MOUNTAIN_CENTER.x
-  const dz = z - MOUNTAIN_CENTER.z
-  const foot = Math.hypot(dx, dz)
-  const falloff = 1 - smoothstep(MOUNTAIN_RADIUS * 0.10, MOUNTAIN_RADIUS * 0.96, foot)
-  const rise = Math.pow(falloff, 1.35)
+  // 角部山体 = 「完整扇状坡」：坡度随「离切片边缘的距离」单调变化。
+  //   - 靠近平原一侧（edge 小）：几乎贴地，坡度极缓；
+  //   - 越靠近切片边缘（edge → 1）：抬升越快，像山体继续延伸到盒子之外。
+  // 这样既没有「一侧陡切面」，也不会在角上立一根尖锥。
+  const edge = Math.max(Math.abs(x), Math.abs(z)) / (TERRAIN_SIZE * 0.5)
+  // 指数型坡度：中段非常缓、越靠近切片边缘抬升越快（而不是圆滑的钟形）
+  const EXP_RISE = 3.4
+  const rise = Math.min(1, Math.max(0, (Math.exp(edge * EXP_RISE) - 1) / (Math.exp(EXP_RISE) - 1)))
+  const mask = cornerRegionMask(x, z)
+  if (mask <= 0.0001) return 0
 
-  const along = 0.62 + 0.6 * valueNoise(t * 0.03 + 5.3, 1.7)
-  const ridge = ridgedMultifractal(x * 0.019 + 3.7, z * 0.019 + 9.1, 6)
-  const detail = ridgedMultifractal(x * 0.055 + 11.2, z * 0.055 + 2.4, 4)
-  const peak = 21.5 * along
-  // 基座（锥）+ 山脊（ridged）+ 细沟：三者都乘 rise，山脚自然收到 0
-  return rise * peak * (0.72 + 0.42 * ridge) + rise * detail * 2.6 + rise * 1.6
+  const along = 0.78 + 0.44 * valueNoise(t * 0.03 + 5.3, 1.7)
+  const ridge = ridgedMultifractal(x * 0.021 + 3.7, z * 0.021 + 9.1, 5)
+  const detail = ridgedMultifractal(x * 0.06 + 11.2, z * 0.06 + 2.4, 4)
+
+  const body = rise * 20.0 * along * (0.80 + 0.30 * ridge)
+  const grain = rise * (detail - 0.45) * 2.4
+  return mask * (body + grain)
 }
 
 /** 河道剖面（对 |d|/halfWidth 的平滑分段）：0 = 水槽底，1 = 岸顶 */
@@ -466,12 +470,15 @@ function carveProfile(dn: number): number {
 }
 
 /**
- * 山地中心（作者坐标）：放在展台的一个角，像「初版」那样只在一角过渡到山地，
- * 河流绕山脚走，平原占据其余部分。
+ * 角部山地的影响范围：以「远角象限」为渐变域的平滑遮罩（0 = 平原，1 = 山体）。
+ * 用象限乘积而不是「离某点的圆」——圆会在切片里留下一个突兀的圆形边界；
+ * 象限遮罩天然沿两条切片边收敛，读起来像「山体从盒子外面延伸进来」。
  */
-const MOUNTAIN_CENTER = { x: -15.5, z: -17.5 }
-/** 山地影响半径（作者坐标） */
-const MOUNTAIN_RADIUS = 26
+function cornerRegionMask(x: number, z: number): number {
+  // 山体放在 (-x, -z) 角：x、z 同为负时乘积为正 → 遮罩 1
+  const q = (x * z) / (TERRAIN_SIZE * TERRAIN_SIZE * 0.25)
+  return smoothstep(0.06, 0.52, q)
+}
 
 /**
  * 山地权重：0 = 纯平原，1 = 山体。
@@ -480,13 +487,10 @@ const MOUNTAIN_RADIUS = 26
  * 加角部径向衰减后，山体只占一角，其余是平原，河流从山脚绕过去。
  */
 export function mountainWeight(x: number, z: number, d: number): number {
-  const dx = x - MOUNTAIN_CENTER.x
-  const dz = z - MOUNTAIN_CENTER.z
-  const r = Math.hypot(dx, dz)
-  const corner = 1 - smoothstep(MOUNTAIN_RADIUS * 0.34, MOUNTAIN_RADIUS, r)
+  const corner = cornerRegionMask(x, z)
   // 河道内侧（d<0）压低，保证河流始终在山脚外沿
-  const bankFade = smoothstep(-2.2, 5.0, -d)
-  return clamp01(corner * (0.35 + 0.65 * bankFade))
+  const bankFade = smoothstep(-2.5, 6.0, -d)
+  return clamp01(corner * (0.30 + 0.70 * bankFade))
 }
 
 /** 未经河道下切的「两侧混合地形」 */
