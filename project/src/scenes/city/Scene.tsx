@@ -19,6 +19,27 @@ const SKY_DARK = '#05070c'
 /** 雾色：比天空亮一档的蓝灰，远景才会「糊」出层次（与夜空同色时雾等于没有） */
 const FOG_COLOR = '#2c5876'
 
+/**
+ * 排查开关：`?hide=id1,id2` 关掉指定部件（也可满画面上只留一个：
+ * 先 `?hide=all` 再用 `?only=id`）。
+ *
+ * 城市这套「一层压一层」的贴地面最容易出疑难杂症，
+ * 有了这个开关就不用靠猜——直接一组截图就能定位到具体网格。
+ * 可选 id：stage / backdrop / city（灰盒整体）/ ground（路面+人行道）/
+ * track / traffic / roof / rain / probe。
+ */
+function readDebugFlags(): { hide: Set<string>; only: string | null } {
+  if (typeof window === 'undefined') return { hide: new Set(), only: null }
+  const query = new URLSearchParams(window.location.search)
+  const hide = new Set(
+    (query.get('hide') ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  )
+  return { hide, only: query.get('only') }
+}
+
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
   return Number.isFinite(n) ? n : fallback
@@ -44,6 +65,9 @@ export default function CityScene({
   const neonIntensity = num(params.neonIntensity, 1.1)
   const rainAmount = num(params.rainAmount, 0.3)
   const trafficSpeed = num(params.trafficSpeed, 1)
+  const { hide, only } = useMemo(readDebugFlags, [])
+  const show = (id: string) => (only ? only === id : !hide.has(id))
+  void hide
   const stageHalf = stage?.halfSize ?? AUTHORED_HALF
   const k = stageHalf / AUTHORED_HALF
 
@@ -61,8 +85,10 @@ export default function CityScene({
 
   return (
     <group>
-      <Backdrop top="#070a12" horizon="#1d3350" bottom="#04060b" exponent={1.8} />
-      {stage && <DioramaBase {...stage} />}
+      {show('backdrop') && (
+        <Backdrop top="#070a12" horizon="#1d3350" bottom="#04060b" exponent={1.8} />
+      )}
+      {stage && show('stage') && <DioramaBase {...stage} />}
 
       <ambientLight intensity={0.42} color="#7f92ad" />
       <hemisphereLight args={['#2b4362', '#05070b', 0.5]} />
@@ -75,10 +101,16 @@ export default function CityScene({
       />
 
       <group scale={k}>
-        <CityGreybox neon={neonIntensity} quality={quality} />
-        <CitySkyTrack speed={trafficSpeed} quality={quality} />
-        <CityTraffic speed={trafficSpeed} quality={quality} />
-        <RoofDetails neon={neonIntensity} />
+        {show('city') && (
+          <CityGreybox
+            neon={neonIntensity}
+            quality={quality}
+            hideGround={hide.has('ground')}
+          />
+        )}
+        {show('track') && <CitySkyTrack speed={trafficSpeed} quality={quality} />}
+        {show('traffic') && <CityTraffic speed={trafficSpeed} quality={quality} />}
+        {show('roof') && <RoofDetails neon={neonIntensity} />}
         {/* 水洼的真实平面反射（Reflector：镜像相机渲一张 RT，按遮罩贴回路面） */}
         {/* 平面反射暂时关闭（用户 m08768：倒影先不要了）。
             组件与 `reflectionExclusions` 排除表都保留，恢复时把下面这行注释放开即可。
@@ -92,10 +124,10 @@ export default function CityScene({
         <WetLayer wetness={0} intensity={1} />
         */}
         {/* 一次性立方体捕获：给幕墙与湿路面提供真实环境反射 */}
-        <SceneProbe enabled={quality !== 'low'} />
+        {show('probe') && <SceneProbe enabled={quality !== 'low'} />}
       </group>
       {/* 雨在世界坐标里，不跟着展台缩放 */}
-      <CityRain amount={rainAmount} quality={quality} />
+      {show('rain') && <CityRain amount={rainAmount} quality={quality} />}
     </group>
   )
 }

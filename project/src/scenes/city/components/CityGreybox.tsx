@@ -41,9 +41,15 @@ import {
 export interface CityGreyboxProps {
   neon?: number
   quality?: Quality
+  /** 排查开关：`?hide=ground` 时只留建筑、不画路面与人行道 */
+  hideGround?: boolean
 }
 
-export default function CityGreybox({ neon = 1.1, quality = 'high' }: CityGreyboxProps) {
+export default function CityGreybox({
+  neon = 1.1,
+  quality = 'high',
+  hideGround = false,
+}: CityGreyboxProps) {
   const lamps = useMemo(() => createLampPositions(), [])
   const trafficLight = useMemo(() => trafficLightPosition(), [])
   const glowTexture = useMemo(() => createGlowTexture(), [])
@@ -141,9 +147,13 @@ export default function CityGreybox({ neon = 1.1, quality = 'high' }: CityGreybo
   return (
     <group>
       {/* ── 圆角 L 形车行道 ── */}
-      <mesh geometry={roadGeometry} material={materials.road} position={[0, 0.02, 0]} receiveShadow />
+      {!hideGround && (
+        <mesh geometry={roadGeometry} material={materials.road} position={[0, 0.02, 0]} receiveShadow />
+      )}
       {/* ── 圆角 L 形人行道 ── */}
-      <mesh geometry={sidewalkGeometry} material={materials.sidewalk} position={[0, 0.05 - CURB_HEIGHT, 0]} receiveShadow />
+      {!hideGround && (
+        <mesh geometry={sidewalkGeometry} material={materials.sidewalk} position={[0, 0.05 - CURB_HEIGHT, 0]} receiveShadow />
+      )}
 
       {/* ── 街区台基（建筑地面层，v9 收到 20×20）── */}
       <mesh
