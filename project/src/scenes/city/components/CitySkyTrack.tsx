@@ -2,134 +2,191 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
-import { HOLO_HEIGHT, HOLO_WIDTH, HOLO_X, HOLO_Z_FROM, TOWER_SIZE, X0 } from '../roadPlan'
+import { BLOCK_EDGE, HOLO_HEIGHT, HOLO_WIDTH, HOLO_X, HOLO_Z_FROM, X0 } from '../roadPlan'
 
 /**
- * 空中轨道：从全息车道**前转角**离开，立刻开始攀升，再绕整片街区盘旋上升。
+ * 空中轨道：贴全息车道面 → 前转角离地 → 大半径过渡 → 绕街区盘旋上升。
  *
- * 用户 m07942：「从转角处开始攀升，你自己看图」——上一版在车道面上一路平飞到
- * 展台后缘（z=-6）才爬升，结果在前场铺出一大片蓝色平板。现在的做法：
+ * 反馈演进：
+ *   m07902 要和车道连上、是空中螺旋上升、太密 → 一条连续样条
+ *   m07916 要绕着画的轨迹 → 轴心改街区中心
+ *   m07932 攀升点偏了、没接着、太窄 → 宽度 8 对齐车道
+ *   m07942 从转角处开始攀升 → 起跑段铺到 z=+18 前缘转角
+ *   m07962 转弯要过渡衔接 → **本版把「一张纸」换成「会侧倾的桥面」**：
  *
- *   ① 起跑段：整段贴在 +x 侧全息车道面上（x=HOLO_X、y=HOLO_HEIGHT+0.2、宽 8 与车道同宽），
- *      从 z=-20 一路到 z=+14 —— 也就是一直铺到画面里的**前转角**；
- *   ② 出坡段：从转角处以三次贝塞尔切出并立即抬升（14.2 → 28），同时把朝向从 -z 拧向 -x；
- *   ③ 螺旋段：绕街区中心 (-7.5,-7.5) 盘旋 1.5 圈，半径 23.35 → 20、高度 28 → 100。
- *
- * 安全：螺旋半径恒 ≥ 20 > 街区四角到轴心的 17.7，任何一圈都不会切进楼体；
- * 出坡段全程在 z > 14 的前场（街区止于 z=7），也不穿楼。
+ * 为什么之前看起来像折纸：轨道是 8 宽的平面片，在半径几米的转弯处
+ * 内侧边缘会自交，视觉上就是一道折痕。真实过山车/磁浮的做法是**侧倾（banking）**：
+ * 弯道把桥面绕切线转过去，内侧抬高，宽度沿法向铺开，就不会自交。
+ * 所以这里不再用「世界向上」当基准，而是沿曲线做平行传输得到法向，
+ * 再按曲率大小施加 0–78° 的倾角。
  */
 
-const SPIRAL_CX = X0 + TOWER_SIZE / 2 - 4.5 // 街区中心 ≈ (-7.5, -7.5)
-const SPIRAL_CZ = X0 + TOWER_SIZE / 2 - 4.5
+const SPIRAL_CX = (X0 + BLOCK_EDGE) / 2
+const SPIRAL_CZ = (X0 + BLOCK_EDGE) / 2
 const RUNWAY_Y = HOLO_HEIGHT + 0.2
-/** 前转角：车道在展台前缘的可见端点，轨道在这里离地攀升 */
-const RUNWAY_Z_TO = 18
 
-const SPIRAL_R_FROM = 23.35
-const SPIRAL_R_TO = 20
-const SPIRAL_Y_FROM = 28
+/**
+ * 切出点：车道上 z = SPIRAL_CZ 的位置。
+ * 这里「到街区中心的距离」正好等于「到车道的垂距」，所以以街区中心为圆心、
+ * 以该距离为半径的圆与车道**相切** —— 桥面可以沿切线离开车道，
+ * 曲率从 0 平滑长到 1/23，没有折痕。这也是唯一能既贴着车道、又绕街区盘旋的接法：
+ * 车道在转角处的切线是 +z，任何圆心在街区中心的圆在那里都是横切，必然折。
+ */
+const DEPART_Z = SPIRAL_CZ
+const SPIRAL_R_FROM = HOLO_X - SPIRAL_CX
+const SPIRAL_R_TO = 22.6
 const SPIRAL_Y_TO = 100
 const SPIRAL_TURNS = 1.5
-/** 螺旋进入角（度）：从转角出坡后接到这里 */
-const SPIRAL_ENTRY_DEG = 70
 
-/** 轨道宽度与全息车道一致（HOLO_WIDTH = 8），起跑段完全盖住车道面 → 看不出接缝 */
-const RIBBON_HALF_WIDTH = HOLO_WIDTH / 2
-const SAMPLES = 460
+const DECK_HALF_WIDTH = HOLO_WIDTH / 2
+const DECK_THICKNESS = 0.9
+const SAMPLES = 520
+/** 最大侧倾角（弧度）；现在是缓螺旋，只需要轻微侧倾 */
+const MAX_BANK = 0.42
 
-interface TrackBuild {
+interface DeckBuild {
+  deck: THREE.BufferGeometry
+  edgeLeft: THREE.BufferGeometry
+  edgeRight: THREE.BufferGeometry
   curve: THREE.CatmullRomCurve3
-  ribbon: THREE.BufferGeometry
-  edgeLeft: THREE.TubeGeometry
-  edgeRight: THREE.TubeGeometry
 }
 
-function buildTrack(): TrackBuild {
-  const points: THREE.Vector3[] = []
+function buildPath(): { curve: THREE.CatmullRomCurve3; centers: THREE.Vector3[] } {
+  const cores: THREE.Vector3[] = []
 
-  // ① 起跑段：沿全息车道面平铺到前转角
-  const RUN_STEPS = 26
-  for (let i = 0; i <= RUN_STEPS; i += 1) {
-    const t = i / RUN_STEPS
-    points.push(new THREE.Vector3(HOLO_X, RUNWAY_Y, HOLO_Z_FROM + (RUNWAY_Z_TO - HOLO_Z_FROM) * t))
+  // ① 起跑段：与全息车道面完全重合（x = HOLO_X、y = HOLO_HEIGHT + 0.2）
+  for (let i = 0; i <= 40; i += 1) {
+    const t = i / 40
+    cores.push(new THREE.Vector3(HOLO_X, RUNWAY_Y, HOLO_Z_FROM + (DEPART_Z - HOLO_Z_FROM) * t))
   }
 
-  // ② 出坡段：从转角切出并立即抬升，终点接到螺旋的入角点
-  const entryAngle = (SPIRAL_ENTRY_DEG * Math.PI) / 180
-  const entry = new THREE.Vector3(
-    SPIRAL_CX + Math.cos(entryAngle) * SPIRAL_R_FROM,
-    SPIRAL_Y_FROM,
-    SPIRAL_CZ + Math.sin(entryAngle) * SPIRAL_R_FROM,
-  )
-  const ramp = new THREE.CubicBezierCurve3(
-    new THREE.Vector3(HOLO_X, RUNWAY_Y, RUNWAY_Z_TO),
-    new THREE.Vector3(HOLO_X, RUNWAY_Y + 3.5, RUNWAY_Z_TO - 3),
-    new THREE.Vector3(HOLO_X - 5.5, SPIRAL_Y_FROM - 6, (RUNWAY_Z_TO + entry.z) / 2),
-    entry,
-  )
-  const RAMP_STEPS = 40
-  for (let i = 1; i <= RAMP_STEPS; i += 1) {
-    points.push(ramp.getPoint(i / RAMP_STEPS))
-  }
-
-  // ③ 螺旋段：绕街区中心盘旋上升
-  const SPIRAL_STEPS = 220
+  // ② 螺旋段：绕街区中心 (SPIRAL_CX, SPIRAL_CZ) 盘旋 1.5 圈，
+  //    半径由「到车道的距离」缓慢收到 22.6（保持和街区四角的安全余量），
+  //    高度用 smoothstep 爬升 —— 起止斜率都是 0，所以与直线段接得上、不折。
   const sweep = Math.PI * 2 * SPIRAL_TURNS
-  for (let i = 1; i <= SPIRAL_STEPS; i += 1) {
-    const t = i / SPIRAL_STEPS
-    const theta = entryAngle + sweep * t
+  for (let i = 1; i <= 1400; i += 1) {
+    const t = i / 1400
+    const theta = sweep * t
     const r = SPIRAL_R_FROM + (SPIRAL_R_TO - SPIRAL_R_FROM) * t
-    const y = SPIRAL_Y_FROM + (SPIRAL_Y_TO - SPIRAL_Y_FROM) * Math.pow(t, 1.05)
-    points.push(new THREE.Vector3(SPIRAL_CX + Math.cos(theta) * r, y, SPIRAL_CZ + Math.sin(theta) * r))
+    const eased = t * t * (3 - 2 * t)
+    const y = RUNWAY_Y + (SPIRAL_Y_TO - RUNWAY_Y) * eased
+    cores.push(new THREE.Vector3(SPIRAL_CX + Math.cos(theta) * r, y, SPIRAL_CZ + Math.sin(theta) * r))
   }
 
-  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal', 0.5)
-
-  // 按弧长均匀重采样，保证 ribbon 宽度一致、列车匀速
-  const samples: THREE.Vector3[] = []
-  for (let i = 0; i < SAMPLES; i += 1) {
-    samples.push(curve.getPointAt(i / (SAMPLES - 1)))
+  // 去掉重合点，避免 CatmullRom 在零长度段上求切线
+  const dedup: THREE.Vector3[] = [cores[0]]
+  for (const p of cores.slice(1)) {
+    if (p.distanceTo(dedup[dedup.length - 1]) > 1e-4) dedup.push(p)
   }
 
-  const up = new THREE.Vector3(0, 1, 0)
-  const tangent = new THREE.Vector3()
-  const side = new THREE.Vector3()
+  const curve = new THREE.CatmullRomCurve3(dedup, false, 'centripetal', 0.5)
 
-  const positions = new Float32Array(SAMPLES * 2 * 3)
-  const indices: number[] = []
-  const leftPoints: THREE.Vector3[] = []
-  const rightPoints: THREE.Vector3[] = []
+  // 按弧长均匀取点（桥面网格用）
+  const centers: THREE.Vector3[] = []
   for (let i = 0; i < SAMPLES; i += 1) {
-    const p = samples[i]
-    const prev = samples[Math.max(0, i - 1)]
-    const next = samples[Math.min(SAMPLES - 1, i + 1)]
-    tangent.subVectors(next, prev).normalize()
-    side.crossVectors(tangent, up).normalize().multiplyScalar(RIBBON_HALF_WIDTH)
+    centers.push(curve.getPointAt(i / (SAMPLES - 1)))
+  }
+  return { curve, centers }
+}
 
-    positions[i * 6 + 0] = p.x - side.x
-    positions[i * 6 + 1] = p.y
-    positions[i * 6 + 2] = p.z - side.z
-    positions[i * 6 + 3] = p.x + side.x
-    positions[i * 6 + 4] = p.y
-    positions[i * 6 + 5] = p.z + side.z
-    leftPoints.push(new THREE.Vector3(p.x - side.x, p.y + 0.02, p.z - side.z))
-    rightPoints.push(new THREE.Vector3(p.x + side.x, p.y + 0.02, p.z + side.z))
-    if (i < SAMPLES - 1) {
-      const a = i * 2
-      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+/**
+ * 生成带侧倾的桥面：每个采样点用「平行传输法向 + 曲率侧倾」构造截面。
+ */
+function buildDeck(curve: THREE.CatmullRomCurve3, centers: THREE.Vector3[]): DeckBuild {
+  const n = centers.length
+  const tangents: THREE.Vector3[] = []
+  for (let i = 0; i < n; i += 1) {
+    const a = centers[Math.max(0, i - 1)]
+    const b = centers[Math.min(n - 1, i + 1)]
+    const t = new THREE.Vector3().subVectors(b, a)
+    if (t.lengthSq() < 1e-12) t.set(0, 0, 1)
+    tangents.push(t.normalize())
+  }
+
+  // 1) 平行传输：把上一帧的法向投影到当前切平面，天然去除扭转抖动
+  const ups: THREE.Vector3[] = []
+  let up = new THREE.Vector3(0, 1, 0)
+  for (let i = 0; i < n; i += 1) {
+    const t = tangents[i]
+    const projected = up.clone().addScaledVector(t, -up.dot(t))
+    if (projected.lengthSq() < 1e-8) {
+      projected.set(1, 0, 0).addScaledVector(t, -t.x)
+      if (projected.lengthSq() < 1e-8) projected.set(0, 0, 1).addScaledVector(t, -t.z)
+    }
+    up = projected.normalize()
+    ups.push(up.clone())
+  }
+
+  // 2) 由转向速率求侧倾角：转得越急倾得越多
+  const banks: number[] = new Array(n).fill(0)
+  for (let i = 0; i < n; i += 1) {
+    const i0 = Math.max(0, i - 2)
+    const i1 = Math.min(n - 1, i + 2)
+    const seg = new THREE.Vector3().subVectors(centers[i1], centers[i0]).length() || 1e-6
+    const t0 = tangents[i0]
+    const t1 = tangents[i1]
+    const turn = Math.acos(THREE.MathUtils.clamp(t0.dot(t1), -1, 1))
+    const rate = turn / seg
+    banks[i] = THREE.MathUtils.clamp(rate * 26, 0, MAX_BANK)
+  }
+  // 平滑侧倾角，避免突变
+  const smooth = banks.slice()
+  for (let pass = 0; pass < 6; pass += 1) {
+    for (let i = 1; i < n - 1; i += 1) {
+      smooth[i] = (smooth[i - 1] + smooth[i] * 2 + smooth[i + 1]) / 4
     }
   }
 
-  const ribbon = new THREE.BufferGeometry()
-  ribbon.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  ribbon.setIndex(indices)
-  ribbon.computeVertexNormals()
+  const positions: number[] = []
+  const indices: number[] = []
+  const leftEdge: THREE.Vector3[] = []
+  const rightEdge: THREE.Vector3[] = []
+
+  const side = new THREE.Vector3()
+  const realUp = new THREE.Vector3()
+  const spin = new THREE.Quaternion()
+
+  for (let i = 0; i < n; i += 1) {
+    const p = centers[i]
+    const t = tangents[i]
+    const baseUp = ups[i]
+    side.crossVectors(t, baseUp).normalize()
+    realUp.crossVectors(side, t).normalize()
+
+    // 绕切线旋转 bank：内侧抬起来
+    const dir = i === 0 ? 1 : Math.sign(new THREE.Vector3().crossVectors(tangents[i - 1], t).dot(realUp)) || 1
+    spin.setFromAxisAngle(t, -smooth[i] * dir)
+    const tiltedUp = realUp.clone().applyQuaternion(spin).normalize()
+    const tiltedSide = new THREE.Vector3().crossVectors(t, tiltedUp).normalize()
+
+    const tl = p.clone().addScaledVector(tiltedSide, DECK_HALF_WIDTH)
+    const tr = p.clone().addScaledVector(tiltedSide, -DECK_HALF_WIDTH)
+    const bl = tl.clone().addScaledVector(tiltedUp, -DECK_THICKNESS)
+    const br = tr.clone().addScaledVector(tiltedUp, -DECK_THICKNESS)
+    leftEdge.push(tl)
+    rightEdge.push(tr)
+    positions.push(tl.x, tl.y, tl.z, tr.x, tr.y, tr.z, bl.x, bl.y, bl.z, br.x, br.y, br.z)
+  }
+
+  for (let i = 0; i < n - 1; i += 1) {
+    const a = i * 4
+    const b = (i + 1) * 4
+    indices.push(a, a + 1, b + 1, a, b + 1, b) // 上表面
+    indices.push(a + 2, b + 2, b + 3, a + 2, b + 3, a + 3) // 下表面
+    indices.push(a, b, b + 2, a, b + 2, a + 2) // 左侧
+    indices.push(a + 1, a + 3, b + 3, a + 1, b + 3, b + 1) // 右侧
+  }
+
+  const deck = new THREE.BufferGeometry()
+  deck.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  deck.setIndex(indices)
+  deck.computeVertexNormals()
 
   return {
+    deck,
+    edgeLeft: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftEdge), 320, 0.1, 5, false),
+    edgeRight: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightEdge), 320, 0.1, 5, false),
     curve,
-    ribbon,
-    edgeLeft: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftPoints), 240, 0.1, 5, false),
-    edgeRight: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightPoints), 240, 0.1, 5, false),
   }
 }
 
@@ -143,17 +200,17 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
   const progress = useRef(0.08)
 
   const { track, resources } = useMemo(() => {
-    const built = buildTrack()
+    const { curve, centers } = buildPath()
+    const built = buildDeck(curve, centers)
     return {
       track: built,
       resources: {
-        ribbonMat: new THREE.MeshStandardMaterial({
-          color: '#0e2236',
-          roughness: 0.26,
-          metalness: 0.85,
-          emissive: new THREE.Color('#1b5772'),
-          emissiveIntensity: 0.5,
-          side: THREE.DoubleSide,
+        deckMat: new THREE.MeshStandardMaterial({
+          color: '#16283a',
+          roughness: 0.34,
+          metalness: 0.78,
+          emissive: new THREE.Color('#12364a'),
+          emissiveIntensity: 0.35,
         }),
         edgeMat: new THREE.MeshBasicMaterial({ color: '#8ef0ff', toneMapped: false }),
         trainBodyMat: new THREE.MeshStandardMaterial({
@@ -178,20 +235,21 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
     const p = track.curve.getPointAt(u)
     const tangent = track.curve.getTangentAt(u)
     const up = new THREE.Vector3(0, 1, 0)
-    const right = new THREE.Vector3().crossVectors(up, tangent).normalize()
+    const right = new THREE.Vector3().crossVectors(up, tangent)
+    if (right.lengthSq() < 1e-6) right.set(1, 0, 0)
+    right.normalize()
     const trueUp = new THREE.Vector3().crossVectors(tangent, right).normalize()
-    const basis = new THREE.Matrix4().makeBasis(right, trueUp, tangent)
-    node.position.copy(p)
-    node.quaternion.setFromRotationMatrix(basis)
+    node.position.copy(p).setY(p.y + DECK_THICKNESS + 0.8)
+    node.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, trueUp, tangent))
   })
 
   return (
     <group>
-      <mesh geometry={track.ribbon} material={resources.ribbonMat} />
+      <mesh geometry={track.deck} material={resources.deckMat} castShadow receiveShadow />
       <mesh geometry={track.edgeLeft} material={resources.edgeMat} />
       <mesh geometry={track.edgeRight} material={resources.edgeMat} />
 
-      {/* 磁浮列车：沿曲线推进，几何朝 +z */}
+      {/* 磁浮列车：几何朝 +z */}
       <group ref={trainRef}>
         <mesh material={resources.trainBodyMat} castShadow>
           <boxGeometry args={[4.2, 1.5, 9]} />
