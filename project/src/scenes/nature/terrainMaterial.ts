@@ -6,6 +6,9 @@ export interface TerrainMaterialHandle {
   uniforms: { uCloudTime: { value: number } }
 }
 
+/** 笔触图的平均亮度（见 paintCanvas.createGrassPaint），用于把它归一化成「1 = 不改变」 */
+const PAINT_MEAN = 0.93
+
 /**
  * 自然场景地表材质（R2-N1 地表 splat + R2-N3 云影）。
  *
@@ -20,7 +23,10 @@ export interface TerrainMaterialHandle {
  * 之所以挂在标准材质上而不是自写 ShaderMaterial：要保留 PBR 光照、阴影、雾与细节法线，
  * 重写会丢这些。
  */
-export function createTerrainMaterial(detail: THREE.Texture): TerrainMaterialHandle {
+export function createTerrainMaterial(
+  detail: THREE.Texture,
+  paint?: THREE.Texture,
+): TerrainMaterialHandle {
   const uniforms = { uCloudTime: { value: 0 } }
 
   const material = new THREE.MeshStandardMaterial({
@@ -33,6 +39,39 @@ export function createTerrainMaterial(detail: THREE.Texture): TerrainMaterialHan
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uCloudTime = uniforms.uCloudTime
+    if (paint) shader.uniforms.uGroundPaint = { value: paint }
+
+    // N1：笔触图是可选输入。用字符串拼一起，没给贴图时着色器里连采样都不存在，
+    // 避免「多一个没绑定的 sampler」导致的平台差异。
+    // 采样函数也只在有贴图时注入，否则会引用未声明的 sampler
+    const paintHelper = paint
+      ? /* glsl */ `
+/**
+ * 三个尺度采样笔触图（N1）：宏观色块 / 草叶笔触 / 土粒。
+ * 采样坐标是**世界坐标**而不是 uv —— 地形 uv 只覆盖 [0,1]，按 uv 采样会让
+ * 整个展台只铺一张图，笔触比山坡还大；世界坐标才能让笔触密度与画面尺度绑定。
+ * 每个尺度加不同偏移，避免三层对齐出现同相位条纹。
+ */
+float paintTone(vec2 wp) {
+  // 频率按「跨整块地形铺几次」定：地形边长 ~54 单位
+  //   0.05 → 约 3 张图宽（宏观色块）  0.18 → 约 10 张（草叶笔触）
+  //   0.75 → 约 40 张（土粒，只在近景可辨）
+  float broad = texture2D(uGroundPaint, wp * 0.05).r;
+  float mid = texture2D(uGroundPaint, wp * 0.18 + vec2(0.37, 0.21)).r;
+  float fine = texture2D(uGroundPaint, wp * 0.75 + vec2(0.71, 0.13)).r;
+  return broad * 0.55 + mid * 0.30 + fine * 0.15;
+}`
+      : ''
+
+    const paintBlock = paint
+      ? /* glsl */ `
+    {
+      float tone = paintTone(wp) / ${PAINT_MEAN.toFixed(3)};
+      tone = clamp(tone, 0.72, 1.28);
+      float paintW = mix(0.55, 1.0, clamp(steep * 1.2 + smoothstep(2.0, 10.0, h) * 0.5, 0.0, 1.0));
+      diffuseColor.rgb *= mix(1.0, tone, paintW);
+    }`
+      : ''
 
     shader.vertexShader =
       /* glsl */ `
@@ -48,9 +87,12 @@ varying vec3 vTerrainNormal;
     shader.fragmentShader =
       /* glsl */ `
 uniform float uCloudTime;
+${paint ? 'uniform sampler2D uGroundPaint;' : ''}
 varying vec3 vTerrainWorld;
 varying vec3 vTerrainNormal;
 ${NOISE_GLSL}
+
+${paintHelper}
 ` + shader.fragmentShader.replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
@@ -87,13 +129,14 @@ ${NOISE_GLSL}
     float detailW = clamp(smoothstep(3.0, 9.0, h) * 0.5 + steep * 0.55, 0.0, 0.55);
     diffuseColor.rgb *= mix(vec3(1.0), splat * 1.45, detailW * 0.75);
 
+${paintBlock}
     // R2-N3：云影。低频噪声缓慢漂移，乘到反照率上（不影响自发光/法线）
     float cloud = smoothstep(0.52, 0.86, view_fbm(wp * 0.016 + vec2(uCloudTime * 0.004, uCloudTime * 0.0025), 3));
     diffuseColor.rgb *= 1.0 - cloud * 0.42 * smoothstep(0.0, 4.0, h) * 0.6 - cloud * 0.42 * 0.4;
   }`,
       )
 
-    material.customProgramCacheKey = () => 'view-terrain-splat-v1'
+    material.customProgramCacheKey = () => 'view-terrain-splat-v2'
   }
 
   return { material, uniforms }
