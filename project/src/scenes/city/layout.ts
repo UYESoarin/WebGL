@@ -2,6 +2,15 @@ import { mulberry32 } from '../nature/terrain'
 
 export type BuildingKind = 'slab' | 'tower' | 'setback' | 'slant' | 'cylinder'
 
+/**
+ * 建筑族（V2-C1 建筑组件库）：同一族共享「底座—楼身—屋顶」的语言，
+ * 保证同类建筑放在一起协调统一；不同族之间靠高度、立面、屋顶构件区分。
+ */
+export type BuildingFamily = 'landmark' | 'corporate' | 'residential' | 'industrial'
+
+/** 屋顶构件：女儿墙 / 冠环 / 天线 / 设备箱 */
+export type RoofKind = 'flat' | 'parapet' | 'crown' | 'antenna'
+
 export interface CityBuilding {
   /** 形态库（Sprint C1）：板楼/塔楼/退台/斜顶/圆柱 */
   kind: BuildingKind
@@ -19,6 +28,12 @@ export interface CityBuilding {
   litRatio: number
   /** 窗户色温细分（0 冷白 1 暖白），在 warm 的基础上再抖一点，避免整栋同一色 */
   tone: number
+  /** 建筑族：决定底座/屋顶构件与立面参数（V2-C1） */
+  family: BuildingFamily
+  /** 底座（裙房/石质台基）高度，0.5–1.8 */
+  baseHeight: number
+  /** 屋顶构件 */
+  roof: RoofKind
 }
 
 export interface CityLayout {
@@ -61,12 +76,27 @@ function pickKind(rand: () => number, height: number): BuildingKind {
   return 'slab'
 }
 
+function pickFamily(rand: () => number, height: number, frontage: boolean): BuildingFamily {
+  // 地标要稀缺：一座城市 1–2 栋塔就够了，否则「主塔」这个视觉焦点就没了
+  if (height >= 30) return rand() < 0.35 ? 'landmark' : 'corporate'
+  if (!frontage) return rand() < 0.7 ? 'residential' : 'industrial'
+  if (height >= 18) return rand() < 0.78 ? 'corporate' : 'residential'
+  return rand() < 0.6 ? 'residential' : 'corporate'
+}
+
+function pickRoof(family: BuildingFamily): RoofKind {
+  if (family === 'landmark') return 'crown'
+  if (family === 'corporate') return 'parapet'
+  if (family === 'residential') return 'parapet'
+  return 'flat'
+}
+
 export function createCityLayout(seed = 51): CityLayout {
   const rand = mulberry32(seed)
   const buildings: CityBuilding[] = []
 
   // 缩略化：街区更少更大，让少数典型建筑成为视觉主体
-  const blockDepths = [24, 28, 22]
+  const blockDepths = [30, 26]
   let z = -AVENUE_LENGTH / 2
 
   while (z < AVENUE_LENGTH / 2) {
@@ -74,14 +104,14 @@ export function createCityLayout(seed = 51): CityLayout {
     for (const side of [-1, 1]) {
       let cursor = AVENUE_HALF + 1.5
       // 缩略化：每个街区只留 1–2 栋（前排典型）
-      const count = 1 + (rand() < 0.35 ? 1 : 0)
+      const count = 1 + (rand() < 0.55 ? 1 : 0)
       for (let i = 0; i < count; i += 1) {
-        const width = 6.5 + rand() * 4.5
-        const depth = 6.5 + rand() * 4.5
+        const width = 7.5 + rand() * 3.5
+        const depth = 7.5 + rand() * 3.5
         const centerZ = z + blockDepth / 2 + (rand() - 0.5) * 2
         // 越靠近大道与中心，楼越高
         const central = 1 - Math.min(1, Math.abs(centerZ) / (AVENUE_LENGTH / 2))
-        const height = 11 + rand() * 13 + central * central * 26 + (rand() > 0.88 ? 12 : 0)
+        const height = 14 + rand() * 10 + central * central * 30 + (rand() > 0.9 ? 14 : 0)
         const bx = side * (cursor + width / 2)
         if (!fitsSlab(bx, centerZ, width, depth)) {
           cursor += width + 1.2
@@ -90,6 +120,7 @@ export function createCityLayout(seed = 51): CityLayout {
         const warm = rand()
         // 高楼更可能是玻璃幕墙（整片反光立面），街区后排多为混凝土
         const glass = height > 14 ? rand() < 0.62 : rand() < 0.26
+        const family = pickFamily(rand, height, true)
         buildings.push({
           kind: pickKind(rand, height),
           x: bx,
@@ -102,6 +133,9 @@ export function createCityLayout(seed = 51): CityLayout {
           style: glass ? 'glass' : 'concrete',
           litRatio: 0.25 + rand() * 0.3,
           tone: warm * 0.7 + rand() * 0.3,
+          family,
+          baseHeight: family === 'landmark' ? 1.8 : family === 'corporate' ? 1.2 : 0.8,
+          roof: pickRoof(family),
         })
         cursor += width + 1.2
       }
@@ -115,6 +149,7 @@ export function createCityLayout(seed = 51): CityLayout {
         if (!fitsSlab(x, backZ, width, depth)) continue
         const h = 5 + rand() * 10
         const warmBack = rand()
+        const backFamily = pickFamily(rand, h, false)
         buildings.push({
           kind: 'slab',
           x,
@@ -127,10 +162,25 @@ export function createCityLayout(seed = 51): CityLayout {
           style: rand() < 0.18 ? 'glass' : 'concrete',
           litRatio: 0.22 + rand() * 0.3,
           tone: warmBack * 0.6 + rand() * 0.4,
+          family: backFamily,
+          baseHeight: 0.6,
+          roof: backFamily === 'industrial' ? 'flat' : 'parapet',
         })
       }
     }
     z += blockDepth + 5 + rand() * 3
+  }
+
+  // 保证至少有一座地标主塔：它承担整座城市的视觉焦点，
+  // 没有它，天际线就是一排高度相近的盒子。
+  if (!buildings.some((b) => b.family === 'landmark') && buildings.length > 0) {
+    let tallest = buildings[0]
+    for (const b of buildings) if (b.height > tallest.height) tallest = b
+    tallest.family = 'landmark'
+    tallest.roof = 'crown'
+    tallest.baseHeight = 1.8
+    tallest.height = Math.max(tallest.height, 34)
+    tallest.style = 'glass'
   }
 
   return { buildings, avenueHalf: AVENUE_HALF, avenueLength: AVENUE_LENGTH }

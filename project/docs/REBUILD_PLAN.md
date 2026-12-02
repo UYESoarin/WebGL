@@ -417,3 +417,18 @@ README 文档地图与 ARCHITECTURE 第 8 节已加指路。
 
 验收：`npm run check`（GLSL 30 单元 0 问题）、`npx tsc -b`、`npx vite build` 通过；
 Node 脚本抽查花簇 1500 个采样点、树篱候选落在田块边界 1.6 单位内。
+
+## V2-C1 建筑组件库：底座 / 楼身 / 屋顶 三段式 + 建筑族
+
+用户要求「按通用逻辑设计建筑组件（三层楼+基础）、同类风格统一、数量减少、尺寸更合理」。落地：
+
+| 层 | 实现 | 文件 |
+| --- | --- | --- |
+| 建筑族 | `landmark / corporate / residential / industrial`，同族共享「底座—楼身—屋顶」比例语言；地标强制唯一（取最高楼，height ≥ 34、crown、玻璃幕墙） | `layout.ts` `pickFamily/pickRoof` |
+| 底座 | 向外出挑 1.1、高 0.8/1.2/1.8 的石质台基（`#2a3038`、roughness 0.86），解决「楼像插在地上的方块」 | `BuildingKit.tsx` plinth |
+| 楼身 | 沿用 `Buildings.tsx` 的 5 类形态 + 窗户片元补丁 | `Buildings.tsx` |
+| 屋顶 | 女儿墙（+0.35 出挑、高 0.5）/ 冠环（加色、亮度随 neonIntensity）/ 天线（高 2.4+6% 楼高）/ 设备箱（两台） | `BuildingKit.tsx` parapet/crown/antenna/unit |
+| 数量与尺度 | 每街区前排 1–2 栋、宽深 7.5–11、楼高 14–43；实测 12 栋（1 地标 + 5 写字楼 + 4 住宅 + 2 厂房），最大外扩 36.4 < 39 | `layout.ts` |
+
+多出 5 个 draw call（底座/女儿墙/冠环/天线/设备箱各 1 个 InstancedMesh），城市仍在预算内。
+验收：`npx tsc -b`、`npm run check`（GLSL 30 单元 0 问题）、`npx vite build` 通过；Node 脚本核对栋数/族分布/外扩/地标存在。
