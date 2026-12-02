@@ -13,9 +13,9 @@ import { CITY_HALF } from './roadPlan'
 export const cityConfig: SceneConfig = {
   camera: {
     // 机位放在道路进场的对角一端，沿道路看过去：先看到车、再看到转角与楼群
-    // greybox 阶段先定机位：站在道路这一侧、斜看远侧楼群与空中车道
-    position: [24, 14, 26],
-    target: [0, 7, -4],
+    // greybox 阶段：站在街角对面的外侧，同时看到 L 形道路、转角、贴边高塔与空中车道
+    position: [22, 13, 24],
+    target: [-4, 8, -7],
     minDistance: 8,
     maxDistance: 90,
     minPolarAngle: 0.15,
