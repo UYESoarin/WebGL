@@ -59,7 +59,7 @@ const FRAGMENT = /* glsl */ `
     float b = vnoise(q * 0.24 + 11.7);
     float v = a * 0.68 + b * 0.32;
     float spread = mix(1.0, 0.55, vSurface);
-    return smoothstep(0.60 - wet * 0.10 * spread, 0.74 - wet * 0.05 * spread, v);
+    return smoothstep(0.50 - wet * 0.10 * spread, 0.66 - wet * 0.06 * spread, v);
   }
 
   void main() {
@@ -85,7 +85,8 @@ const FRAGMENT = /* glsl */ `
 
     // 人行道反射弱一档（铺装面粗糙）
     float strength = uStrength * water * mix(1.0, 0.5, vSurface);
-    gl_FragColor = vec4(refl * strength, strength);
+    // 夜景整体偏暗，反射层再提亮一档，否则「有反射但看不见」
+    gl_FragColor = vec4(refl * strength * 1.15, strength);
   }
 `
 
@@ -130,7 +131,7 @@ export default function WetReflection({ wetness = 0.85, quality = 'high' }: WetR
     mat.fragmentShader = FRAGMENT
     mat.uniforms.uTime = { value: 0 }
     mat.uniforms.uWetness = { value: wetness }
-    mat.uniforms.uStrength = { value: 0.9 }
+    mat.uniforms.uStrength = { value: 1.15 }
     mat.transparent = true
     mat.depthWrite = false
     mat.blending = THREE.AdditiveBlending

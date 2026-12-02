@@ -131,7 +131,7 @@ float roadPuddle(vec2 q, float wet) {
   float v = a * 0.68 + b * 0.32;
   // 人行道（uSurface=1）是铺装面：水更少、边界更软
   float spread = mix(1.0, 0.55, uSurface);
-  return smoothstep(0.60 - wet * 0.10 * spread, 0.74 - wet * 0.05 * spread, v);
+  return smoothstep(0.50 - wet * 0.10 * spread, 0.66 - wet * 0.06 * spread, v);
 }
 `
 

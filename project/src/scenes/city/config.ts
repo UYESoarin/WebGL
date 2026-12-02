@@ -15,8 +15,8 @@ export const cityConfig: SceneConfig = {
     // 机位放在道路进场的对角一端，沿道路看过去：先看到车、再看到转角与楼群
     // 默认机位贴合验收截图：从道路进场一端（+x/+z 象限）斜俯视，距离约 42、
     // 仰角约 28°，画面下半是展台与 L 形道路、上半被三栋楼占满（塔顶出画）。
-    position: [24, 20, 28],
-    target: [-2, 13, -2],
+    position: [26, 12.5, 28],
+    target: [-2, 11.5, -3],
     minDistance: 8,
     maxDistance: 180,
     minPolarAngle: 0.15,
@@ -38,7 +38,7 @@ export const cityConfig: SceneConfig = {
     vignette: 0.26,
     saturation: 0.08,
     clearColor: '#04060b',
-    dof: { focusRange: 26, bokehScale: 2.4, targetY: 18 },
+    dof: { focusRange: 26, bokehScale: 2.4, targetY: 12 },
   },
   params: [
     {
