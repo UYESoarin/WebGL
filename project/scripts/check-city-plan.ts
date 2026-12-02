@@ -58,10 +58,14 @@ assert(CITY_BUILDINGS.length === 3, `建筑数量应为 3，当前 ${CITY_BUILDI
 for (const b of CITY_BUILDINGS) {
   assert(b.xMin >= -CITY_HALF - 1e-6 && b.xMax <= BLOCK_EDGE + 1e-6, `${b.id} 超出街区 x 范围`)
   assert(b.zMin >= -CITY_HALF - 1e-6 && b.zMax <= BLOCK_EDGE + 1e-6, `${b.id} 超出街区 z 范围`)
-  const touchesFar =
-    Math.abs(b.xMin + CITY_HALF) < 0.05 ||
-    Math.abs(b.zMin + CITY_HALF) < 0.05
-  assert(touchesFar, `${b.id} 没有贴到展台远边（建筑应作为边界墙）`)
+  const touchesFarX = Math.abs(b.xMin + CITY_HALF) < 0.05
+  const touchesFarZ = Math.abs(b.zMin + CITY_HALF) < 0.05
+  // 建筑群必须贴着展台边缘（用户 v9b：缩小占地不等于离开边缘）
+  assert(touchesFarX || touchesFarZ, `${b.id} 没有贴到展台远边（建筑群必须贴边）`)
+  const touchesWalkway =
+    Math.abs(b.xMax - BLOCK_EDGE) < 0.05 || Math.abs(b.zMax - BLOCK_EDGE) < 0.05
+  // 「L 形贴边」：角楼同时贴两条远边；两条臂必须一直伸到人行道边界
+  assert(touchesWalkway || (touchesFarX && touchesFarZ), `${b.id} 既没伸到人行道边界、也不是压住远角的角楼（应贴边铺开）`)
   assert(b.tiers.length >= 1, `${b.id} 缺少阶梯段定义`)
   const lastTop = b.tiers[b.tiers.length - 1].top
   assert(b.height >= lastTop, `${b.id} 总高应 ≥ 最后一段顶部`)
@@ -85,7 +89,8 @@ assert(byId.office.height > byId.commercial.height, '深绿办公楼应高于浅
 assert(byId.tower.height / byId.office.height >= 1.6, '塔应显著高于办公楼')
 /** 占地缩小：建筑群平面占比（相对展台）应显著小于 v8 的 45% */
 const footprintRatio = builtArea / slabArea
-assert(footprintRatio <= 0.26, `建筑群占地比 ${(footprintRatio * 100).toFixed(0)}% 仍偏大（应 ≤ 26%）`)
+assert(footprintRatio <= 0.36, `建筑群占地比 ${(footprintRatio * 100).toFixed(0)}% 仍偏大（应 ≤ 36%）`)
+assert(footprintRatio >= 0.25, `建筑群占地比 ${(footprintRatio * 100).toFixed(0)}% 偏小（应 ≥ 25%，否则贴边贴不住）`)
 assert(builtArea / blockArea >= 0.35, `建筑群太碎（当前仅占街区 ${((builtArea / blockArea) * 100).toFixed(0)}%）`)
 assert(1 - builtArea / blockArea >= 0.15, `街区应留出广场（当前空地仅 ${((1 - builtArea / blockArea) * 100).toFixed(0)}%）`)
 assert(BLOCK_SIZE < CITY_HALF * 1.5, '街区应缩小（v9 为 20×20）')

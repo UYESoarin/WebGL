@@ -86,7 +86,7 @@ const X0 = -CITY_HALF
 const Z0 = -CITY_HALF
 
 export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
-  // 科技楼（深蓝）：12×12 底，三段阶梯收进，塔尖到 72
+  // 科技楼（深蓝）：12×12，压住展台远角；三段阶梯（26 → 46 → 62），总高 72
   {
     id: 'tower',
     xMin: X0,
@@ -99,31 +99,29 @@ export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
       { inset: 2, top: 46 },
       { inset: 4, top: 62 },
     ],
-    crown: 'spire',
     color: '#2f4f8f',
   },
-  // 办公楼（深绿）：12×9 贴 -x 边，两段，40 高
+  // 办公楼（深绿）：12×15，贴 -x 边并一直伸到人行道边界；两段阶梯，总高 40
   {
     id: 'office',
     xMin: X0,
     xMax: X0 + 12,
     zMin: Z0 + 12,
-    zMax: Z0 + 21,
+    zMax: BLOCK_EDGE,
     height: 40,
     tiers: [
       { inset: 0, top: 28 },
       { inset: 1.5, top: 36 },
     ],
-    crown: 'antenna',
     color: '#2f7d52',
   },
-  // 商业楼（浅绿）：8×11 贴 -z 边，单段 34 高，切角正对道路转角
+  // 商业楼（浅绿）：15×12，贴 -z 边并伸到人行道边界；切角正对道路转角，总高 34
   {
     id: 'commercial',
     xMin: X0 + 12,
-    xMax: X0 + 20,
+    xMax: BLOCK_EDGE,
     zMin: Z0,
-    zMax: Z0 + 11,
+    zMax: Z0 + 12,
     height: 34,
     tiers: [{ inset: 0, top: 34 }],
     crown: 'chamfer',

@@ -165,9 +165,6 @@ export default function CityGreybox() {
 
       {/* ── 三栋楼（阶梯段）── */}
       {CITY_BUILDINGS.map((b) => {
-        const cx = (b.xMin + b.xMax) / 2
-        const cz = (b.zMin + b.zMax) / 2
-        const topY = PODIUM_HEIGHT + b.tiers[b.tiers.length - 1].top
         return (
           <group key={b.id}>
             {tiersByBuilding[b.id].map((tier, i) => (
@@ -180,29 +177,6 @@ export default function CityGreybox() {
                 receiveShadow
               />
             ))}
-            {b.crown === 'spire' && (
-              <>
-                <mesh
-                  geometry={new THREE.ConeGeometry(2.4, b.height * 0.14, 4)}
-                  material={buildingMaterials[b.id]}
-                  position={[cx, topY + b.height * 0.07, cz]}
-                  rotation={[0, Math.PI / 4, 0]}
-                  castShadow
-                />
-                <mesh
-                  geometry={new THREE.CylinderGeometry(0.06, 0.06, b.height * 0.09, 4)}
-                  material={materials.holoEdge}
-                  position={[cx, topY + b.height * 0.185, cz]}
-                />
-              </>
-            )}
-            {b.crown === 'antenna' && (
-              <mesh
-                geometry={new THREE.CylinderGeometry(0.06, 0.1, b.height * 0.14, 5)}
-                material={materials.pole}
-                position={[cx, topY + b.height * 0.07, cz]}
-              />
-            )}
           </group>
         )
       })}

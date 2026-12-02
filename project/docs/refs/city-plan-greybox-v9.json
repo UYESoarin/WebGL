@@ -66,7 +66,7 @@
       "xMin": -20,
       "xMax": -8,
       "zMin": -8,
-      "zMax": 1,
+      "zMax": 7,
       "height": 40,
       "tiers": [
         {
@@ -84,9 +84,9 @@
     {
       "id": "commercial",
       "xMin": -8,
-      "xMax": 0,
+      "xMax": 7,
       "zMin": -20,
-      "zMax": -9,
+      "zMax": -8,
       "height": 34,
       "tiers": [
         {
