@@ -129,6 +129,17 @@ export const underwaterConfig: SceneConfig = {
       group: '海面',
     },
     {
+      key: 'rippleDensity',
+      label: '波纹密度',
+      type: 'slider',
+      default: 1,
+      min: 0.2,
+      max: 3,
+      step: 0.05,
+      description: '缩放噪声采样频率：越大波纹越细密，越小越舒缓（同时作用于位移与法线）',
+      group: '海面',
+    },
+    {
       key: 'waveSpeed',
       label: '浪速',
       type: 'slider',

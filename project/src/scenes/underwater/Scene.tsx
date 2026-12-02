@@ -72,6 +72,7 @@ export default function UnderwaterScene({
       beamIntensity: num(params.beamIntensity, 0.9),
       waveHeight: num(params.waveHeight, 1.3),
       waveSpeed: num(params.waveSpeed, 1),
+      rippleDensity: num(params.rippleDensity, 1),
       particleCount: num(params.particleCount, 160),
       fishCount: num(params.fishCount, 12),
       fishSpeed: num(params.fishSpeed, 0.8),
@@ -172,6 +173,7 @@ export default function UnderwaterScene({
           intensity={values.beamIntensity}
           waveHeight={values.waveHeight}
           waveSpeed={values.waveSpeed}
+          rippleDensity={values.rippleDensity}
         />
         <Bubbles
           active={active}

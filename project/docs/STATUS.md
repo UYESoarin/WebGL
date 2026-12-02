@@ -199,3 +199,5 @@
 | 2026-12-02 | 本轮 | V1-U 第七轮：深蓝海水、两组流动 fBm 噪声干扰动画（含梯度入法线）、vCrest 归一化修正 | REBUILD_PLAN |
 
 | 2026-12-02 | 本轮 | V1-U 第八轮：天空过渡边界上移、深蓝不透明海面、青绿水体（FogExp2/背景）、双层异向流动噪声波纹 | REBUILD_PLAN |
+
+| 2026-12-02 | 本轮 | V1-U 第九轮：Schlick 菲涅尔与反射模糊强化、双叶太阳高光、新增 rippleDensity 参数、新增 docs/WATER.md | WATER.md |
