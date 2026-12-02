@@ -191,9 +191,9 @@ export default function UnderwaterScene({
         <WaterSurface
           active={active}
           surfaceY={SURFACE_Y}
-          // 海面范围限制在展台区域内（作者尺度 AUTHORED_HALF ≈ 世界 8.5），
-          // 稍微外扩 2% 让边缘淡出落在展台之外，不起硬边。
-          radius={AUTHORED_HALF * 1.02}
+          // 海面范围：展台半宽（作者尺度 AUTHORED_HALF ≈ 世界 8.5）再外扩 35%，
+          // 让水面略微伸出展台、边缘淡出落在背景里；再大就会盖住整个背景。
+          radius={AUTHORED_HALF * 1.35}
           intensity={values.beamIntensity}
           waveHeight={values.waveHeight}
           waveSpeed={values.waveSpeed}
