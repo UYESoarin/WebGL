@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { NOISE_GLSL } from '../../../engine/shaders/noise'
-import { mulberry32 } from '../terrain'
+import { mulberry32, sampleHeight } from '../terrain'
 
 interface CloudVolumesProps {
   /** 云底高度（作者坐标） */
@@ -132,12 +132,15 @@ export default function CloudVolumes({
       const aroundPeak = rand() < 0.7
       const baseX = aroundPeak ? focus[0] : 0
       const baseZ = aroundPeak ? focus[1] : 0
-      const spread = aroundPeak ? radius * 0.18 : radius * 0.26
+      const spread = aroundPeak ? radius * 0.16 : radius * 0.30
       const ang = rand() * Math.PI * 2
       const rr = Math.pow(rand(), 0.6) * spread
       const cx = baseX + Math.cos(ang) * rr
       const cz = baseZ + Math.sin(ang) * rr
-      const cy = (aroundPeak ? baseHeight : baseHeight * 0.78) + rand() * thickness * 2.0
+      // 云「趴」在地形上方：贴地取高度，而不是悬在某个固定平面
+      // （悬空云在俯视时会因透视视差跑到展台外面，读起来就是「偏移」）
+      const groundY = Math.max(0, sampleHeight(cx, cz))
+      const cy = groundY + baseHeight * (aroundPeak ? 1 : 0.55) + rand() * thickness * 1.0
       const perCluster = 4 + Math.floor(rand() * 4)
       for (let i = 0; i < perCluster; i += 1) {
         const a = rand() * Math.PI * 2
@@ -147,13 +150,13 @@ export default function CloudVolumes({
         const aspectY = 0.5 + rand() * 0.2
         // 正方形边界：按「团块横向半宽」留边，避免云伸出展台上空
         const halfW = puffR * aspectX
-        const limit = Math.max(0, radius * 0.72 - halfW)
+        const limit = Math.max(0, radius * 0.62 - halfW)
+        const px = Math.max(-limit, Math.min(limit, cx + Math.cos(a) * clusterR))
+        const pz = Math.max(-limit, Math.min(limit, cz + Math.sin(a) * clusterR))
+        // 贴地：云底至少离地形 groundY + 0.6，避免插进山体
+        const localGround = Math.max(0, sampleHeight(px, pz))
         list.push({
-          center: [
-            Math.max(-limit, Math.min(limit, cx + Math.cos(a) * clusterR)),
-            cy + rand() * 1.1 * thickness,
-            Math.max(-limit, Math.min(limit, cz + Math.sin(a) * clusterR)),
-          ],
+          center: [px, Math.max(localGround + 0.6, cy + rand() * 0.9 * thickness), pz],
           radius: puffR,
           tone: rand(),
           seed: rand() * 13.7,
