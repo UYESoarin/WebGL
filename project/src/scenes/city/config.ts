@@ -13,10 +13,11 @@ import { CITY_HALF } from './roadPlan'
 export const cityConfig: SceneConfig = {
   camera: {
     // 机位放在道路进场的对角一端，沿道路看过去：先看到车、再看到转角与楼群
-    position: [20.5, 11.5, 20.5],
-    target: [3, 1.2, 3],
-    minDistance: 6,
-    maxDistance: 72,
+    // greybox 阶段先定机位：站在道路这一侧、斜看远侧楼群与空中车道
+    position: [24, 14, 26],
+    target: [0, 7, -4],
+    minDistance: 8,
+    maxDistance: 90,
     minPolarAngle: 0.15,
     maxPolarAngle: 1.5,
   },
@@ -30,14 +31,11 @@ export const cityConfig: SceneConfig = {
     cutColor: '#1a2230',
     edgeSegments: 96,
   },
+  // greybox 阶段先把后处理关到最轻：只有淡淡暗角，避免泛光掩盖比例问题
   postfx: {
-    // 城市是四场景里唯一「以 Bloom 为主要语言」的场景：
-    // 阈值抬高到接近 1，只让车灯/招牌/车道线这类过亮元素发光，窗户本体不参与
-    bloom: { intensity: 0.44, luminanceThreshold: 1.0, luminanceSmoothing: 0.3, radius: 0.72 },
-    vignette: 0.3,
-    saturation: 0.08,
-    clearColor: '#03050a',
-    dof: { focusRange: 20, bokehScale: 2.6, targetY: 3 },
+    vignette: 0.18,
+    saturation: 0.04,
+    clearColor: '#05070c',
   },
   params: [
     {

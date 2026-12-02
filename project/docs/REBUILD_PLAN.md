@@ -504,3 +504,22 @@ Node 脚本抽查花簇 1500 个采样点、树篱候选落在田块边界 1.6 �
 删除了旧十字路网相关的 14 个文件（`layout.ts`、`Buildings.tsx`、`BuildingKit.tsx`、`NeonSigns.tsx`、`Skyway.tsx`、`Traffic.tsx`、`WetReflections.tsx`、`Roads.tsx`、`Sidewalks.tsx`、`LightCones.tsx`、`Rain.tsx`、`shaders/*`），城市分包 47.25 → **25.72 kB**（gzip 9.65 kB）。
 
 验收：`npx tsc -b`、`npm run check`（GLSL 28 单元 0 问题）、`npx vite build` 通过；`/scene/city` 与四个新组件模块在 dev 上 200。
+
+## V2-C greybox（用户第三轮判据：先定位置与尺寸）
+
+用户对 V2-C 首版的五点反馈：①地面道路只保留单行道一侧；②空中道路偏移且没有横跨场景；③楼房背面要闭合；④场景规模仍偏大、楼不像未来大厦（不够高且太突出）；⑤先前效果大多丢失。
+处置：**先做灰盒**——把效果全部摘掉，只留位置与尺寸，确认后再逐个接回（首版实现保留在提交 `acdc020`）。
+
+| 项 | greybox 取值 | 理由 |
+| --- | --- | --- |
+| 场景半径 | `CITY_HALF 26 → 20` | 用户两次反馈「规模太大」；缩小后主体在展台里占比更大 |
+| 地面道路 | 单行道，宽 7（占 17.5%），贴 `+z` 边、`z = CITY_HALF−4.2`，长度 38 | 「只保留单行道一侧」；靠相机近，作为画面引导线 |
+| 人行道 | 内侧一条，宽 2.4 | 单行道只做一侧步道，避免两侧对称显得空 |
+| 空中道路 | 宽 4.4、抬高 9.2，从 `(-20,-20)` 上空直跨到 `(+20,+20)` 上空 | 「横跨场景」+ 与地面道路斜交，形成纵深层次 |
+| 楼体 | 三栋**闭合盒体**：`48 / 37 / 30` 高，11×10 / 9.6×9 / 9×11，贴 `-z` 与 `-x` 远侧边 | 背面也建面；楼更高、更瘦，接近未来大厦比例 |
+| 相机 | `[24,14,26]` → `[0,7,-4]`，`minDistance 8 / maxDistance 90` | 站在道路一侧，斜看楼群与空中车道 |
+| 后处理 | 仅保留 `vignette 0.18`，无 Bloom / DOF | 避免泛光掩盖比例问题 |
+| 占位物 | 一辆静态车 + 一架静态飞行器 | 用于核对「车 / 路 / 楼」尺度关系 |
+
+文件：`src/scenes/city/roadPlan.ts`（重写为 greybox 常量与 `createCityBuildings()`）、`src/scenes/city/components/CityGreybox.tsx`（新）、`src/scenes/city/Scene.tsx`（改为灰盒渲染）、`src/scenes/city/config.ts`（机位/后处理/参数）。
+城市分包 25.7 → **3.4 kB**（gzip 1.48 kB），`npm run check` GLSL 20 单元 0 问题。
