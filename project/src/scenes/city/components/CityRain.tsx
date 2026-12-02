@@ -16,8 +16,8 @@ import { CITY_HALF, ROAD_INNER } from '../roadPlan'
 
 const DROP_COUNT_HIGH = 2200
 const DROP_COUNT_LOW = 700
-const SPLASH_COUNT_HIGH = 90
-const SPLASH_COUNT_LOW = 36
+const SPLASH_COUNT_HIGH = 56
+const SPLASH_COUNT_LOW = 22
 
 const RAIN_VERTEX = /* glsl */ `
 attribute vec3 aOrigin;
@@ -60,7 +60,7 @@ varying float vSeed;
 void main() {
   vQuad = position.xy;
   vSeed = aSeed;
-  vec3 world = aSpot + vec3(position.x * 0.55, 0.0, position.y * 0.55);
+  vec3 world = aSpot + vec3(position.x * 0.30, 0.0, position.y * 0.30);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.0);
 }
 `
@@ -76,7 +76,7 @@ void main() {
   float phase = fract(uTime * (0.7 + vSeed * 0.5) + vSeed * 3.7);
   float radius = 0.18 + phase * 0.82;
   float ring = smoothstep(0.10, 0.0, abs(r - radius));
-  float alpha = ring * (1.0 - phase) * uAmount * 0.55;
+  float alpha = ring * (1.0 - phase) * uAmount * 0.30;
   if (alpha < 0.004) discard;
   gl_FragColor = vec4(vec3(0.72, 0.86, 1.0), alpha);
 }
