@@ -127,7 +127,7 @@ float roadPuddle(vec3 world, float wet) {
   float b = roadNoise(q * 0.27 + 11.7);
   float c = roadNoise(q * 0.62 - 5.3);
   float v = a * 0.55 + b * 0.30 + c * 0.15;
-  return smoothstep(0.58 - wet * 0.30, 0.72 - wet * 0.24, v);
+  return smoothstep(0.62 - wet * 0.10, 0.70 - wet * 0.08, v);
 }
 `
 
@@ -143,9 +143,9 @@ float pudMetal = roadPuddle(vRoadWorld, uWetness);
 // 0.92 的金属度会让漫反射几乎归零：环境贴图一暗，积水就变成「看不见的黑斑」。
 // 改成 0.55 —— 保留强镜面（环境/灯光反射）同时留一点漫反射，
 // 并把它提亮成「映着夜空的浅蓝灰」，这样即使反射很弱也能一眼看出水洼。
-metalnessFactor = mix(metalnessFactor, 0.42, pudMetal);
+metalnessFactor = mix(metalnessFactor, 0.80, pudMetal);
 float pudSheen = pow(1.0 - clamp(roadNoise(vRoadWorld.xz * 0.5 + 4.2), 0.0, 1.0), 2.0);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.42, 0.53), pudMetal * (0.26 + 0.20 * pudSheen));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.30, 0.38), pudMetal * (0.35 + 0.25 * pudSheen));
 vec3 neonTint = mix(vec3(0.10, 0.55, 0.95), vec3(1.00, 0.42, 0.55), roadNoise(vRoadWorld.xz * 0.31 + 17.0));
 diffuseColor.rgb = mix(diffuseColor.rgb, neonTint * 0.18, pudMetal * 0.55 * uNeon);
 `
@@ -157,7 +157,7 @@ vec2 rip = vec2(
   roadNoise(vRoadWorld.xz * 3.4 + 7.9)
 ) - 0.5;
 // 水面涟漪：轻微扰动法线，让镜面反射碎成波动的亮斑而不是一块死镜子
-normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.42 * pudNormal);
+normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.9 * pudNormal);
 `
 
 const ROAD_VERTEX_PATCH = /* glsl */ `
@@ -175,8 +175,8 @@ export function createWetRoadMaterial(options: {
 }): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
     color: options.color,
-    roughness: 0.78,
-    metalness: 0.18,
+    roughness: 0.88,
+    metalness: 0.06,
   })
   const uniforms = {
     uWetness: { value: options.wetness },

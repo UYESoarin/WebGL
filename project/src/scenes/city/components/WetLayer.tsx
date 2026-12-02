@@ -49,7 +49,7 @@ const FRAGMENT = /* glsl */ `
     float b = vnoise(q * 0.27 + 11.7);
     float c = vnoise(q * 0.62 - 5.3);
     float v = a * 0.55 + b * 0.30 + c * 0.15;
-    return smoothstep(0.58 - wet * 0.30, 0.72 - wet * 0.24, v);
+    return smoothstep(0.62 - wet * 0.10, 0.70 - wet * 0.08, v);
   }
 
   // 雨滴落水：每格随机中心/相位/速度的扩散环（沿用重构前的写法）
@@ -86,11 +86,11 @@ const FRAGMENT = /* glsl */ `
 
     // 一点点沿街噪声，避免整片亮度完全均匀
     float grain = vnoise(world * vec2(0.9, 1.7));
-    float sheen = water * (0.035 + 0.05 * grain);
+    float sheen = water * (0.02 + 0.03 * grain);
 
     // 涟漪只提亮环本身，不做大面积染色（否则会变成一片土黄色斑块）
     float rings = clamp(r1 * 0.9 + r2 * 0.5, 0.0, 1.0);
-    float ringAlpha = water * rings * 0.16;
+    float ringAlpha = water * rings * 0.22;
 
     vec3 sheenColor = vec3(0.46, 0.66, 0.86);
     vec3 ringColor = vec3(0.72, 0.88, 1.0);
