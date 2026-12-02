@@ -43,8 +43,11 @@ export const BLOCK_EDGE = ROAD_INNER - SIDEWALK_WIDTH
 export const PODIUM_HEIGHT = 0.42
 
 // ── 斑马线 / 交通灯 ────────────────────────────────────────────────────
-/** 斑马线中心 x（横跨 +z 边车行道） */
-export const CROSSWALK_X = 5
+/**
+ * 斑马线中心 x（横跨 +z 边车行道）。
+ * 放在**靠近转角**的一侧：真实路口的斑马线都紧贴交叉口，而不是路中段。
+ */
+export const CROSSWALK_X = 9.4
 /** 斑马线沿车流方向的长度（跨过整条路的人行横道进深） */
 export const CROSSWALK_DEPTH = 2.8
 /** 条纹：宽 0.42、间距 1.12，覆盖 7 宽车道 */
