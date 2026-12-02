@@ -8,7 +8,6 @@ import CityGreybox from './components/CityGreybox'
 import CityTraffic from './components/CityTraffic'
 import RoofDetails from './components/RoofDetails'
 import CityRain from './components/CityRain'
-import WetLayer from './components/WetLayer'
 import CitySkyTrack from './components/CitySkyTrack'
 import SceneProbe from './components/SceneProbe'
 import { CITY_HALF } from './roadPlan'
@@ -87,7 +86,12 @@ export default function CityScene({
         <WetReflection wetness={wetness} quality={quality} />
         */}
         {/* 涟漪/水面微光层 */}
+        {/* 水膜加法层也一并停用（用户 m08800：框中仍有明显分层）。
+            它是一整块平面盖在「车行道 + 人行道」两种不同高度的面上，
+            边缘必然露出一条浮空直边；湿面现在只靠路面材质里的暗水洼 +
+            雨滴溅射，没有额外几何，也就不会出现分层。
         <WetLayer wetness={wetness} intensity={1} />
+        */}
         {/* 一次性立方体捕获：给幕墙与湿路面提供真实环境反射 */}
         <SceneProbe enabled={quality !== 'low'} />
       </group>
