@@ -81,12 +81,12 @@ export default function CityScene({
         <CitySkyTrack speed={trafficSpeed} quality={quality} />
         <CityTraffic speed={trafficSpeed} quality={quality} />
         <RoofDetails neon={neonIntensity} />
+        {/* 水膜层用「编排坐标」建在车行道上，所以要放进缩放的 group 里 */}
+        <WetLayer wetness={wetness} intensity={1} />
         {/* 一次性立方体捕获：给幕墙与湿路面提供真实环境反射 */}
         <SceneProbe enabled={quality !== 'low'} />
       </group>
       {/* 雨在世界坐标里，不跟着展台缩放 */}
-      {/* 车行道上的水膜层：积水遮罩 + 雨滴涟漪（叠在路面材质之上） */}
-      <WetLayer wetness={wetness} intensity={1} />
       <CityRain amount={rainAmount} quality={quality} />
     </group>
   )
