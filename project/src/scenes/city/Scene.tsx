@@ -8,6 +8,7 @@ import CityGreybox from './components/CityGreybox'
 import CityTraffic from './components/CityTraffic'
 import RoofDetails from './components/RoofDetails'
 import CityRain from './components/CityRain'
+import WetLayer from './components/WetLayer'
 import CitySkyTrack from './components/CitySkyTrack'
 import SceneProbe from './components/SceneProbe'
 import { CITY_HALF } from './roadPlan'
@@ -84,6 +85,8 @@ export default function CityScene({
         <SceneProbe enabled={quality !== 'low'} />
       </group>
       {/* 雨在世界坐标里，不跟着展台缩放 */}
+      {/* 车行道上的水膜层：积水遮罩 + 雨滴涟漪（叠在路面材质之上） */}
+      <WetLayer wetness={wetness} intensity={0.85 + neonIntensity * 0.5} />
       <CityRain amount={rainAmount} quality={quality} />
     </group>
   )
