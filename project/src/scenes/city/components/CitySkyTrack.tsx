@@ -170,8 +170,8 @@ function buildRibbon(curve: THREE.CatmullRomCurve3, centers: THREE.Vector3[]): T
   return {
     curve,
     ribbon,
-    edgeLeft: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftEdge), 340, 0.085, 5, false),
-    edgeRight: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightEdge), 340, 0.085, 5, false),
+    edgeLeft: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftEdge), 340, 0.06, 5, false),
+    edgeRight: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightEdge), 340, 0.06, 5, false),
   }
 }
 
@@ -193,8 +193,8 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
         holoMat: new THREE.ShaderMaterial({
           uniforms: {
             uTime: { value: 0 },
-            uOpacity: { value: 0.85 },
-            uColor: { value: new THREE.Color('#7cf0ff') },
+            uOpacity: { value: 0.42 },
+            uColor: { value: new THREE.Color('#5fc8e6') },
           },
           vertexShader: HOLO_VERTEX,
           fragmentShader: HOLO_FRAGMENT,
@@ -204,7 +204,12 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
           side: THREE.DoubleSide,
           toneMapped: false,
         }),
-        edgeMat: new THREE.MeshBasicMaterial({ color: '#bff8ff', toneMapped: false }),
+        edgeMat: new THREE.MeshBasicMaterial({
+          color: '#8fe6f6',
+          toneMapped: false,
+          transparent: true,
+          opacity: 0.55,
+        }),
         trainBodyMat: new THREE.MeshStandardMaterial({
           color: '#dbeaf6',
           roughness: 0.24,
@@ -228,13 +233,15 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
     const u = progress.current
     const p = track.curve.getPointAt(u)
     const tangent = track.curve.getTangentAt(u)
-    // 车体保持水平，只朝向前进方向（同样的「平行于地面」规则）
-    const flatForward = new THREE.Vector3(tangent.x, 0, tangent.z)
-    if (flatForward.lengthSq() < 1e-8) flatForward.set(0, 0, 1)
-    flatForward.normalize()
-    const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), flatForward).normalize()
-    node.position.set(p.x, p.y + 0.92, p.z)
-    node.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, new THREE.Vector3(0, 1, 0), flatForward))
+    // 飞行器贴着轨道：纵向随坡度俯仰（不做侧倾），底面压在桥面上
+    const forward = tangent.clone().normalize()
+    const up = new THREE.Vector3(0, 1, 0)
+    up.addScaledVector(forward, -up.dot(forward))
+    if (up.lengthSq() < 1e-6) up.set(0, 1, 0)
+    up.normalize()
+    const right = new THREE.Vector3().crossVectors(up, forward).normalize()
+    node.position.set(p.x, p.y + 0.72, p.z)
+    node.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, forward))
   })
 
   return (

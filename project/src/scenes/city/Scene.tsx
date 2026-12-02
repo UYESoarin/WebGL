@@ -14,6 +14,8 @@ import { CITY_HALF } from './roadPlan'
 const AUTHORED_HALF = CITY_HALF
 
 const SKY_DARK = '#05070c'
+/** 雾色：比天空亮一档的蓝灰，远景才会「糊」出层次（与夜空同色时雾等于没有） */
+const FOG_COLOR = '#2c5876'
 
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
@@ -36,7 +38,7 @@ export default function CityScene({
   stage,
   onReady,
 }: SceneRuntimeProps) {
-  const fogDensity = num(params.fogDensity, 0.011)
+  const fogDensity = num(params.fogDensity, 0.016)
   const neonIntensity = num(params.neonIntensity, 1.1)
   const wetness = num(params.wetness, 0.85)
   const rainAmount = num(params.rainAmount, 0.3)
@@ -45,7 +47,7 @@ export default function CityScene({
   const k = stageHalf / AUTHORED_HALF
 
   const environment = useMemo(
-    () => ({ background: SKY_DARK, fogExp2: ['#121c2c', fogDensity] as const }),
+    () => ({ background: SKY_DARK, fogExp2: [FOG_COLOR, fogDensity] as const }),
     [fogDensity],
   )
   useSceneEnvironment(environment)
