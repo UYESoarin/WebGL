@@ -91,7 +91,7 @@ export const underwaterConfig: SceneConfig = {
       key: 'causticsIntensity',
       label: '焦散强度',
       type: 'slider',
-      default: 0.34,
+      default: 0.46,
       min: 0,
       max: 1,
       step: 0.02,

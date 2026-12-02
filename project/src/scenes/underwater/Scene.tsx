@@ -209,7 +209,9 @@ export default function UnderwaterScene({
         <GodRays
           enabled={active && godRaysEnabled}
           direction={[9, 20, 7]}
-          intensity={0.55 * values.beamIntensity}
+          // high 档 28 步、medium 16 步：步数越多光柱边缘越干净，也是两档的可见差异
+          steps={quality === 'high' ? 28 : 16}
+          intensity={0.95 * values.beamIntensity}
         />
       </group>
     </group>

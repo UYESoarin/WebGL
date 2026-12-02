@@ -69,9 +69,11 @@ const FRAGMENT = /* glsl */ `
 
     // 屏幕空间条带状抖动：避免整片均匀雾，让光束像「有缝隙的光柱」
     float streak = 0.55 + 0.45 * smoothstep(0.2, 0.8, 0.5 + 0.5 * sin((uv.x * 26.0 + uv.y * 9.0) + uTime * 0.35));
-    // 距光源越远越弱
-    float radial = 1.0 - clamp(length(uv - uSunUv) / 0.95, 0.0, 1.0);
-    radial *= radial;
+    // 距光源越远越弱。注意不能让它归零：水下视角常常「太阳在画面之外」，
+    // 那样整屏都是 0，看起来就像特效没开（high/low 没区别的真因之一）。
+    // 所以保留 0.30 的下限，再由平方项给出方向感。
+    float radial = 1.0 - clamp(length(uv - uSunUv) / 1.15, 0.0, 1.0);
+    radial = mix(0.30, 1.0, radial * radial);
 
     float intensity = accum * streak * radial * uIntensity;
     if (intensity <= 0.0005) discard;
@@ -87,6 +89,8 @@ export interface GodRaysProps {
   direction?: readonly [number, number, number]
   /** 强度 */
   intensity?: number
+  /** 每个像素的采样步数（high 档更多步，光束边缘更干净） */
+  steps?: number
   /** 颜色 */
   color?: string
 }
@@ -95,6 +99,7 @@ export default function GodRays({
   enabled = false,
   direction = [9, 20, 7],
   intensity = 0.55,
+  steps = 24,
   color = '#bfe9ff',
 }: GodRaysProps) {
   const { gl, scene, camera, size } = useThree()
@@ -122,6 +127,10 @@ export default function GodRays({
           uColor: { value: new THREE.Color(color) },
           uTime: { value: 0 },
         },
+        // MARCH_STEPS 是片元里的循环上界：必须用 defines 注入。
+        // 之前漏了它，shader 编译失败、整个光束 pass 静默不渲染，
+        // 表现就是「high 档的丁达尔和 low 一模一样」。
+        defines: { MARCH_STEPS: steps },
         transparent: true,
         depthTest: false,
         depthWrite: false,
@@ -186,7 +195,11 @@ export default function GodRays({
     // 光源方向 → 屏幕坐标（取很远的一点，保证落在视锥内或按方向裁剪）
     const sunWorld = lightDir.clone().multiplyScalar(1000).add(camera.position)
     const sunNdc = sunWorld.project(camera)
-    material.uniforms.uSunUv.value.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5)
+    const clampUv = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+    material.uniforms.uSunUv.value.set(
+      clampUv(sunNdc.x * 0.5 + 0.5, -0.15, 1.15),
+      clampUv(sunNdc.y * 0.5 + 0.5, -0.15, 1.15),
+    )
 
     // 深度 pass：隐藏自身，临时替换材质，渲染到半分辨率 RT，再还原状态
     mesh.visible = false
