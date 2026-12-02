@@ -57,12 +57,14 @@ const FORWARD = new THREE.Vector3(0, 0, 1)
  */
 const FISH_SIZE = 1.5
 /**
- * 波浪模式的推进跨度（作者尺度）。海床边长 SEABED_SIZE=55，半宽 27.5；
- * 取 34（±17）意味着**回绕（生成/销毁）发生在展台内部**，而不是在边界外突然出现。
+ * 波浪模式的推进跨度（作者尺度）。海床边长 SEABED_SIZE=55，半宽 27.5。
+ * 用户 m09517「wave 状态下鱼群没有横跨场景」→ 从 34（±17，只占中间 62%）
+ * 提到 52（±26）：鱼汛从展台一侧扫到另一侧，回绕点仍落在海床边界内 1.5 单位，
+ * 所以是「到边上就掉头」，不会凭空出现。
  */
-const WAVE_SPAN = 34
-/** 波浪模式侧向车道半宽：越窄队形越紧凑，像一条鱼汛队列 */
-const WAVE_LANE_HALF = 3.4
+const WAVE_SPAN = 52
+/** 波浪模式侧向车道半宽：太窄会变成一条线，6.5 才是「一队有宽度的鱼汛」 */
+const WAVE_LANE_HALF = 6.5
 const VARIANT_ORDER: FishVariantId[] = ['slim', 'minnow', 'deep']
 
 /** 时刻 t 时第 i 条鱼的位置（纯函数，便于求导得到朝向） */
@@ -86,9 +88,9 @@ function positionAt(
     return out
   }
 
-  // wave：沿 +X 推进的「鱼汛队列」——侧向车道收窄、高度差压缩，整体抬高；
-  // 回绕点落在 ±WAVE_SPAN/2 = ±17（< 海床半宽 27.5），生成/销毁都在展台内。
-  const travel = seed.phase * WAVE_SPAN + t * speed * 3.4
+  // wave：沿 +X 推进的「鱼汛队列」——横跨整幅场景、侧向有一定宽度。
+  // 回绕点落在 ±WAVE_SPAN/2 = ±26（< 海床半宽 27.5），到边即掉头。
+  const travel = seed.phase * WAVE_SPAN + t * speed * 4.0
   const x = ((travel % WAVE_SPAN) + WAVE_SPAN) % WAVE_SPAN - WAVE_SPAN / 2
   out.set(
     x,

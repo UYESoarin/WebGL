@@ -27,6 +27,7 @@ uniform vec3 uSunColor;
 uniform float uSunIntensity;
 uniform float uHorizonY;
 uniform float uRadius;
+uniform vec2 uDeepFade;
 
 void main() {
   vec3 dir = normalize(vDir);
@@ -34,8 +35,9 @@ void main() {
   // 这样渐变过渡面正好落在水面高度上，水面倒影与背景天空能对上。
   float h = clamp((vWorldY - uHorizonY) / max(uRadius, 1.0), -1.0, 1.0);
   vec3 col = mix(uHorizon, uTop, pow(clamp(h, 0.0, 1.0), uExponent));
-  // 地平线以下略暗：给「大地/深水在下方」一点体积感，避免纯色背景
-  col = mix(uBottom, col, smoothstep(-0.18, 0.02, h));
+  // 深色带（地面/深水）：默认只出现在地平线以下；uDeepFade.y 抬高后
+  // 深色会向上吃掉一部分渐变，用来表达「水很深」或「地面沉下去」。
+  col = mix(uBottom, col, smoothstep(uDeepFade.x, uDeepFade.y, h));
 
   // 太阳盘 + 两级光晕：给画面一个「日光从哪来」的明确线索（也解释了阴影方向）
   float sd = max(dot(dir, normalize(uSunDir)), 0.0);
@@ -62,6 +64,12 @@ interface BackdropProps {
   /** 太阳强度（0 关闭） */
   sunIntensity?: number
   /**
+   * 深色带（`bottom` 色）向地平线以上延伸的范围，归一化高度 [-1, 1]。
+   * 默认 `[-0.18, 0.02]`＝深色只在地平线以下；把 `.y` 抬高会让深色
+   * 向上吃掉一部分渐变（例如水下场景想要「上方也是深水」时传 `[0, 0.26]`）。
+   */
+  deepFade?: readonly [number, number]
+  /**
    * 地平线所在的世界 Y（默认 0）。
    * 有水面/地面的场景应传真实高度，让天空渐变的过渡带与水面对齐。
    */
@@ -85,6 +93,7 @@ export default function Backdrop({
   sunColor = '#fff4dc',
   sunIntensity = 1,
   horizonY = 0,
+  deepFade = [-0.18, 0.02],
 }: BackdropProps) {
   const material = useMemo(
     () =>
@@ -101,13 +110,14 @@ export default function Backdrop({
           uSunIntensity: { value: sunIntensity },
           uHorizonY: { value: horizonY },
           uRadius: { value: radius },
+          uDeepFade: { value: new THREE.Vector2(deepFade[0], deepFade[1]) },
         },
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: false,
         fog: false,
       }),
-    [top, horizon, bottom, exponent, sunDir, sunColor, sunIntensity, horizonY, radius],
+    [top, horizon, bottom, exponent, sunDir, sunColor, sunIntensity, horizonY, radius, deepFade],
   )
 
   return (

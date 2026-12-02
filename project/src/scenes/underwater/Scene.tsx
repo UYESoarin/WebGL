@@ -129,6 +129,10 @@ export default function UnderwaterScene({
         horizon="#d7e9f5"
         bottom="#0b2233"
         exponent={2.4}   // 抬高过渡边界：地平线浅色带向上延伸，天顶蓝只占高空
+        // 深蓝色带向上吃掉一部分渐变（用户：抬高天空盒深蓝色部分）：
+        // 原来深色只在地平线以下 ~8 单位，现在到地平线之上 0.26 归一化高度
+        // （≈110 世界单位）才过渡完，于是画面中上部也压着一层深水。
+        deepFade={[0.0, 0.26]}
         sunDir={[0.39, 0.87, 0.3]}
         sunColor="#fff6e0"
         sunIntensity={1.15}
