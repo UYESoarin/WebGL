@@ -105,12 +105,15 @@ ${CAUSTICS_GLSL}
     // 距离衰减：越远焦散越模糊（真实水下散射会吃掉高频细节），这里直接降低对比度
     float dist = length(cameraPosition - vCausticWorldPos);
     float falloff = 1.0 - smoothstep(14.0, 46.0, dist) * 0.65;
-    diffuseColor.rgb += uCausticColor * caustic * upMask * falloff * uCausticIntensity;
+    // 抗过曝：反照率越亮，能加的亮线越少。直接相加会让近处沙地把高光推到 >1，
+    // 经色调映射后偏橙红（用户说的「贴近相机部分焦散发红」）。
+    float headroom = 1.0 - clamp(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)), 0.0, 0.92);
+    diffuseColor.rgb += uCausticColor * caustic * upMask * falloff * uCausticIntensity * mix(0.35, 1.0, headroom);
   }`,
       )
   }
 
   // 程序缓存键：确保 three 不会把「未打补丁的同材质」与「已打补丁」混用同一 program
-  material.customProgramCacheKey = () => 'view-caustics-v2'
+  material.customProgramCacheKey = () => 'view-caustics-v3'
   material.needsUpdate = true
 }

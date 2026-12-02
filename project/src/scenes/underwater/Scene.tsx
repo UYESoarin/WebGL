@@ -213,7 +213,7 @@ export default function UnderwaterScene({
           steps={quality === 'high' ? 28 : 16}
           // 水面世界高度：光束 pass 用深度重建世界坐标，水面之上直接淡出
           surfaceY={SURFACE_Y * k}
-          intensity={0.95 * values.beamIntensity}
+          intensity={1.15 * values.beamIntensity}
         />
       </group>
     </group>

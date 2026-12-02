@@ -91,13 +91,14 @@ const FRAGMENT = /* glsl */ `
     // 那样整屏都是 0，看起来就像特效没开（high/low 没区别的真因之一）。
     // 所以保留 0.30 的下限，再由平方项给出方向感。
     float radial = 1.0 - clamp(length(uv - uSunUv) / 1.15, 0.0, 1.0);
-    radial = mix(0.30, 1.0, radial * radial);
+    radial = mix(0.40, 1.0, radial * radial);
 
     // 水面裁剪：用到该像素的深度重建世界坐标，水面之上直接淡出。
     // 之前没有这一步，光束会「穿出水面」继续画到天空里（用户截图指出的问题）。
     float dSelf = texture2D(uDepth, uv).x;
     vec3 worldSelf = worldFromDepth(uv, dSelf);
-    float belowSurface = smoothstep(uSurfaceY + 1.2, uSurfaceY - 1.2, worldSelf.y);
+    // 裁剪带放宽到 3 个单位：太窄会在水面上留下一条硬边（用户反馈「生硬」）
+    float belowSurface = smoothstep(uSurfaceY + 0.6, uSurfaceY - 3.0, worldSelf.y);
 
     float intensity = accum * streak * radial * belowSurface * uIntensity;
     if (intensity <= 0.0005) discard;

@@ -45,8 +45,8 @@ export default function Seabed({ active, speed, scale, intensity, size }: Seabed
     const mat = new THREE.MeshStandardMaterial({
       // 沙地本色：参照图里海床是被光打亮的浅色细沙，不是深青石块。
       // 偏暖一点的灰绿，这样焦散的冷白亮线叠上去会有「沙 + 光」的层次。
-      color: '#b6cabd',
-      roughness: 0.82,
+      color: '#a3b8a9',
+      roughness: 0.86,
       metalness: 0.02,
       vertexColors: true,
       normalMap: detail,
