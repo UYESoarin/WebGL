@@ -14,10 +14,11 @@ export const cityConfig: SceneConfig = {
   camera: {
     // 机位放在道路进场的对角一端，沿道路看过去：先看到车、再看到转角与楼群
     // greybox v3：站在街角外侧偏右，斜看 L 形道路转角、宽人行道与远侧高塔群
-    position: [30, 34, 32],
-    target: [0, 22, 0],
+    // 塔改为单一体量 144 高（世界 ≈79），机位与视点随之抬高
+    position: [34, 46, 38],
+    target: [0, 34, 0],
     minDistance: 8,
-    maxDistance: 120,
+    maxDistance: 180,
     minPolarAngle: 0.15,
     maxPolarAngle: 1.5,
   },

@@ -43,19 +43,11 @@
       "xMax": -8,
       "zMin": -20,
       "zMax": -8,
-      "height": 72,
+      "height": 144,
       "tiers": [
         {
           "inset": 0,
-          "top": 26
-        },
-        {
-          "inset": 2,
-          "top": 46
-        },
-        {
-          "inset": 4,
-          "top": 62
+          "top": 144
         }
       ],
       "color": "#2f4f8f",
@@ -71,14 +63,6 @@
       "tiers": [
         {
           "inset": 0,
-          "top": 34
-        },
-        {
-          "inset": 1.5,
-          "top": 46
-        },
-        {
-          "inset": 3,
           "top": 52
         }
       ],
