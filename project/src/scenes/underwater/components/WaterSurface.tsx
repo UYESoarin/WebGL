@@ -79,23 +79,27 @@ void main() {
   offset += gerstner(p, vec2( 0.20,  0.98), 0.07 * h * swell,   4.6, 1.45, t, slope);
   offset += gerstner(p, vec2(-0.97,  0.24), 0.05 * h * ampMod,  3.3, 1.70, t, slope);
 
-  // 噪声干扰动画：两组不同速度/尺度的流动 fbm 直接叠到位移上。
-  // 与 Gerstner 的「周期波」不同，噪声永不自重复，所以波形每一帧都在被改写，
-  // 这正是「波涛持续涌动、浪脊不会像条带一样整齐」的来源。
-  vec2 flowA = vec2(t * 0.085, -t * 0.055);
-  vec2 flowB = vec2(-t * 0.045, t * 0.070);
-  float interA = view_fbm(p * 0.19 + flowA, 3);
-  float interB = view_fbm(p * 0.46 + flowB + vec2(11.7, 5.3), 3);
-  offset.y += (interA - 0.5) * 0.52 * h + (interB - 0.5) * 0.20 * h;
+  // 波纹 = 两层不同方向的流动噪声动画混合（用户要求）。
+  // 第 1 层：西北向慢速大尺度（打散 Gerstner 的周期性波脊）；
+  // 第 2 层：东南向快速中尺度（提供高频闪烁与细碎起伏）。
+  // 两层的方向、速度、频率都不同，混合后没有单一传播方向可循。
+  vec2 dirA = normalize(vec2( 0.82,  0.57));
+  vec2 dirB = normalize(vec2(-0.64,  0.77));
+  vec2 flowA = dirA * t * 0.075;
+  vec2 flowB = dirB * t * 0.130;
+  float layerA = view_fbm(p * 0.18 - flowA, 3);
+  float layerB = view_fbm(p * 0.44 - flowB + vec2(11.7, 5.3), 3);
+  offset.y += (layerA - 0.5) * 0.50 * h + (layerB - 0.5) * 0.22 * h;
 
-  // 干扰场的梯度：用有限差分并入法线，否则位移了但光照不变，看着像贴图
+  // 两层的梯度分别用有限差分求出来并入法线；只位移不进法线的话，
+  // 波形在动、光照不变，看起来像贴图在平移。
   float warpEps = 0.45;
-  float iaX = view_fbm((p + vec2(warpEps, 0.0)) * 0.19 + flowA, 3);
-  float iaZ = view_fbm((p + vec2(0.0, warpEps)) * 0.19 + flowA, 3);
-  float ibX = view_fbm((p + vec2(warpEps, 0.0)) * 0.46 + flowB + vec2(11.7, 5.3), 3);
-  float ibZ = view_fbm((p + vec2(0.0, warpEps)) * 0.46 + flowB + vec2(11.7, 5.3), 3);
-  slope += vec2((iaX - interA) / warpEps, (iaZ - interA) / warpEps) * 0.26 * h;
-  slope += vec2((ibX - interB) / warpEps, (ibZ - interB) / warpEps) * 0.10 * h;
+  float laX = view_fbm((p + vec2(warpEps, 0.0)) * 0.18 - flowA, 3);
+  float laZ = view_fbm((p + vec2(0.0, warpEps)) * 0.18 - flowA, 3);
+  float lbX = view_fbm((p + vec2(warpEps, 0.0)) * 0.44 - flowB + vec2(11.7, 5.3), 3);
+  float lbZ = view_fbm((p + vec2(0.0, warpEps)) * 0.44 - flowB + vec2(11.7, 5.3), 3);
+  slope += vec2((laX - layerA) / warpEps, (laZ - layerA) / warpEps) * 0.26 * h;
+  slope += vec2((lbX - layerB) / warpEps, (lbZ - layerB) / warpEps) * 0.12 * h;
 
   // 细碎涌浪：噪声差分补高频，让海面「起鸡皮」而不是一块镜面
   float eps = 0.4;
@@ -195,9 +199,9 @@ void main() {
     // 水柱厚度：波谷更深、波峰更浅（透出一点海底环境色），并做「深水→浅水」双色
     float trough = 1.0 - smoothstep(0.15, 0.95, vCrest);
     float ripple2 = view_noise(vec2(p.x * 9.0 - uTime * 0.12, p.y * 7.0 + uTime * 0.08));
-    vec3 deepTint = uDeepColor * 1.15;
+    vec3 deepTint = uDeepColor * 1.25;
     // 浅水色也保持蓝色调（原来偏青绿，用户要求「海水颜色调为深蓝」）
-    vec3 shallowTint = mix(uDeepColor, vec3(0.12, 0.38, 0.66), 0.55);
+    vec3 shallowTint = mix(uDeepColor, vec3(0.07, 0.26, 0.55), 0.50);
     vec3 body = mix(deepTint, shallowTint, smoothstep(0.15, 0.95, vCrest) * 0.55 + 0.10 * ripple2);
 
     vec3 col = mix(body, skyRefl, clamp(fres * 0.90 + 0.04, 0.0, 0.75));
@@ -206,7 +210,8 @@ void main() {
     float foam = smoothstep(0.86, 1.0, vCrest) * (0.40 + 0.60 * ripple2);
     col = mix(col, vec3(0.86, 0.94, 1.0), foam * 0.50);
     // 水面本身要「有颜色」：即使俯视也以水色为主，只有掠射才让位给天空反射
-    float alpha = clamp(0.72 + 0.18 * fres + 0.08 * trough + foam * 0.12, 0.0, 0.96) * uIntensity * rimFade;
+    // 「减少透射」：水面基本不透明（0.86 起），只有极掠射角度才略微增亮
+    float alpha = clamp(0.86 + 0.12 * fres + 0.05 * trough + foam * 0.10, 0.0, 0.99) * uIntensity * rimFade;
     gl_FragColor = vec4(col, alpha);
   }
 }
@@ -233,7 +238,7 @@ export default function WaterSurface({
         uWaveHeight: { value: 1.3 },
         uWaveSpeed: { value: 1 },
         uSkyColor: { value: new THREE.Color('#bfe4f2') },
-        uDeepColor: { value: new THREE.Color('#07223f') },
+        uDeepColor: { value: new THREE.Color('#05182f') },
         uSunDir: { value: new THREE.Vector3(0.35, 0.8, 0.25).normalize() },
       },
       vertexShader: VERTEX,

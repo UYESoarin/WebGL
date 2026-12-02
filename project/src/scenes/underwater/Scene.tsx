@@ -20,8 +20,8 @@ import GodRays from './components/GodRays'
 const SURFACE_Y = 14
 
 /** 水体颜色：背景取更深的一档，雾色略亮，形成「越远越亮」的水下错觉 */
-const WATER_DEEP = '#031a2a'
-const WATER_FOG = '#072e44'
+const WATER_DEEP = '#041c22'   // 水体背景：偏青绿的深海
+const WATER_FOG = '#0a3438'    // 体积吸收色（青绿）
 
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
@@ -114,7 +114,7 @@ export default function UnderwaterScene({
         top="#7db4e6"
         horizon="#d7e9f5"
         bottom="#0b2233"
-        exponent={0.75}
+        exponent={2.4}   // 抬高过渡边界：地平线浅色带向上延伸，天顶蓝只占高空
         sunDir={[0.39, 0.87, 0.3]}
         sunColor="#fff6e0"
         sunIntensity={1.15}
