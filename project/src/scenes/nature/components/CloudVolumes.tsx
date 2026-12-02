@@ -121,14 +121,14 @@ export default function CloudVolumes({
     const rand = mulberry32(20240620)
     const list: Puff[] = []
     const budget = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1
-    const clusterCount = Math.round(15 * budget)
+    const clusterCount = Math.round(9 * budget)
     for (let c = 0; c < clusterCount; c += 1) {
       // 云团分两组：**围绕山顶**（更密、更低）与**围绕场景中心**（更散、略高），
       // 两组叠在一起才不会只剩一团孤云，也不会在画面上方留出大片空天。
       const aroundPeak = rand() < 0.62
       const baseX = aroundPeak ? focus[0] : 0
       const baseZ = aroundPeak ? focus[1] : 0
-      const spread = aroundPeak ? radius * 0.55 : radius * 0.88
+      const spread = aroundPeak ? radius * 0.28 : radius * 0.44
       const ang = rand() * Math.PI * 2
       const rr = Math.pow(rand(), 0.6) * spread
       const cx = baseX + Math.cos(ang) * rr
