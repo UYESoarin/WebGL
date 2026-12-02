@@ -62,6 +62,103 @@ for (const file of files) {
 // 只对「确定返回 vec3/vec4」的写法告警：cross/reflect 恒为 vec3；
 // abs/normalize 只有在参数是 vec3(...)/vec4(...) 或已知 vec3 变量时才是 vec3，
 // 否则 normalize(vec2) 本身完全合法（曾因此误报 WaterSurface 的 `vec2 d = normalize(dir)`）。
+
+// 作用域一致性检查：局部变量在同一分支里声明、却在 if/else 的另一支（或块外）使用，
+// 语法解析能过、但 GPU 编译直接失败（整块材质消失）。本项目已发生两次：
+//   - 水下 caustics 的 vCausticWorldNormal（varying 只在顶点声明）
+//   - 水下 WaterSurface 的 ripple2（只在 if (eyeBelow) 里声明，else 分支使用）
+// 这里做一次轻量的花括号作用域扫描：声明所在作用域必须包含每一次使用。
+const GLSL_TYPE_DECL = /\b(?:float|int|uint|bool|vec2|vec3|vec4|ivec2|ivec3|ivec4|mat2|mat3|mat4|sampler2D|samplerCube|struct)\s+(\w+)\s*(?:=|;)/g
+
+function stripGlslComments(code) {
+  return code.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/\/\/[^\n]*/g, '')
+}
+
+function checkLocalScopes(code) {
+  const clean = stripGlslComments(code)
+  const n = clean.length
+  const stackAt = new Array(n)
+  const stack = []
+  let frameId = 0
+  for (let i = 0; i < n; i++) {
+    const ch = clean[i]
+    stackAt[i] = stack.slice()
+    if (ch === '{') {
+      stack.push(++frameId)
+    } else if (ch === '}') {
+      stack.pop()
+    }
+  }
+  // 声明位置
+  const decl = new Map() // name -> { frame, index }
+  GLSL_TYPE_DECL.lastIndex = 0
+  let m
+  while ((m = GLSL_TYPE_DECL.exec(clean))) {
+    const name = m[1]
+    const idx = m.index
+    const frames = stackAt[idx] || []
+    if (frames.length === 0) continue // 全局声明（uniform / 函数内联前）不检查
+    if (!decl.has(name)) decl.set(name, { frame: frames[frames.length - 1], index: idx })
+  }
+  if (decl.size === 0) return []
+  // 全局同名声明（多个函数或不同分支重复声明同名变量）→ 跳过，避免影子变量误报
+  const globalNames = new Set()
+  for (const [name, info] of decl) {
+    if (info.frame === undefined) globalNames.add(name)
+  }
+  const problems = []
+  const identRe = /[A-Za-z_]\w*/g
+  identRe.lastIndex = 0
+  while ((m = identRe.exec(clean))) {
+    const name = m[1]
+    const info = decl.get(name)
+    if (!info) continue
+    if (m.index === info.index) continue // 声明本身
+    const frames = stackAt[m.index] || []
+    if (!frames.includes(info.frame)) {
+      problems.push({ name, index: m.index, declIndex: info.index })
+    }
+  }
+  // 去重（同一变量同一行多次使用只报一次）
+  const seen = new Set()
+  return problems.filter((p) => {
+    const key = `${p.name}:${p.declIndex}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+
+// 未声明 uniform / varying 检查：着色器里用了 uXxx / vXxx，但本翻译单元没有对应声明。
+// 典型事故：给顶点加 `uniform float uFoo;` 却忘了给片元加 → 片元里的 uFoo 变成
+// undeclared identifier，整块材质编译失败（画面里该物体直接消失）。
+function checkUndeclaredUniforms(code) {
+  const clean = stripGlslComments(code)
+  const declared = new Set()
+  const declRe = /\b(?:uniform|varying|attribute)\s+\w+\s+(\w+)/g
+  let m
+  while ((m = declRe.exec(clean))) declared.add(m[1])
+  GLSL_TYPE_DECL.lastIndex = 0
+  while ((m = GLSL_TYPE_DECL.exec(clean))) declared.add(m[1])
+  // 函数名与参数名（避免把 vec3 uFoo 之类的参数误判）
+  const fnRe = /\b\w+\s+(\w+)\s*\(([^)]*)\)\s*\{/g
+  while ((m = fnRe.exec(clean))) {
+    declared.add(m[1])
+    for (const param of m[2].split(',')) {
+      const pm = param.match(/(\w+)\s*$/)
+      if (pm) declared.add(pm[1])
+    }
+  }
+  const problems = []
+  const useRe = /\b([uv][A-Z]\w*)\b/g
+  while ((m = useRe.exec(clean))) {
+    const name = m[1]
+    if (!declared.has(name)) problems.push(name)
+  }
+  return [...new Set(problems)]
+}
+
 const VEC3_SURE = /\b(cross|reflect|refract|faceforward)\s*\(/
 const VEC3_FROM_CTOR = /\b(abs|normalize|max|min|mix|clamp|smoothstep|step)\s*\(\s*vec[34]\s*\(/
 const VEC3_FROM_VEC3_IDENT = /\b(abs|normalize)\s*\(\s*(vNormalW|vWorld|vWorldPos|vCausticWorldPos|position|normal|transformed|instanceMatrix)\s*\)/
@@ -77,6 +174,22 @@ for (const b of blocks) {
     console.log(`✗ 语法 ${label}\n   ${String(err.message).slice(0, 200)}`)
     continue
   }
+  const undeclared = checkUndeclaredUniforms(code)
+  for (const name of undeclared) {
+    failed++
+    console.log(`✗ 未声明 ${label}: ${name} 被使用，但本翻译单元没有 uniform/varying 声明`)
+    console.log('   提示：顶点与片元的 uniform 需要各自声明一次')
+  }
+
+  const scopeProblems = checkLocalScopes(code)
+  for (const p of scopeProblems) {
+    const lineNo = code.slice(0, p.declIndex).split('\n').length
+    const useLine = code.slice(0, p.index).split('\n').length
+    failed++
+    console.log(`✗ 作用域 ${label}: 变量 ${p.name} 声明在第 ${lineNo} 行（块内），却在第 ${useLine} 行（块外/另一分支）被使用`)
+    console.log('   提示：把声明提到 if/else 之前，或在两支里各自声明')
+  }
+
   const lines = code.split('\n')
   lines.forEach((line, i) => {
     const decl = line.match(/\bvec2\s+(\w+)\s*=\s*(.+)$/)

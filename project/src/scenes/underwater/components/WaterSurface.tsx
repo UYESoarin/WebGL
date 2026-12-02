@@ -136,6 +136,7 @@ uniform float uSurfaceY;
 uniform vec3 uSkyColor;
 uniform vec3 uDeepColor;
 uniform vec3 uSunDir;
+uniform float uRippleDensity;
 varying vec2 vUv;
 varying vec3 vWorld;
 varying vec3 vNormalW;
@@ -163,6 +164,8 @@ void main() {
   float ripple = view_noise(vec2(p.x * 4.2 + uTime * 0.06, p.y * 3.1 - uTime * 0.045));
   ripple = ripple * 0.62 + view_noise(vec2(p.x * 8.5 - uTime * 0.09, p.y * 5.6)) * 0.38;
   vec3 n = normalize(vNormalW + vec3((ripple - 0.5) * 0.35, 0.0, (ripple - 0.5) * 0.3));
+  // 高频涟漪场：水上用于反射模糊与泡沫扰动，水下用于 TIR 抖动（必须在 if/else 之前声明）
+  float ripple2 = view_noise(vec2(p.x * 9.0 * uRippleDensity - uTime * 0.12, p.y * 7.0 * uRippleDensity + uTime * 0.08));
 
   // 径向软边：水面在到达展台边缘之前淡出，避免出现矩形硬边
   float rimFade = smoothstep(1.0, 0.52, r);
@@ -173,8 +176,6 @@ void main() {
     // —— 水下仰视：全反射深色顶 + 斯涅尔窗（边界随波法线抖动）+ 临界角窄环
     vec3 v = normalize(cameraPosition - vWorld);
     float ndv = clamp(dot(n, v), 0.0, 1.0);
-    float ripple2 = view_noise(vec2(p.x * 9.0 * uRippleDensity - uTime * 0.12, p.y * 7.0 * uRippleDensity + uTime * 0.08));
-
     // 窗的半径不再固定：由波法线的水平分量推动，波峰经过时窗口会「呼吸」
     float wobble = dot(n.xz, vec2(0.9, 0.55)) * 0.22 + (ripple - 0.5) * 0.05;
     float window = smoothstep(0.62, 0.10, r + wobble);
