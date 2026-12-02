@@ -6,7 +6,6 @@ import StageLight from '../../engine/diorama/StageLight'
 import Backdrop from '../../engine/Backdrop'
 import { SEABED_SIZE, sampleSeabedHeight } from './terrain'
 import Seabed from './components/Seabed'
-import LightShafts from './components/LightShafts'
 import MarineSnow from './components/MarineSnow'
 import FishSchool, { type FishMode } from './components/FishSchool'
 import WaterSurface from './components/WaterSurface'
@@ -173,10 +172,8 @@ export default function UnderwaterScene({
         active={active}
       />
 
-        {/* LightShafts 在缩放 group 内，但着色器里比较的是世界坐标 y，
-            所以这里必须传「世界空间」的水面高度 = SURFACE_Y * k */}
-        <LightShafts active={active} intensity={values.beamIntensity} surfaceY={SURFACE_Y * k} />
-
+        {/* 光柱只保留屏幕空间版本（GodRays）：实体软平面在近景会露出几何硬边，
+            是「光柱生硬/锯齿」的根源，已按方案 B 移除。 */}
         <FishSchool
         key={`${values.fishCount}-${values.fishMode}`}
         active={active}

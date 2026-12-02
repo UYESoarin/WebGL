@@ -195,7 +195,7 @@ void main() {
 
   // 径向软边：水面在到达展台边缘之前淡出，避免出现矩形硬边
   // 圆盘边缘在 r=1；从 0.86 开始淡出，配合 alpha 归零，边界不可见
-  float rimFade = smoothstep(1.0, 0.86, r);
+  float rimFade = smoothstep(0.92, 0.55, r);
 
   bool eyeBelow = cameraPosition.y < uSurfaceY;
 
@@ -224,7 +224,8 @@ void main() {
     col += vec3(0.45, 0.78, 0.95) * smoothstep(0.70, 1.0, vCrest) * 0.07;
 
     col *= mix(0.55, 1.0, rimFade);
-    float alpha = clamp(mix(0.84, 0.93, window) + crit * 0.12, 0.0, 0.96) * rimFade;
+    // 仰视时压低不透明度：接近 0.9 的 alpha 会把天空完全挡住、看起来像一块板
+    float alpha = clamp(mix(0.60, 0.80, window) + crit * 0.10, 0.0, 0.90) * rimFade;
     gl_FragColor = vec4(col, alpha);
   } else {
     // —— 水上俯视：真实水面的读法 = 深水底色 + 菲涅尔天空反射 + 波面高光 + 浪尖白沫。
@@ -293,7 +294,7 @@ export default function WaterSurface({
     // 半径放大到内容范围的 1.4 倍：配合 rimFade，硬边落在画面之外；
     // 128×128 细分：本轮加入最短 3.3 波长的细节波，96 段会把它抹平。
     // 用圆盘而不是方板：方板的四条直边在水下仰视时会露出来（用户反馈「面片显现」）。
-    const geometry = new THREE.CircleGeometry(radius * 2.0, 128).rotateX(-Math.PI / 2)
+    const geometry = new THREE.CircleGeometry(radius * 2.6, 128).rotateX(-Math.PI / 2)
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
