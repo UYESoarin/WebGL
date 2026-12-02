@@ -1,23 +1,23 @@
 /**
- * 城市场景规划层（greybox v8：圆角转弯、三类道路一起加宽、全息路贴边横跨、以路宽为比例基准）。
+ * 城市场景规划层（greybox v9）。
  *
- * 比例基准（**以单行道宽为 1 个「基准单位」**，其它尺寸都按它换算）：
- *   - 车行道 ROAD_WIDTH = 9（两车道 + 余量）
- *   - 人行道 SIDEWALK_WIDTH = 4（≈ 0.44 路宽，现实约 3.5m）
- *   - 全息空中道路 HOLO_WIDTH = 5.6（≈ 0.62 路宽）
- *   - 路灯 LAMP_HEIGHT = 11（≈ 1.2 路宽；现实灯杆 8–12m）
- *   - 交通灯 TRAFFIC_LIGHT_HEIGHT = 7.4（≈ 0.82 路宽；现实 5–7m）
+ * 用户判据（v9）：缩小建筑群占地；修地面丢失；空中道路抬高；科技楼（深蓝）分层成阶梯塔；整体高度翻倍。
  *
- * 结构（作者坐标，`CITY_HALF = 20`，x 向右、z 朝相机）：
+ * 比例基准（**以单行道宽为 1 个基准单位**）：
+ *   - 车行道 ROAD_WIDTH = 9，人行道 SIDEWALK_WIDTH = 4，全息路 HOLO_WIDTH = 5.6
+ *   - 路灯 LAMP_HEIGHT = 11（1.22 路宽），交通灯 TRAFFIC_LIGHT_HEIGHT = 7.4（0.82 路宽）
  *
- *   ┌──────── 街区（建筑铺满 = 边界墙）────────┐
- *   │ 塔（大，最高）  │ 办公楼（高于商业楼）      │
- *   │                 │ 商业楼（拉长，切角对转角） │
- *   ├── 圆角人行道 4 ──────────────────────────┤
- *   │  圆角车行道 9（L 形，转角为圆弧）          │
- *   └──────────────────────────────────────────┘
+ * 平面结构（作者坐标，x 右、z 朝相机，CITY_HALF = 20）：
+ *
+ *   ┌ 建筑群（L 形贴两侧远边）──┬─ 广场（留白） ┐
+ *   │ 塔 12×12（3 段阶梯）      │              │
+ *   │ 办公 12×8（深绿）         │ 8×8 空地      │
+ *   ├───────── 商业楼 8×12（浅绿，切角）────────┤
+ *   │ 人行道 4（圆角）                          │
+ *   │ 车行道 9（圆角 L 形）                     │
+ *   └───────────────────────────────────────────┘
+ *   全息空中道路贴 +x 边、沿 z 通长
  */
-
 import * as THREE from 'three'
 
 export const CITY_HALF = 20
@@ -29,15 +29,15 @@ export const ROAD_CENTER = CITY_HALF - ROAD_WIDTH / 2 // 15.5
 
 // ── 人行道 / 台基 ──────────────────────────────────────────────────────
 export const SIDEWALK_WIDTH = 4
+/** 街区边界（人行道内缘）：x, z ∈ [-CITY_HALF, BLOCK_EDGE] */
 export const BLOCK_EDGE = ROAD_INNER - SIDEWALK_WIDTH // 7
+export const BLOCK_SIZE = BLOCK_EDGE + CITY_HALF // 20
 export const PODIUM_HEIGHT = 0.42
 
-// ── 圆角（转弯半径）─────────────────────────────────────────────────────
-/** 车道内缘圆角半径（圆心在 BLOCK_EDGE 外侧一格） */
+// ── 圆角 ───────────────────────────────────────────────────────────────
 export const ROAD_CORNER_RADIUS = 6
-/** 车道外缘圆角半径 */
 export const ROAD_OUTER_RADIUS = 6
-/** 人行道内缘圆角半径 = 车道内缘半径 − 人行道宽 */
+/** 人行道内缘与车道内缘同心：半径 = 车道内缘半径 − 人行道宽 */
 export const SIDEWALK_CORNER_RADIUS = ROAD_CORNER_RADIUS - SIDEWALK_WIDTH
 
 // ── 斑马线 / 交通灯 ────────────────────────────────────────────────────
@@ -46,10 +46,10 @@ export const CROSSWALK_DEPTH = 2.8
 export const CROSSWALK_STRIPES = 7
 export const CROSSWALK_STRIPE_WIDTH = 0.5
 
-// ── 全息空中道路：贴着展台边缘、沿 z 横跨整个场景 ───────────────────────
+// ── 全息空中道路（贴 +x 边、通长；v9 抬高） ─────────────────────────────
 export const HOLO_WIDTH = 5.6
-export const HOLO_HEIGHT = 9.2
-export const HOLO_X = CITY_HALF - HOLO_WIDTH / 2 - 0.2 // 17.0：贴 +x 边缘
+export const HOLO_HEIGHT = 14
+export const HOLO_X = CITY_HALF - HOLO_WIDTH / 2 - 0.2
 export const HOLO_Z_FROM = -CITY_HALF
 export const HOLO_Z_TO = CITY_HALF
 
@@ -59,54 +59,73 @@ export const LAMP_HEAD = 0.42
 export const TRAFFIC_LIGHT_HEIGHT = 7.4
 export const TRAFFIC_LIGHT_HEAD = 1.15
 
-// ── 建筑（三栋，铺满街区、无缝隙、贴边；塔最大最高） ────────────────────
+// ── 建筑 ───────────────────────────────────────────────────────────────
+export interface CityTier {
+  /** 相对上一段每边内缩多少 */
+  inset: number
+  /** 本段顶部高度（绝对高度） */
+  top: number
+}
+
 export interface CityBuildingSpec {
   id: 'tower' | 'commercial' | 'office'
   xMin: number
   xMax: number
   zMin: number
   zMax: number
+  /** 最高点（含塔尖） */
   height: number
-  crown?: 'spire' | 'chamfer' | 'antenna'
+  /** 阶梯段（从底到顶）；缺省视为单段 */
+  tiers: readonly CityTier[]
+  crown?: 'spire' | 'antenna' | 'chamfer'
   chamfer?: number
   color: string
 }
 
 const X0 = -CITY_HALF
 const Z0 = -CITY_HALF
-const TOWER_EDGE = -4
 
 export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
-  // 塔：扩大到 16×16（街区最大占地），最高
+  // 科技楼（深蓝）：12×12 底，三段阶梯收进，塔尖到 72
   {
     id: 'tower',
     xMin: X0,
-    xMax: TOWER_EDGE,
+    xMax: X0 + 12,
     zMin: Z0,
-    zMax: TOWER_EDGE,
-    height: 36,
+    zMax: Z0 + 12,
+    height: 72,
+    tiers: [
+      { inset: 0, top: 26 },
+      { inset: 2, top: 46 },
+      { inset: 4, top: 62 },
+    ],
     crown: 'spire',
     color: '#2f4f8f',
   },
-  // 办公楼：深绿，20 高（高于商业楼）
+  // 办公楼（深绿）：12×9 贴 -x 边，两段，40 高
   {
     id: 'office',
     xMin: X0,
-    xMax: TOWER_EDGE,
-    zMin: TOWER_EDGE,
-    zMax: BLOCK_EDGE,
-    height: 20,
+    xMax: X0 + 12,
+    zMin: Z0 + 12,
+    zMax: Z0 + 21,
+    height: 40,
+    tiers: [
+      { inset: 0, top: 28 },
+      { inset: 1.5, top: 36 },
+    ],
     crown: 'antenna',
     color: '#2f7d52',
   },
-  // 商业楼：拉长的沿街长条，切角对道路转角
+  // 商业楼（浅绿）：8×11 贴 -z 边，单段 34 高，切角正对道路转角
   {
     id: 'commercial',
-    xMin: TOWER_EDGE,
-    xMax: BLOCK_EDGE,
+    xMin: X0 + 12,
+    xMax: X0 + 20,
     zMin: Z0,
-    zMax: BLOCK_EDGE,
-    height: 17,
+    zMax: Z0 + 11,
+    height: 34,
+    tiers: [{ inset: 0, top: 34 }],
     crown: 'chamfer',
     chamfer: 3.6,
     color: '#9ccf45',
@@ -118,7 +137,7 @@ export interface CityLamp {
   z: number
 }
 
-/** 路灯：+z 直路两盏，转角之后 +x 直路一盏 */
+/** 路灯：+z 直路两盏，转角之后 +x 直路一盏（都在人行道带内） */
 export function createLampPositions(): CityLamp[] {
   const inset = 1.3
   return [
@@ -141,7 +160,7 @@ export function roadEnd(): { x: number; z: number } {
   return { x: -CITY_HALF - 3, z: ROAD_CENTER }
 }
 
-/** 全息车道两端：沿 z、贴 +x 边缘横跨整个场景 */
+/** 全息车道两端 */
 export function holoStart(): [number, number, number] {
   return [HOLO_X, HOLO_HEIGHT, HOLO_Z_FROM]
 }
@@ -150,11 +169,6 @@ export function holoEnd(): [number, number, number] {
 }
 
 // ── 由规划参数生成的 2D 轮廓（Shape 与俯视自检共用同一份实现） ──────────────
-/**
- * 圆角 L 形车行道轮廓。
- * 内缘：沿 z=ROAD_INNER 到圆角起点 → 半径 ROAD_CORNER_RADIUS 的 90° 圆弧 → 沿 x=ROAD_INNER 向下。
- * 外缘：沿 x=CITY_HALF 向上到圆角起点 → 半径 ROAD_OUTER_RADIUS 的 90° 圆弧 → 沿 z=CITY_HALF 向左。
- */
 export function buildRoadShape(): THREE.Shape {
   const inner = ROAD_INNER
   const outer = CITY_HALF
@@ -173,7 +187,10 @@ export function buildRoadShape(): THREE.Shape {
   return s
 }
 
-/** 圆角 L 形人行道轮廓（与车道内缘同一个圆心，宽度 SIDEWALK_WIDTH） */
+/**
+ * 圆角人行道：夹在「街区边界」与「车道内缘」之间，宽度恰好 SIDEWALK_WIDTH。
+ * 内缘圆弧与车道内缘**同心**（半径 R − SIDEWALK_WIDTH），所以转角是平滑的圆环带。
+ */
 export function buildSidewalkShape(): THREE.Shape {
   const inner = ROAD_INNER
   const sw = BLOCK_EDGE
@@ -191,11 +208,27 @@ export function buildSidewalkShape(): THREE.Shape {
   return s
 }
 
-/** Shape → 水平地面几何（法线朝 +Y） */
+/**
+ * Shape → 水平地面几何。
+ *
+ * 关键（v9 修复「地面丢失」）：`rotateX(π/2)` 让法线朝 -Y，`scale(1,-1,1)` 把法线翻回 +Y
+ * 但**不翻转三角形绕序**，正面会被背面剔除掉。这里显式反转索引绕序，法线与绕序才一致。
+ */
 export function flatShapeToGeometry(shape: THREE.Shape): THREE.BufferGeometry {
   const geometry = new THREE.ShapeGeometry(shape, 48)
   geometry.rotateX(Math.PI / 2)
   geometry.scale(1, -1, 1)
+  const index = geometry.getIndex()
+  if (index) {
+    const array = index.array as unknown as number[]
+    for (let i = 0; i < array.length; i += 3) {
+      const tmp = array[i]
+      array[i] = array[i + 2]
+      array[i + 2] = tmp
+    }
+    index.needsUpdate = true
+  }
+  geometry.computeVertexNormals()
   return geometry
 }
 
