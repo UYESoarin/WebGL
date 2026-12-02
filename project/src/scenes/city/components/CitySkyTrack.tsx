@@ -24,9 +24,13 @@ const SPIRAL_CZ = (X0 + BLOCK_EDGE) / 2
 const RUNWAY_Y = HOLO_HEIGHT + 0.2
 const DEPART_Z = SPIRAL_CZ
 const SPIRAL_R_FROM = HOLO_X - SPIRAL_CX
-const SPIRAL_R_TO = 22.6
-const SPIRAL_Y_TO = 100
-const SPIRAL_TURNS = 1.5
+/** 第一段（塔脚到塔顶）的收拢终点半径：内缘 4 半宽后仍>街区远角 17.68 */
+const SPIRAL_R_LOWER = 22.8
+/** 塔顶以上继续向内收拢的终点半径：绕着塔顶盘成一个小圈 */
+const SPIRAL_R_TOP = 7
+const TOWER_TOP = 96
+const SPIRAL_Y_TO = 104
+const SPIRAL_TURNS = 2
 
 const DECK_HALF_WIDTH = HOLO_WIDTH / 2
 const SAMPLES = 560
@@ -94,13 +98,26 @@ function buildPath(): { curve: THREE.CatmullRomCurve3; centers: THREE.Vector3[] 
   }
 
   // ② 螺旋段：平行于地面，只沿着路径爬升
+  //    前段（≤ 塔顶）半径保持 23.05→22.4，保证 8 宽桥面不压到街区远角；
+  //    塔顶以上再向内收拢到 R=7，绕塔顶盘成一个小圈（「收拢顶部螺旋线」）。
   const sweep = Math.PI * 2 * SPIRAL_TURNS
-  for (let i = 1; i <= 1400; i += 1) {
-    const t = i / 1400
+  const tTower = 1.25 / SPIRAL_TURNS
+  for (let i = 1; i <= 1800; i += 1) {
+    const t = i / 1800
     const theta = sweep * t
-    const r = SPIRAL_R_FROM + (SPIRAL_R_TO - SPIRAL_R_FROM) * t
-    const eased = t * t * (3 - 2 * t)
-    const y = RUNWAY_Y + (SPIRAL_Y_TO - RUNWAY_Y) * eased
+    let r: number
+    let y: number
+    if (t <= tTower) {
+      const k = t / tTower
+      const eased = k * k * (3 - 2 * k)
+      r = SPIRAL_R_FROM + (SPIRAL_R_LOWER - SPIRAL_R_FROM) * eased
+      y = RUNWAY_Y + (TOWER_TOP - RUNWAY_Y) * eased
+    } else {
+      const k = (t - tTower) / (1 - tTower)
+      const eased = k * k * (3 - 2 * k)
+      r = SPIRAL_R_LOWER + (SPIRAL_R_TOP - SPIRAL_R_LOWER) * eased
+      y = TOWER_TOP + (SPIRAL_Y_TO - TOWER_TOP) * eased
+    }
     cores.push(new THREE.Vector3(SPIRAL_CX + Math.cos(theta) * r, y, SPIRAL_CZ + Math.sin(theta) * r))
   }
 
