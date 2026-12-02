@@ -79,6 +79,24 @@ void main() {
   offset += gerstner(p, vec2( 0.20,  0.98), 0.07 * h * swell,   4.6, 1.45, t, slope);
   offset += gerstner(p, vec2(-0.97,  0.24), 0.05 * h * ampMod,  3.3, 1.70, t, slope);
 
+  // 噪声干扰动画：两组不同速度/尺度的流动 fbm 直接叠到位移上。
+  // 与 Gerstner 的「周期波」不同，噪声永不自重复，所以波形每一帧都在被改写，
+  // 这正是「波涛持续涌动、浪脊不会像条带一样整齐」的来源。
+  vec2 flowA = vec2(t * 0.085, -t * 0.055);
+  vec2 flowB = vec2(-t * 0.045, t * 0.070);
+  float interA = view_fbm(p * 0.19 + flowA, 3);
+  float interB = view_fbm(p * 0.46 + flowB + vec2(11.7, 5.3), 3);
+  offset.y += (interA - 0.5) * 0.52 * h + (interB - 0.5) * 0.20 * h;
+
+  // 干扰场的梯度：用有限差分并入法线，否则位移了但光照不变，看着像贴图
+  float warpEps = 0.45;
+  float iaX = view_fbm((p + vec2(warpEps, 0.0)) * 0.19 + flowA, 3);
+  float iaZ = view_fbm((p + vec2(0.0, warpEps)) * 0.19 + flowA, 3);
+  float ibX = view_fbm((p + vec2(warpEps, 0.0)) * 0.46 + flowB + vec2(11.7, 5.3), 3);
+  float ibZ = view_fbm((p + vec2(0.0, warpEps)) * 0.46 + flowB + vec2(11.7, 5.3), 3);
+  slope += vec2((iaX - interA) / warpEps, (iaZ - interA) / warpEps) * 0.26 * h;
+  slope += vec2((ibX - interB) / warpEps, (ibZ - interB) / warpEps) * 0.10 * h;
+
   // 细碎涌浪：噪声差分补高频，让海面「起鸡皮」而不是一块镜面
   float eps = 0.4;
   float n0 = view_noise(p * 0.55 + vec2(t * 0.06, -t * 0.04));
@@ -93,7 +111,8 @@ void main() {
   vNormalW = normalize(vec3(-slope.x, 1.0, -slope.y));
 
   // 波峰强度（0..1）：给泡沫与高光用
-  vCrest = smoothstep(0.20, 1.0, offset.y / max(0.12 * h, 0.02));
+  // 加了噪声位移后总起伏变大，归一化分母同步放大，否则整片海面都会判成「浪尖」而铺满白沫
+  vCrest = smoothstep(0.30, 1.0, offset.y / max(0.34 * h, 0.02));
 
   vec4 world = modelMatrix * vec4(displaced, 1.0);
   vWorld = world.xyz;
@@ -177,7 +196,8 @@ void main() {
     float trough = 1.0 - smoothstep(0.15, 0.95, vCrest);
     float ripple2 = view_noise(vec2(p.x * 9.0 - uTime * 0.12, p.y * 7.0 + uTime * 0.08));
     vec3 deepTint = uDeepColor * 1.15;
-    vec3 shallowTint = mix(uDeepColor, vec3(0.16, 0.55, 0.62), 0.45);
+    // 浅水色也保持蓝色调（原来偏青绿，用户要求「海水颜色调为深蓝」）
+    vec3 shallowTint = mix(uDeepColor, vec3(0.12, 0.38, 0.66), 0.55);
     vec3 body = mix(deepTint, shallowTint, smoothstep(0.15, 0.95, vCrest) * 0.55 + 0.10 * ripple2);
 
     vec3 col = mix(body, skyRefl, clamp(fres * 0.90 + 0.04, 0.0, 0.75));
@@ -213,7 +233,7 @@ export default function WaterSurface({
         uWaveHeight: { value: 1.3 },
         uWaveSpeed: { value: 1 },
         uSkyColor: { value: new THREE.Color('#bfe4f2') },
-        uDeepColor: { value: new THREE.Color('#052a3c') },
+        uDeepColor: { value: new THREE.Color('#07223f') },
         uSunDir: { value: new THREE.Vector3(0.35, 0.8, 0.25).normalize() },
       },
       vertexShader: VERTEX,
