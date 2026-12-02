@@ -7,8 +7,9 @@ import {
   distributeFishCount,
   type FishVariantId,
 } from '../assets/placeholderFish'
+import { FishFlock } from '../fishSchooling'
 
-export type FishMode = 'boids' | 'orbit' | 'wave'
+export type FishMode = 'school' | 'orbit' | 'wave'
 
 interface FishSchoolProps {
   active: boolean
@@ -111,13 +112,33 @@ export default function FishSchool({ active, count, speed, mode }: FishSchoolPro
   )
   const fishTimeRef = useRef<{ value: number } | null>(null)
 
+  // Boids 模式的状态：位置/速度在 FishFlock 里，上一帧朝向放在这里
+  // （FishFlock 内部会在 step 里覆盖方向缓存，所以转弯检测用独立的数组）。
+  const flockRef = useRef<FishFlock | null>(null)
+  const lastDirectionRef = useRef(new Float32Array(Math.max(count, 1) * 3))
+
+  useEffect(() => {
+    let seedState = 0x9e3779b9
+    const random = () => {
+      // 简单 LCG：只要可重复即可（同一 count 下每次进入是同一群鱼）
+      seedState = (seedState * 1664525 + 1013904223) >>> 0
+      return seedState / 4294967296
+    }
+    flockRef.current = new FishFlock(Math.max(count, 1), random)
+    lastDirectionRef.current = new Float32Array(Math.max(count, 1) * 3)
+  }, [count])
+
   const distribution = useMemo(() => distributeFishCount(count), [count])
 
   const material = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      roughness: 0.42,
-      metalness: 0.12,
+      // 参照图里的鱼是「银白、发亮」的：高金属度只有一点点，主要靠低粗糙度
+      // 让水面上方的天光在背脊上拉出高光；再加一点自发光避免背光面糊成深灰。
+      color: '#eef6fb',
+      roughness: 0.3,
+      metalness: 0.28,
+      emissive: new THREE.Color('#8fc6dd'),
+      emissiveIntensity: 0.18,
       side: THREE.DoubleSide,
       flatShading: true,
     })
@@ -238,28 +259,64 @@ export default function FishSchool({ active, count, speed, mode }: FishSchoolPro
     [],
   )
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     if (!active || count === 0) return
     const t = state.clock.elapsedTime
     if (fishTimeRef.current) fishTimeRef.current.value = t
 
     const counters = { slim: 0, minnow: 0, deep: 0 } as Record<FishVariantId, number>
 
+    // Boids 模式：先推进模拟，再按速度取向
+    const flock = flockRef.current
+    if (mode === 'school' && flock) {
+      // 巡游点：一个缓慢移动的椭圆，鱼群跟着它在展台里绕
+      const cruise = t * 0.11 * Math.max(speed, 0.2)
+      const target = {
+        x: Math.cos(cruise) * 7.6,
+        y: 4.6 + Math.sin(t * 0.23) * 1.15,
+        z: Math.sin(cruise) * 6.2,
+      }
+      flock.step(Math.min(delta, 0.05), target, t, speed, {
+        radius: 17.5,
+        floor: 1.9,
+        ceiling: 9.2,
+      })
+    }
+
     for (let i = 0; i < count; i += 1) {
       const data = instanceData[i]
       const seed = seeds[i]
-      positionAt(seed, t, speed, mode, tmp.a)
-      positionAt(seed, t + 0.08, speed, mode, tmp.b)
-      tmp.dir.copy(tmp.b).sub(tmp.a).normalize()
-      tmp.quat.setFromUnitVectors(FORWARD, tmp.dir)
+      let turn: number
 
-      // 转弯侧倾：比较两个时刻的方向，绕前向轴滚一点，转弯时更像鱼而不是贴片
-      positionAt(seed, t + 0.35, speed, mode, tmp.c)
-      tmp.dir2.copy(tmp.c).sub(tmp.b).normalize()
-      const turn = Math.atan2(
-        tmp.dir.x * tmp.dir2.z - tmp.dir.z * tmp.dir2.x,
-        tmp.dir.x * tmp.dir2.x + tmp.dir.z * tmp.dir2.z,
-      )
+      if (mode === 'school' && flock) {
+        const i3 = i * 3
+        tmp.a.set(flock.positions[i3], flock.positions[i3 + 1], flock.positions[i3 + 2])
+        tmp.dir.set(flock.velocities[i3], flock.velocities[i3 + 1], flock.velocities[i3 + 2]).normalize()
+        // 与上一帧朝向的夹角 → 侧倾角（不用模拟内部的 previousDirections，避免被覆盖）
+        const last = lastDirectionRef.current
+        turn = Math.atan2(
+          last[i3] * tmp.dir.z - last[i3 + 2] * tmp.dir.x,
+          last[i3] * tmp.dir.x + last[i3 + 2] * tmp.dir.z,
+        )
+        last[i3] = tmp.dir.x
+        last[i3 + 1] = tmp.dir.y
+        last[i3 + 2] = tmp.dir.z
+      } else {
+        positionAt(seed, t, speed, mode, tmp.a)
+        positionAt(seed, t + 0.08, speed, mode, tmp.b)
+        tmp.dir.copy(tmp.b).sub(tmp.a).normalize()
+
+        // 转弯侧倾：比较两个时刻的方向，绕前向轴滚一点，转弯时更像鱼而不是贴片
+        positionAt(seed, t + 0.35, speed, mode, tmp.c)
+        tmp.dir2.copy(tmp.c).sub(tmp.b).normalize()
+        turn = Math.atan2(
+          tmp.dir.x * tmp.dir2.z - tmp.dir.z * tmp.dir2.x,
+          tmp.dir.x * tmp.dir2.x + tmp.dir.z * tmp.dir2.z,
+        )
+      }
+
+      // 鱼体朝速度方向；再绕前向轴滚一个侧倾角
+      tmp.quat.setFromUnitVectors(FORWARD, tmp.dir)
       const rollAngle = THREE.MathUtils.clamp(-turn * 2.2, -0.5, 0.5)
       tmp.roll.setFromAxisAngle(FORWARD, rollAngle)
       tmp.quat.multiply(tmp.roll)

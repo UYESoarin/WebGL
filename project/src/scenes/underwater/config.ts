@@ -42,24 +42,27 @@ export const underwaterConfig: SceneConfig = {
       key: 'fishMode',
       label: '鱼群模式',
       type: 'select',
-      default: 'orbit',
+      default: 'school',
       options: [
+        { value: 'school', label: 'Boids 聚集（默认）' },
         { value: 'orbit', label: 'Orbit 环绕' },
         { value: 'wave', label: 'Wave 波浪' },
       ],
-      description: 'Orbit=绕礁体环形巡游；Wave=沿 X 推进的鱼汛队列（回绕点在海床内，队形紧凑、整体抬高）',
+      description:
+        'Boids=分离/对齐/聚合三条规则 + 缓慢移动的巡游点，形成一团会转向的鱼群；Orbit=绕礁体环形巡游；Wave=沿 X 推进的鱼汛队列',
       group: '鱼群',
     },
     {
       key: 'fishCount',
       label: '鱼群数量',
       type: 'slider',
-      default: 12,
+      default: 44,
       min: 0,
-      max: 40,
+      max: 90,
       step: 1,
       unit: ' 条',
-      description: 'InstancedMesh 实例数；单条鱼约占场景宽度 1/8，12 条已能铺满视野',
+      description:
+        'InstancedMesh 实例数；Boids 模式下 40 条以上才看得出「一团会转向的鱼群」，90 条仍是 3 个 draw call',
       group: '鱼群',
     },
     {
