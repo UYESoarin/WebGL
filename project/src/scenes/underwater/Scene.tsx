@@ -211,6 +211,8 @@ export default function UnderwaterScene({
           direction={[9, 20, 7]}
           // high 档 28 步、medium 16 步：步数越多光柱边缘越干净，也是两档的可见差异
           steps={quality === 'high' ? 28 : 16}
+          // 水面世界高度：光束 pass 用深度重建世界坐标，水面之上直接淡出
+          surfaceY={SURFACE_Y * k}
           intensity={0.95 * values.beamIntensity}
         />
       </group>
