@@ -10,6 +10,7 @@ import SkyDome from './components/SkyDome'
 import CloudSea from './components/CloudSea'
 import CloudPuffs from './components/CloudPuffs'
 import Shrubs from './components/Shrubs'
+import MeadowFlora from './components/MeadowFlora'
 import Water from './components/Water'
 import Rocks from './components/Rocks'
 import GrassField from './components/GrassField'
@@ -216,6 +217,7 @@ export default function NatureScene({
         />
 
         <Shrubs density={vegetationDensity} />
+        <MeadowFlora quality={quality} />
 
         <Trees
           active={active}

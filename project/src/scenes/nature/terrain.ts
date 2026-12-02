@@ -409,8 +409,28 @@ export function isMountainSide(x: number, z: number): boolean {
 // ---------------------------------------------------------------------------
 
 /** 平原农田：格网量化的台阶高度（强化人工/农业感） */
-const FARM_CELL = 7.5
+export const FARM_CELL = 7.5
 const FARM_STEP = 0.34
+
+/**
+ * 农田遮罩（0=草甸，1=田块）：与顶点色里用的是同一套公式，
+ * 供植被/小道具分布复用，保证「花不长在田里、树篱长在田埂上」。
+ */
+export function farmMaskAt(x: number, z: number): number {
+  const cx = Math.floor(x / FARM_CELL)
+  const cz = Math.floor(z / FARM_CELL)
+  const cellRand = hash2(cx * 3.1 + 11.3, cz * 2.7 + 4.9)
+  return smoothstep(0.25, 0.75, cellRand)
+}
+
+/** 到最近田块边界的距离（0 = 正在田埂上） */
+export function farmEdgeDistance(x: number, z: number): number {
+  const fx = x / FARM_CELL
+  const fz = z / FARM_CELL
+  const ex = Math.min(Math.abs(fx % 1), 1 - Math.abs(fx % 1)) * FARM_CELL
+  const ez = Math.min(Math.abs(fz % 1), 1 - Math.abs(fz % 1)) * FARM_CELL
+  return Math.min(ex, ez)
+}
 
 function plainHeight(x: number, z: number, t: number): number {
   // 冲积平原：低频起伏 + 冲积扇（沿 t 轻微抬升，靠近山口略高）
@@ -514,6 +534,8 @@ const C_ROCK: readonly [number, number, number] = [0.44, 0.4, 0.35]
 const C_ROCK_DARK: readonly [number, number, number] = [0.3, 0.28, 0.26]
 const C_SNOW: readonly [number, number, number] = [0.92, 0.94, 0.96]
 const C_SAND: readonly [number, number, number] = [0.78, 0.72, 0.56]
+const C_FOREST_FLOOR: readonly [number, number, number] = [0.14, 0.24, 0.15]
+const C_SCREE: readonly [number, number, number] = [0.52, 0.49, 0.44]
 
 interface TerrainOptions {
   /** 边长（作者尺度） */
@@ -590,24 +612,29 @@ export function createNatureTerrain(options: TerrainOptions = {}): THREE.BufferG
       let b: number
 
       if (mountainW > 0.45) {
-        // 山地：岩石 / 碎石 / 雪线，草只长在低缓处
+        // 山地：针叶林下层 / 碎石 / 裸岩 / 雪线，按坡度与高度「成块」分布。
+        // 这里刻意不用大范围平滑混合：真实山坡是「林子—碎石坡—裸岩—雪」四块硬边界，
+        // 灰度被连续插值才是之前看起来像「渐变路」的原因。
         const hNorm = clamp01((y - 2) / 30)
-        const rockT = smoothstep(0.18, 0.5, slope + hNorm * 0.3)
-        const base = smoothstep(0.45, 0.8, hNorm)
-        const rock = lerp(1, 0.55, base)
-        r = lerp(C_GRASS_DRY[0], lerp(C_ROCK_DARK[0], C_ROCK[0], rock), rockT)
-        g = lerp(C_GRASS_DRY[1], lerp(C_ROCK_DARK[1], C_ROCK[1], rock), rockT)
-        b = lerp(C_GRASS_DRY[2], lerp(C_ROCK_DARK[2], C_ROCK[2], rock), rockT)
+        // 水平岩层：让裸岩有「分层」而不是一整块灰
+        const strata = valueNoise(y * 0.55 + 3.1, x * 0.06 + z * 0.045)
+        const base = smoothstep(0.42, 0.82, hNorm)
+        const rock = lerp(1, 0.5, base) * (0.82 + strata * 0.36)
+        // 林下层（暗墨绿）→ 裸岩（分层色）之间走窄带过渡
+        const forestFloorW = (1 - smoothstep(0.30, 0.46, slope + hNorm * 0.35)) * (1 - base)
+        r = lerp(lerp(C_ROCK_DARK[0], C_ROCK[0], rock), C_FOREST_FLOOR[0], forestFloorW)
+        g = lerp(lerp(C_ROCK_DARK[1], C_ROCK[1], rock), C_FOREST_FLOOR[1], forestFloorW)
+        b = lerp(lerp(C_ROCK_DARK[2], C_ROCK[2], rock), C_FOREST_FLOOR[2], forestFloorW)
+        // 碎石坡：坡度 0.35–0.7 之间成片出现（带一点高频颗粒）
+        const scree = smoothstep(0.35, 0.55, slope) * (1 - smoothstep(0.62, 0.8, slope)) * (0.6 + strata * 0.5)
+        r = lerp(r, C_SCREE[0], clamp01(scree))
+        g = lerp(g, C_SCREE[1], clamp01(scree))
+        b = lerp(b, C_SCREE[2], clamp01(scree))
         // 高处积雪
         const snow = smoothstep(24, 30, y) * (0.6 - slope * 0.5)
         r = lerp(r, C_SNOW[0], clamp01(snow))
         g = lerp(g, C_SNOW[1], clamp01(snow))
         b = lerp(b, C_SNOW[2], clamp01(snow))
-        // 山脚针叶林下层：偏深的墨绿
-        const forestFloor = smoothstep(1.5, 6.5, y) * (1 - snow) * (1 - rockT * 0.8)
-        r = lerp(r, 0.2, forestFloor * 0.55)
-        g = lerp(g, 0.3, forestFloor * 0.55)
-        b = lerp(b, 0.17, forestFloor * 0.55)
       } else {
         // 平原：农田色块 + 草甸 + 河岸沙
         const cx = Math.floor(x / FARM_CELL)
@@ -615,7 +642,11 @@ export function createNatureTerrain(options: TerrainOptions = {}): THREE.BufferG
         const cellRand = hash2(cx * 3.1 + 11.3, cz * 2.7 + 4.9)
         const farmMask = smoothstep(0.25, 0.75, cellRand)
         const farm = cellRand < 0.34 ? C_FARM_A : cellRand < 0.67 ? C_FARM_B : C_FARM_C
-        const meadow = lerp(C_GRASS[0], C_GRASS_DRY[0], valueNoise(x * 0.15, z * 0.15))
+        // 草甸干湿斑块（约 9 单位一块），避免整片平原一个色调
+        const wetPatch = valueNoise(x * 0.11 + 2.3, z * 0.11 + 8.1)
+        const dryPatch = valueNoise(x * 0.085 + 13.7, z * 0.085 + 5.5)
+        const meadowT = clamp01(wetPatch * 0.65 + (1 - dryPatch) * 0.35)
+        const meadow = lerp(C_GRASS[0], C_GRASS_DRY[0], meadowT)
         const grass = [meadow, C_GRASS[1], C_GRASS[2]] as const
         const shore = 1 - smoothstep(0.6, 4.5, q.shore)
         const farmBlend = farmMask * 0.85
