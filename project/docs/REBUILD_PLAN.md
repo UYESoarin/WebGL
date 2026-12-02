@@ -344,3 +344,10 @@ README 文档地图与 ARCHITECTURE 第 8 节已加指路。
 见 `docs/WATER.md` 第 7 节。要点：`Backdrop` 新增 `horizonY`（世界 Y 对齐水面）+ 与水面共用天空色；
 水面 alpha 提到 0.94 起；`mix(refracted, reflected, reflAmount)` 显式插值；水下仰视窗口收紧、天空色压暗去饱和；
 新增 `waveDensity`（0.5–2.5，默认 1），与 `rippleDensity` 正交（一个管涌浪波长、一个管细纹密度）。
+
+## V1-U 第十一轮：波形自然度（9 组离散谱 + 空间相位扰动）、反射掺水色、高光去点阵
+
+- 波形：6 组 → 9 组 Gerstner（方向/波长互不成整数比），相位加 `warpPhase = warpA*7 + warpB*2.2`
+  （两个低频噪声场），振幅加 `patchMask` 斑块；波长下限 3.6 防混叠。对应「参考傅里叶合成多波形 + 按位置加入相位偏移」。
+- 反射：`mix(skyRefl, uDeepColor*2.6, 0.34)`，`Rn` 扰动 0.06→0.14。
+- 高光：`pow(900)*6 + pow(60)*0.5` → `pow(220)*1.6 + pow(30)*0.30`，去掉点阵感。

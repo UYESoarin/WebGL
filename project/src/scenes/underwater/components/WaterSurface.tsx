@@ -52,11 +52,17 @@ varying float vCrest;
 ${NOISE_GLSL}
 
 // 单组 Gerstner：返回位移向量，并把 ∂y/∂x、∂y/∂z 累加进 slope
-vec3 gerstner(vec2 p, vec2 dir, float steep, float wavelength, float speed, float t, inout vec2 slope) {
+// 单组 Gerstner：返回位移向量，并把 ∂y/∂x、∂y/∂z 累加进 slope。
+// phase 里已经包含了「组分固定相位」+「空间扰动相位」：
+// 后者让波峰线弯曲，避免多组正弦叠加后仍然出现等间距平行条纹。
+vec3 gerstner(vec2 p, vec2 dir, float steep, float wavelength, float speed, float phase, float t, inout vec2 slope) {
+  // 网格最细约 1.1 单位/段：波长小于 ~3.6 会被采样不足，出现高频锯齿闪烁，
+  // 因此在这里统一下限（高频细节交给噪声层，噪声是连续函数、不会混叠）。
+  wavelength = max(wavelength, 3.6);
   float k = 6.2831853 / wavelength;
   float c = sqrt(9.81 / k) * speed;
   vec2 d = normalize(dir);
-  float f = k * (dot(d, p) - c * t);
+  float f = k * (dot(d, p) - c * t) + phase;
   float a = steep / k;
   slope += d * (steep * cos(f));
   return vec3(d.x * a * cos(f), a * sin(f), d.y * a * cos(f));
@@ -80,12 +86,25 @@ void main() {
   float ampMod = 0.45 + 1.05 * view_fbm(p * 0.075 + vec2(t * 0.018, -t * 0.013), 3);
   float swell  = 0.55 + 0.85 * view_noise(p * 0.048 + vec2(-t * 0.011, t * 0.016));
 
-  offset += gerstner(p, vec2( 0.94,  0.34), 0.20 * h * ampMod, 17.0 / wd, 0.85, t, slope);
-  offset += gerstner(p, vec2(-0.36,  0.93), 0.16 * h * ampMod, 12.5 / wd, 0.95, t, slope);
-  offset += gerstner(p, vec2( 0.72, -0.69), 0.13 * h * swell,   9.0 / wd, 1.10, t, slope);
-  offset += gerstner(p, vec2(-0.83, -0.56), 0.10 * h * ampMod,  6.4 / wd, 1.25, t, slope);
-  offset += gerstner(p, vec2( 0.20,  0.98), 0.07 * h * swell,   4.6 / wd, 1.45, t, slope);
-  offset += gerstner(p, vec2(-0.97,  0.24), 0.05 * h * ampMod,  3.3 / wd, 1.70, t, slope);
+  // 相位扰动场：两层低频噪声分别做「弯曲波峰线」与「打散波列」，
+  // 使多组正弦合成的结果不再像规律条纹（这是傅里叶合成多波形思路的实用近似：
+  // 真实海面是连续谱，我们用 9 个离散组分 + 空间相位扰动去逼近那种「无规整方向」的观感）。
+  float warpA = view_fbm(p * 0.032 + vec2(t * 0.012, -t * 0.009), 3) - 0.5;
+  float warpB = view_noise(p * 0.11 + vec2(-t * 0.020, t * 0.014)) - 0.5;
+  float warpPhase = warpA * 7.0 + warpB * 2.2;
+  // 振幅斑块：让同一组波在不同区域时强时弱，波列因此「断断续续」
+  float patchMask = 0.55 + 0.95 * (warpA + 0.5);
+
+  offset += gerstner(p, vec2( 0.94,  0.34), 0.18 * h * ampMod, 21.0 / wd, 0.80, 0.0 + warpPhase, t, slope);
+  offset += gerstner(p, vec2(-0.36,  0.93), 0.15 * h * ampMod, 15.5 / wd, 0.92, 1.7 + warpPhase * 1.1, t, slope);
+  offset += gerstner(p, vec2( 0.72, -0.69), 0.12 * h * swell,   11.5 / wd, 1.05, 3.1 - warpPhase * 0.8, t, slope);
+  offset += gerstner(p, vec2(-0.83, -0.56), 0.10 * h * ampMod,   8.4 / wd, 1.15, 4.6 + warpPhase * 1.4, t, slope);
+  offset += gerstner(p, vec2( 0.20,  0.98), 0.08 * h * swell,    6.1 / wd, 1.30, 5.9 - warpPhase * 1.2, t, slope);
+  offset += gerstner(p, vec2(-0.97,  0.24), 0.06 * h * ampMod,   4.4 / wd, 1.50, 0.9 + warpPhase * 1.6, t, slope);
+  // 三组高频小波：提供波峰上的碎浪与闪烁，方向与上面几组错开
+  offset += gerstner(p, vec2( 0.55,  0.83), 0.045 * h * patchMask, 3.1 / wd, 1.75, 2.4 - warpPhase * 1.8, t, slope);
+  offset += gerstner(p, vec2(-0.15, -0.99), 0.035 * h * patchMask, 2.5 / wd, 1.95, 4.1 + warpPhase * 2.0, t, slope);
+  offset += gerstner(p, vec2( 0.98, -0.20), 0.028 * h * patchMask, 2.1 / wd, 2.15, 5.4 - warpPhase * 2.2, t, slope);
 
   // 波纹 = 两层不同方向的流动噪声动画混合（用户要求）。
   // 第 1 层：西北向慢速大尺度（打散 Gerstner 的周期性波脊）；
@@ -214,7 +233,7 @@ void main() {
     float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
     vec3 R = reflect(-v, n);
     // 反射模糊：用两层不同尺度的法线扰动采样天空，避免反射像镜面贴纸
-    vec3 Rn = normalize(R + vec3((ripple2 - 0.5) * 0.06, 0.0, (ripple2 - 0.5) * 0.06));
+    vec3 Rn = normalize(R + vec3((ripple2 - 0.5) * 0.14, 0.0, (ripple2 - 0.5) * 0.14));
     vec3 skyRefl = mix(waterSkyColor(R), waterSkyColor(Rn), 0.5);
     // 反射权重：菲涅尔放大 1.45 倍，让掠射角「整片水面反天光」的观感更明显
     float reflAmount = clamp(fresnel * 1.45 + 0.06, 0.0, 0.94);
@@ -229,11 +248,16 @@ void main() {
     // 反射与折射显式插值：refracted = 水色（透射），reflected = 天空（反射），
     // 权重由菲涅尔给出 —— 掠射趋近反射、俯视趋近水色，中间连续无跳变。
     vec3 refracted = body;
-    vec3 reflected = skyRefl;
+    // 反射色与水体本身混合：真实反射里也带着水体的深蓝，
+    // 纯天空色会让掠射区显得「白花花一片」。
+    vec3 reflected = mix(skyRefl, uDeepColor * 2.6, 0.34);
     vec3 col = mix(refracted, reflected, reflAmount);
     // 太阳高光：锐利核心 + 宽泛光晕，构成「水面闪」而不是一片白
     float sunDot = clamp(dot(R, normalize(uSunDir)), 0.0, 1.0);
-    col += skyRefl * (pow(sunDot, 900.0) * 6.0 + pow(sunDot, 60.0) * 0.5) * reflAmount;
+    // 高光不再是一堆针尖亮点：锐利核心降一档、叠一个宽得多的晕，
+    // 再乘反射权重，让它在波面上是一片会流动的亮带而不是「点阵」。
+    float specSharp = pow(sunDot, 220.0) * 1.6 + pow(sunDot, 30.0) * 0.30;
+    col += mix(skyRefl, vec3(1.0), 0.25) * specSharp * reflAmount;
     // 菲涅尔边缘增亮：掠射时水面整体更接近天空（这是「反光强」的关键一项）
     col += skyRefl * fresnel * 0.20;
     float foam = smoothstep(0.86, 1.0, vCrest) * (0.40 + 0.60 * ripple2);
