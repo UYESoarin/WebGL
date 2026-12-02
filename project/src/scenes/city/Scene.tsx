@@ -1,26 +1,20 @@
 import { useEffect, useMemo } from 'react'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
-import { createCityLayout } from './layout'
-import Sidewalks from './components/Sidewalks'
-import Buildings from './components/Buildings'
-import BuildingKit from './components/BuildingKit'
-import Roads from './components/Roads'
-import { CITY_HALF } from './layout'
-import Traffic from './components/Traffic'
-import RainLines from './components/RainLines'
-import RainSplashes from './components/RainSplashes'
-import GroundFog from './components/GroundFog'
-import LightCones from './components/LightCones'
-import NeonSigns from './components/NeonSigns'
-import Skyway from './components/Skyway'
-import WetReflections from './components/WetReflections'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import StageLight from '../../engine/diorama/StageLight'
 import ContactShadows, { type ContactSpot } from '../../engine/diorama/ContactShadows'
 import Backdrop from '../../engine/Backdrop'
+import CityRoad from './components/CityRoad'
+import CityWalls from './components/CityWalls'
+import CityTraffic from './components/CityTraffic'
+import StreetLamps from './components/StreetLamps'
+import RainLines from './components/RainLines'
+import RainSplashes from './components/RainSplashes'
+import GroundFog from './components/GroundFog'
+import { CITY_HALF, createCityBuildings } from './roadPlan'
 
-/** 内容作者尺度：街区只保留中心一半（半径 CITY_HALF），内容按 halfSize / CITY_HALF 缩放 */
+/** 内容作者尺度：从道路/建筑规划模块统一导出，场景内所有几何都用这套坐标 */
 const AUTHORED_HALF = CITY_HALF
 
 const SKY_DARK = '#04060d'
@@ -32,17 +26,16 @@ function num(value: unknown, fallback: number): number {
 }
 
 /**
- * 未来城市 —— Phase 2 地基版。
+ * 未来科技城市 —— V2-C 重做版。
  *
- * 效果清单：
- *   - 布局：程序化街区（主干道两侧成排、中心更高）固定种子
- *   - 建筑：单个 InstancedMesh，窗户由片元补丁生成（分格 + 随机点亮 + 冷暖）
- *   - 地面：低 roughness / 高 metalness 近似湿地面；车道线自发光 + 流动脉冲
- *   - 交通：CatmullRom 曲线 + 实例化车身与灯条，方向由切线求得
- *   - 天气：Points 夜雨 + FogExp2
- *
- * 尚未实现（深化见 docs/STATUS.md）：Bloom 后处理、雨天屏幕水滴、
- * 真实反射探针、建筑模块 LOD。
+ * 与旧版的区别（用户要求「小巧、留白、核心概念」）：
+ *   - 只保留一条**贴边的曲线道路**（从场景一个对角伸出、绕一个转角走向另一端），
+ *     宽度 14 作者单位（≈场景的 27%，符合「不超过一半」）；
+ *   - 空中道路是一段**与地面道路平行的直线**，稍窄、抬高，飞车带拖尾；
+ *   - 地面车辆差异化（三种体量），场上最多 3 辆，越出台面立刻不渲染；
+ *   - 建筑只做**朝向场景内侧的墙面**（贴边两栋 + 一栋），不做完整盒子；
+ *   - 全息屏、路灯、转角、积水与稀疏涟漪；
+ *   - 其余区域就是广场空地与雨雾——留白本身就是构图的一部分。
  */
 export default function CityScene({
   active,
@@ -51,32 +44,31 @@ export default function CityScene({
   stage,
   onReady,
 }: SceneRuntimeProps) {
-  const neonIntensity = num(params.neonIntensity, 1.2)
   const trafficSpeed = num(params.trafficSpeed, 1)
   const rainAmount = num(params.rainAmount, 0.3)
   const fogDensity = num(params.fogDensity, 0.011)
-  const wetness = num(params.wetness, 1)
-  const skywaySpeed = num(params.skywaySpeed, 1)
-  const reflectionFresnel = num(params.reflectionFresnel, 1)
+  const wetness = num(params.wetness, 0.85)
+  const neonIntensity = num(params.neonIntensity, 1.1)
+  const dofRange = num(params.dofRange, 20)
+  const dofStrength = num(params.dofStrength, 2.6)
 
   const stageHalf = stage?.halfSize ?? AUTHORED_HALF
   const k = stageHalf / AUTHORED_HALF
-  const layout = useMemo(() => createCityLayout(), [])
+  const buildings = useMemo(() => createCityBuildings(), [])
 
-  // 楼体脚下的接触阴影：真实阴影只在直射光被挡时出现，楼与地面的窄缝要靠 AO 补。
+  // 楼体脚下的接触阴影：方向光阴影照不到楼与地面的窄缝，靠 AO 补
   const contactSpots = useMemo<ContactSpot[]>(
     () =>
-      layout.buildings.map((b) => ({
+      buildings.map((b) => ({
         x: b.x,
         z: b.z,
-        radius: Math.max(b.width, b.depth) * 0.62 + 0.5,
-        strength: 0.34,
+        radius: Math.max(b.width, b.depth) * 0.42 + 1.2,
+        strength: 0.32,
       })),
-    [layout],
+    [buildings],
   )
 
-  // 排查开关（仅调试用）：?hide=... 隐藏若干部件；?solo=... 只显示单个部件。
-  // 逐部件二分画面异常来源；正常访问不传这些参数即可。
+  // 排查开关（仅调试）：?hide=... 隐藏部件；?solo=... 只显示单个部件
   const query = useMemo(() => new URLSearchParams(window.location.search), [])
   const hidden = useMemo(() => {
     const raw = query.get('hide') ?? ''
@@ -100,81 +92,64 @@ export default function CityScene({
     onReady?.()
   }, [onReady])
 
-  const trafficCount = quality === 'low' ? 14 : 26
-  const rainAmountScaled = quality === 'low' ? rainAmount * 0.5 : rainAmount
+  const rainScaled = quality === 'low' ? rainAmount * 0.5 : rainAmount
+  void dofRange
+  void dofStrength
 
   return (
     <group>
-      {/* 夜空渐变背景（纯色会让霓虹失去对比；后续换 HDR / 城市环境光） */}
+      {/* 夜空渐变：低处偏城市光污染、高处接近纯黑，给霓虹一个对比底色 */}
       {show('backdrop') && (
-        <Backdrop top="#04060d" horizon="#1a2b44" bottom="#03040a" exponent={1.8} />
+        <Backdrop top="#05070e" horizon="#1b2f4a" bottom="#03050a" exponent={1.7} />
       )}
 
       {stage && show('stage') && <DioramaBase {...stage} />}
 
-      <ambientLight intensity={0.34} color="#5b78a8" />
-      <hemisphereLight args={['#2c3f63', '#05070c', 0.5]} />
+      <ambientLight intensity={0.3} color="#5b78a8" />
+      <hemisphereLight args={['#243a5c', '#04060a', 0.45]} />
       <StageLight
         half={stageHalf}
         direction={[26, 48, -18]}
-        intensity={0.55}
+        intensity={0.5}
         color="#9fc0ff"
         quality={quality}
       />
-      {/* 市中心霓虹补光：两盏低强度点光把楼体下缘与地面提亮，避免只靠自发光显得平板 */}
-      <pointLight position={[0, 6, 0]} intensity={22} distance={34} decay={2} color="#59d4ff" />
-      <pointLight position={[0, 4, -14]} intensity={16} distance={28} decay={2} color="#ff8a5c" />
 
       <group scale={k}>
         <ContactShadows spots={contactSpots} height={0.03} />
-        {show('roads') && <Sidewalks plaza={layout.plaza} neonIntensity={neonIntensity} />}
+
         {show('roads') && (
-          <Roads
-            active={active}
-            neonIntensity={neonIntensity}
-            wetness={wetness}
-            size={AUTHORED_HALF * 2}
-            quality={quality}
-            fresnelPow={reflectionFresnel}
-          />
+          <CityRoad active={active} wetness={wetness} neonIntensity={neonIntensity} quality={quality} />
         )}
+
         {show('buildings') && (
-          <>
-            <Buildings buildings={layout.buildings} neonIntensity={neonIntensity} />
-            <BuildingKit buildings={layout.buildings} neonIntensity={neonIntensity} />
-          </>
+          <CityWalls neonIntensity={neonIntensity} quality={quality} />
         )}
-        {show('neon') && <NeonSigns buildings={layout.buildings} intensity={neonIntensity} />}
-        {show('wet') && (
-          <WetReflections
-            buildings={layout.buildings}
-            wetness={wetness}
-            intensity={neonIntensity}
-          />
+
+        {show('lamps') && (
+          <StreetLamps active={active} neonIntensity={neonIntensity} quality={quality} />
         )}
-        {show('traffic') && <Traffic active={active} speed={trafficSpeed} count={trafficCount} />}
-        {show('skyway') && (
-          <Skyway
+
+        {show('traffic') && (
+          <CityTraffic
             active={active}
-            speed={skywaySpeed}
-            intensity={neonIntensity}
+            speed={trafficSpeed}
+            neonIntensity={neonIntensity}
             quality={quality}
           />
         )}
-        {show('rain') && (
-          /* 点状雨已移除：用户要求只保留世界空间雨丝（RainLines） */ null
-        )}
+
         {show('splash') && (
-          <RainSplashes active={active} amount={rainAmountScaled} quality={quality} />
+          <RainSplashes active={active} amount={rainScaled} quality={quality} />
         )}
+
         {show('fog') && (
-          <GroundFog amount={rainAmountScaled * 1.6} halfSize={AUTHORED_HALF} quality={quality} />
+          <GroundFog amount={rainScaled * 1.4} halfSize={AUTHORED_HALF} quality={quality} />
         )}
-        {show('cones') && <LightCones intensity={neonIntensity * 0.9} quality={quality} />}
       </group>
 
-      {/* R2-C5：世界空间雨丝（线段），配合地面溅射 */}
-      {show('rainscreen') && <RainLines active={active} amount={rainAmountScaled} />}
+      {/* 世界空间雨丝放在缩放组外：雨丝尺寸是屏幕观感量，不该被展台 k 缩放 */}
+      {show('rainscreen') && <RainLines active={active} amount={rainScaled} />}
     </group>
   )
 }

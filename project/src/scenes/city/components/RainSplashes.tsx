@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { AVENUE_HALF, CITY_HALF } from '../layout'
+import { CITY_HALF, ROAD_WIDTH } from '../roadPlan'
 import { mulberry32 } from '../../nature/terrain'
 
 interface RainSplashesProps {
@@ -72,13 +72,15 @@ export default function RainSplashes({ active, amount, quality }: RainSplashesPr
     for (let i = 0; i < count; i += 1) {
       let x = 0
       let z = 0
-      // 只落在道路走廊上：主干道 |x| < AVENUE_HALF，交叉路口 |z| < AVENUE_HALF
+      // 只沿道路落点：道路贴边绕行，所以溅射沿「两条边」的窄带撒，
+      // 而不是铺满整个展台（铺满会显得像整块地面都在下雨）
+      const halfRoad = ROAD_WIDTH / 2 - 0.2
       if (rand() < 0.55) {
-        x = (rand() * 2 - 1) * (AVENUE_HALF - 0.6)
-        z = (rand() * 2 - 1) * (CITY_HALF - 2)
+        x = (CITY_HALF - 3) * (rand() < 0.5 ? 1 : -1) + (rand() * 2 - 1) * halfRoad
+        z = (rand() * 2 - 1) * (CITY_HALF - 3)
       } else {
-        x = (rand() * 2 - 1) * (CITY_HALF - 2)
-        z = (rand() * 2 - 1) * (AVENUE_HALF - 0.6)
+        x = (rand() * 2 - 1) * (CITY_HALF - 3)
+        z = (CITY_HALF - 3) * (rand() < 0.5 ? 1 : -1) + (rand() * 2 - 1) * halfRoad
       }
       const size = 0.7 + rand() * 1.1
       dummy.position.set(x, 0.02, z)

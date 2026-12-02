@@ -487,3 +487,20 @@ Node 脚本抽查花簇 1500 个采样点、树篱候选落在田块边界 1.6 �
 
 验收：`npx tsc -b`、`npm run check`（GLSL 30 单元 0 问题）、`npx vite build` 通过；
 用 Python 校验 3 个 GLB 头/节点/材质与 2 张 PNG 尺寸（256²、RGB）。
+
+## V2-C 城市重构（用户第二轮设计）：一条贴边曲线道路 + 空中车道 + 三栋楼
+
+用户要求「城市规模偏大，需重新设计；核心是留白、小巧精致」，并给出四条具体约束。落地为「规划层 + 四个组件」：
+
+| 项 | 实现 | 文件 |
+| --- | --- | --- |
+| 规划层 | `CITY_HALF=26`；道路控制点 8 个 → Catmull-Rom 采样（贴 +x 边北上，在 +x/+z 角转弯，再沿 +z 边向西）；`roadPath()/sampleRoad()` 供车辆查询；空中道路 `SKYWAY`（与地面一段平行，宽 5.2、抬高 7.2）；`createCityBuildings()` 三栋（两栋沿 -z 边、一栋沿 -x 边）；`createLampPositions()`、`createHoloAnchors()` | `roadPlan.ts` |
+| 地面道路 | 沿中心线生成条带（宽 14 ≈ 场景 27%），沥青底色 + 虚线中心线/边线 + **放大积水范围、稀疏涟漪**（8% 格子有环）+ 平面反射采样（菲涅尔 2.2 次方） | `components/CityRoad.tsx` |
+| 楼体墙面 | 只建「朝向场景内侧」的墙面（另一面永远看不到），窗格 8 列 × 按高度分楼层、整层成组亮/暗（`litRatio` 10–20%）、楼脚反光收口；女儿墙薄板；三块程序化全息屏（Canvas 纹理 + 加法混合） | `components/CityWalls.tsx` |
+| 交通 | 地面车：三种差异化体量（轿车/厢货/跑车，含车厢、四轮、前后灯条）；飞行器：机身 + 座舱 + 短翼 + 推进环 + 拖尾（渐变 Canvas 纹理）；**槽位制**：地面最多 3 辆、空中最多 2 架，随机间隔生成、速度各不同，越出台面立刻 `visible=false` 并进冷却 | `components/CityTraffic.tsx` |
+| 路灯 | 沿道路一侧等距 7 盏（低画质 4），灯柱与灯头各一个 `InstancedMesh`，灯头暖色 + 两端点光 | `components/StreetLamps.tsx` |
+| 雨/雾 | `RainSplashes` 落点改为沿两条贴边道路的窄带（原来铺满展台）；`RainLines` 世界空间雨丝保留；`GroundFog` 薄雾保留 | `RainSplashes.tsx` 等 |
+
+删除了旧十字路网相关的 14 个文件（`layout.ts`、`Buildings.tsx`、`BuildingKit.tsx`、`NeonSigns.tsx`、`Skyway.tsx`、`Traffic.tsx`、`WetReflections.tsx`、`Roads.tsx`、`Sidewalks.tsx`、`LightCones.tsx`、`Rain.tsx`、`shaders/*`），城市分包 47.25 → **25.72 kB**（gzip 9.65 kB）。
+
+验收：`npx tsc -b`、`npm run check`（GLSL 28 单元 0 问题）、`npx vite build` 通过；`/scene/city` 与四个新组件模块在 dev 上 200。

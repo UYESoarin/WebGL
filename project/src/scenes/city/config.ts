@@ -1,15 +1,22 @@
 import type { SceneConfig } from '../../types/scene'
+import { CITY_HALF } from './roadPlan'
 
 /**
- * 城市场景参数（plan §7.3 / instruction/04 §6）。
- * 尺度基准：主干道宽 14、长 150，楼高 5–45。
+ * 城市场景参数（V2-C 重做）。
+ *
+ * 尺度基准（作者尺度，会被 k = halfSize / CITY_HALF 缩放到展台）：
+ *   - 展台/场景半径 CITY_HALF = 26；
+ *   - 地面道路宽 14、贴着场景两条边绕一个转角；
+ *   - 空中道路宽 5.2、抬高 7.2，与地面道路的一段平行；
+ *   - 三栋楼贴边排布，只做朝向场景内的墙面。
  */
 export const cityConfig: SceneConfig = {
   camera: {
-    position: [16, 13.5, 16],
-    target: [0, -0.8, 0],
+    // 机位放在道路进场的对角一端，沿道路看过去：先看到车、再看到转角与楼群
+    position: [20.5, 11.5, 20.5],
+    target: [3, 1.2, 3],
     minDistance: 6,
-    maxDistance: 70,
+    maxDistance: 72,
     minPolarAngle: 0.15,
     maxPolarAngle: 1.5,
   },
@@ -21,26 +28,27 @@ export const cityConfig: SceneConfig = {
     pedestalColor: '#10141c',
     groundColor: '#0b1017',
     cutColor: '#1a2230',
+    edgeSegments: 96,
   },
   postfx: {
-    bloom: { intensity: 0.42, luminanceThreshold: 1.02, luminanceSmoothing: 0.28, radius: 0.7 },
-    vignette: 0.28,
-    saturation: 0.06,
-    clearColor: '#04060d',
-    // 景深：楼群最高约 14，焦点抬到 y=4，清晰带 30 让街面清楚、背后夜空虚开
-    // 景深：清晰带 18（街面/楼脚），楼顶与夜空虚开
-    dof: { focusRange: 18, bokehScale: 3, targetY: 4 },
+    // 城市是四场景里唯一「以 Bloom 为主要语言」的场景：
+    // 阈值抬高到接近 1，只让车灯/招牌/车道线这类过亮元素发光，窗户本体不参与
+    bloom: { intensity: 0.44, luminanceThreshold: 1.0, luminanceSmoothing: 0.3, radius: 0.72 },
+    vignette: 0.3,
+    saturation: 0.08,
+    clearColor: '#03050a',
+    dof: { focusRange: 20, bokehScale: 2.6, targetY: 3 },
   },
   params: [
     {
       key: 'neonIntensity',
       label: '霓虹强度',
       type: 'slider',
-      default: 1.2,
+      default: 1.1,
       min: 0,
       max: 2.5,
       step: 0.05,
-      description: '窗户自发光与车道线的倍率（Bloom 尚未接入，见深化方案）',
+      description: '窗户自发光、招牌与车道线的整体倍率',
       group: '霓虹',
     },
     {
@@ -51,7 +59,7 @@ export const cityConfig: SceneConfig = {
       min: 0,
       max: 3,
       step: 0.05,
-      description: '车辆沿曲线前进的速度倍率',
+      description: '车辆与飞行器沿道路推进的速度倍率（0 = 停住）',
       group: '交通',
     },
     {
@@ -62,40 +70,18 @@ export const cityConfig: SceneConfig = {
       min: 0,
       max: 1,
       step: 0.05,
-      description: '雨滴粒子数量倍率；低画质档再减半',
+      description: '雨丝密度倍率；低画质档自动减半',
       group: '天气',
     },
     {
       key: 'wetness',
-      label: '湿地面',
+      label: '积水范围',
       type: 'slider',
-      default: 1,
+      default: 0.85,
       min: 0,
       max: 1,
       step: 0.05,
-      description: '路面霓虹反光条的强度：越高反光越长越亮（近似，非真实反射）',
-      group: '霓虹',
-    },
-    {
-      key: 'skywaySpeed',
-      label: '空中车道速度',
-      type: 'slider',
-      default: 0.7,
-      min: 0,
-      max: 2.5,
-      step: 0.05,
-      description: '空中环线光带流动与飞车推进速度',
-      group: '交通',
-    },
-    {
-      key: 'reflectionFresnel',
-      label: '倒影衰减指数',
-      type: 'slider',
-      default: 1,
-      min: 0.5,
-      max: 5,
-      step: 0.1,
-      description: '菲涅尔指数：越大越只有低角度才看到积水倒影；默认 1 让俯视也能看到',
+      description: '路面积水遮罩的覆盖范围与反光强度（0 = 干燥路面）',
       group: '霓虹',
     },
     {
@@ -104,7 +90,7 @@ export const cityConfig: SceneConfig = {
       type: 'slider',
       default: 0.011,
       min: 0.0005,
-      max: 0.015,
+      max: 0.016,
       step: 0.0005,
       description: 'FogExp2 密度；夜城需要一定雾才有层次',
       group: '天气',
@@ -113,23 +99,34 @@ export const cityConfig: SceneConfig = {
       key: 'dofStrength',
       label: '景深强度',
       type: 'slider',
-      default: 3,
+      default: 2.6,
       min: 0,
       max: 4,
       step: 0.1,
-      description: '虚化半径（bokehScale）：0 等于关闭，越大背景越糊',
+      description: '虚化半径：0 等于关闭，越大远景越糊',
       group: '画面',
     },
     {
       key: 'dofRange',
       label: '清晰范围',
       type: 'slider',
-      default: 18,
+      default: 20,
       min: 6,
       max: 48,
       step: 1,
-      description: '以视线落点为中心保持清晰的世界距离，越小景深越明显',
+      description: '以视线落点为中心保持清晰的世界距离',
       group: '画面',
     },
   ],
 }
+
+export const cityMeta = {
+  title: '未来科技城市',
+  subtitle: 'City',
+  description: '雨夜近未来街区：一条贴边的曲线道路、空中车道与三栋楼。',
+  tags: ['曲线道路', '差异化车流', '全息屏', '积水反射'],
+  accent: '#c084fc',
+} as const
+
+/** 交给场景组件使用的作者尺度常量（保持单点定义） */
+export const CITY_AUTHORED_HALF = CITY_HALF
