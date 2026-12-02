@@ -20,9 +20,10 @@ import GodRays from './components/GodRays'
 /** 水面高度（作者尺度）：光束从上方打下来，水面在光束上三分之一处 */
 const SURFACE_Y = 14
 
-/** 水体颜色：背景取更深的一档，雾色略亮，形成「越远越亮」的水下错觉 */
-const WATER_DEEP = '#041c22'   // 水体背景：偏青绿的深海
-const WATER_FOG = '#0a3438'    // 体积吸收色（青绿）
+/** 水体颜色：背景取更深的一档，雾色明显更亮，形成「越远越亮、红先消失」的水下错觉。
+ *  参照 docs/refs/r3/ocean-goal-*.jpg：远处是被光散射成的高亮青绿，不是越远越黑。 */
+const WATER_DEEP = '#0d4450'   // 水体背景：偏青的深海
+const WATER_FOG = '#2d8fa4'    // 体积吸收色（亮青绿）：远处物体收敛到这个颜色
 
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
@@ -68,8 +69,8 @@ export default function UnderwaterScene({
     () => ({
       fogDensity: num(params.fogDensity, 0.06),
       causticsSpeed: num(params.causticsSpeed, 0.55),
-      causticsScale: num(params.causticsScale, 0.18),
-      causticsIntensity: num(params.causticsIntensity, 0.1),
+      causticsScale: num(params.causticsScale, 0.22),
+      causticsIntensity: num(params.causticsIntensity, 0.34),
       beamIntensity: num(params.beamIntensity, 0.9),
       waveHeight: num(params.waveHeight, 1.3),
       waveSpeed: num(params.waveSpeed, 1),

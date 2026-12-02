@@ -32,7 +32,7 @@ export default function Seabed({ active, speed, scale, intensity, size }: Seabed
       uTime: { value: 0 },
       uScale: { value: scale },
       uIntensity: { value: intensity },
-      uColor: { value: new THREE.Color('#79e2ff') },
+      uColor: { value: new THREE.Color('#d8f4ff') },
     }),
     // 初始值取自 props；后续变化由下面的 effect 写入
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -43,8 +43,10 @@ export default function Seabed({ active, speed, scale, intensity, size }: Seabed
     const detail = createDetailNormalTexture({ period: 10, strength: 2.6 })
     detail.repeat.set(26, 26)
     const mat = new THREE.MeshStandardMaterial({
-      color: '#1b4c5c',
-      roughness: 0.94,
+      // 沙地本色：参照图里海床是被光打亮的浅色细沙，不是深青石块。
+      // 偏暖一点的灰绿，这样焦散的冷白亮线叠上去会有「沙 + 光」的层次。
+      color: '#8fae9f',
+      roughness: 0.9,
       metalness: 0.02,
       vertexColors: true,
       normalMap: detail,
