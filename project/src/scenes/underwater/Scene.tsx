@@ -22,8 +22,8 @@ const SURFACE_Y = 14
 
 /** 水体颜色：背景取更深的一档，雾色明显更亮，形成「越远越亮、红先消失」的水下错觉。
  *  参照 docs/refs/r3/ocean-goal-*.jpg：远处是被光散射成的高亮青绿，不是越远越黑。 */
-const WATER_DEEP = '#12626e'   // 水体背景：偏青的深海（提亮到参照图的通透感）
-const WATER_FOG = '#43aab8'    // 体积吸收色（亮青绿）：远处物体收敛到这个颜色
+const WATER_DEEP = '#0e4a55'   // 水体背景：偏青的深海（提亮到参照图的通透感）
+const WATER_FOG = '#2b8794'    // 体积吸收色（亮青绿）：远处物体收敛到这个颜色
 
 function num(value: unknown, fallback: number): number {
   const n = Number(value)
@@ -142,8 +142,8 @@ export default function UnderwaterScene({
       {stage && <DioramaBase {...stage} silhouette={silhouette} />}
 
       {/* 光照：水下以散射为主，环境光给底，平行光模拟穿透水面的主光 */}
-      <ambientLight intensity={0.78} color="#a6e2ff" />
-      <hemisphereLight args={['#d6f6ff', '#0d4553', 0.72]} />
+      <ambientLight intensity={0.62} color="#9ad8f2" />
+      <hemisphereLight args={['#cdeefd', '#0d4553', 0.58]} />
       <StageLight
         half={stageHalf}
         direction={[9, 20, 7]}

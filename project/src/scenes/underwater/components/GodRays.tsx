@@ -35,8 +35,20 @@ const FRAGMENT = /* glsl */ `
   uniform float uFar;
   uniform vec3 uColor;
   uniform float uTime;
+  // 水面裁剪：把深度还原成世界坐标，水面之上（world.y > uSurfaceY）不出光束
+  uniform mat4 uInvProjection;
+  uniform mat4 uCameraMatrixWorld;
+  uniform float uSurfaceY;
 
-  // 由「窗口深度」还原到相机距离（正值）：viewZ = near*far / ((far-near)*d - far)
+  // 由窗口深度还原世界坐标（用于「水面以上不出光束」的裁剪）
+  vec3 worldFromDepth(vec2 uv, float d) {
+    vec4 ndc = vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+    vec4 view = uInvProjection * ndc;
+    view /= max(view.w, 1e-5);
+    return (uCameraMatrixWorld * view).xyz;
+  }
+
+  // 由「窗口深度」还原到相机距离（正值）：viewZ = near*far / ((near-far)*d - far)
   float viewDistance(vec2 uv) {
     float d = texture2D(uDepth, uv).x;
     float viewZ = (uNear * uFar) / ((uFar - uNear) * d - uFar);
@@ -53,8 +65,12 @@ const FRAGMENT = /* glsl */ `
     float weight = 1.0;
     float totalWeight = 0.0;
 
+    // 每像素抖动采样起点：24/40 步的径向累积在后处理里很容易出「等高线」，
+    // 加一点抖动把条带打散（配合 bloom 就是柔和的散射）。
+    float jitter = fract(sin(dot(uv, vec2(12.9898, 78.233))) * 43758.5453);
+
     for (int i = 0; i < MARCH_STEPS; i++) {
-      float t = (float(i) + 0.5) / float(MARCH_STEPS);
+      float t = (float(i) + jitter) / float(MARCH_STEPS);
       // 朝光源方向采样（只走 88%，避免光源点本身的深度噪音）
       vec2 p = mix(uv, uSunUv, t * 0.88);
       float dp = viewDistance(p);
@@ -67,15 +83,23 @@ const FRAGMENT = /* glsl */ `
 
     accum /= max(totalWeight, 0.0001);
 
-    // 屏幕空间条带状抖动：避免整片均匀雾，让光束像「有缝隙的光柱」
-    float streak = 0.55 + 0.45 * smoothstep(0.2, 0.8, 0.5 + 0.5 * sin((uv.x * 26.0 + uv.y * 9.0) + uTime * 0.35));
+    // 光束的「缝隙」用两组低频正弦叠加，避免单一频率形成的规则条纹（会显脏）
+    float band = 0.5 + 0.5 * sin(uv.x * 11.0 + uv.y * 4.5 + uTime * 0.22);
+    float band2 = 0.5 + 0.5 * sin(uv.x * 23.0 - uv.y * 7.0 + uTime * 0.35);
+    float streak = 0.62 + 0.38 * smoothstep(0.15, 0.85, band * 0.65 + band2 * 0.35);
     // 距光源越远越弱。注意不能让它归零：水下视角常常「太阳在画面之外」，
     // 那样整屏都是 0，看起来就像特效没开（high/low 没区别的真因之一）。
     // 所以保留 0.30 的下限，再由平方项给出方向感。
     float radial = 1.0 - clamp(length(uv - uSunUv) / 1.15, 0.0, 1.0);
     radial = mix(0.30, 1.0, radial * radial);
 
-    float intensity = accum * streak * radial * uIntensity;
+    // 水面裁剪：用到该像素的深度重建世界坐标，水面之上直接淡出。
+    // 之前没有这一步，光束会「穿出水面」继续画到天空里（用户截图指出的问题）。
+    float dSelf = texture2D(uDepth, uv).x;
+    vec3 worldSelf = worldFromDepth(uv, dSelf);
+    float belowSurface = smoothstep(uSurfaceY + 1.2, uSurfaceY - 1.2, worldSelf.y);
+
+    float intensity = accum * streak * radial * belowSurface * uIntensity;
     if (intensity <= 0.0005) discard;
 
     gl_FragColor = vec4(uColor * intensity, 1.0);
@@ -91,6 +115,8 @@ export interface GodRaysProps {
   intensity?: number
   /** 每个像素的采样步数（high 档更多步，光束边缘更干净） */
   steps?: number
+  /** 水面世界高度：水面之上不画光束 */
+  surfaceY?: number
   /** 颜色 */
   color?: string
 }
@@ -100,6 +126,7 @@ export default function GodRays({
   direction = [9, 20, 7],
   intensity = 0.55,
   steps = 24,
+  surfaceY = 8,
   color = '#bfe9ff',
 }: GodRaysProps) {
   const { gl, scene, camera, size } = useThree()
@@ -110,6 +137,9 @@ export default function GodRays({
     const rt = new THREE.WebGLRenderTarget(1, 1)
     rt.depthTexture = new THREE.DepthTexture(1, 1)
     rt.depthTexture.type = THREE.UnsignedIntType
+    // 线性过滤：半分辨率深度用最近邻采样时，遮挡边界会出现硬锯齿（high 档明显）
+    rt.depthTexture.minFilter = THREE.LinearFilter
+    rt.depthTexture.magFilter = THREE.LinearFilter
     return rt
   }, [])
 
@@ -126,6 +156,9 @@ export default function GodRays({
           uFar: { value: 600 },
           uColor: { value: new THREE.Color(color) },
           uTime: { value: 0 },
+          uSurfaceY: { value: surfaceY },
+          uInvProjection: { value: new THREE.Matrix4() },
+          uCameraMatrixWorld: { value: new THREE.Matrix4() },
         },
         // MARCH_STEPS 是片元里的循环上界：必须用 defines 注入。
         // 之前漏了它，shader 编译失败、整个光束 pass 静默不渲染，
@@ -166,8 +199,9 @@ export default function GodRays({
     material.uniforms.uNear.value = (camera as THREE.PerspectiveCamera).near
     material.uniforms.uFar.value = (camera as THREE.PerspectiveCamera).far
     material.uniforms.uIntensity.value = intensity
+    material.uniforms.uSurfaceY.value = surfaceY
     ;(material.uniforms.uColor.value as THREE.Color).set(color)
-  }, [gl, size.width, size.height, camera, target, material, intensity, color])
+  }, [gl, size.width, size.height, camera, target, material, intensity, color, surfaceY])
 
   useEffect(
     () => () => {
@@ -191,6 +225,9 @@ export default function GodRays({
     if (!mesh) return
 
     material.uniforms.uTime.value += Math.min(delta, 0.05)
+    ;(material.uniforms.uInvProjection.value as THREE.Matrix4)
+      .copy((camera as THREE.PerspectiveCamera).projectionMatrixInverse)
+    ;(material.uniforms.uCameraMatrixWorld.value as THREE.Matrix4).copy(camera.matrixWorld)
 
     // 光源方向 → 屏幕坐标（取很远的一点，保证落在视锥内或按方向裁剪）
     const sunWorld = lightDir.clone().multiplyScalar(1000).add(camera.position)

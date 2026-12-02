@@ -69,12 +69,12 @@ void main() {
   float along = 1.0 - abs(dot(viewDir, normalize(vec3(0.0, 1.0, 0.0))));
   float volume = mix(0.55, 1.25, smoothstep(0.2, 0.95, along));
 
-  // 水面以上不出现光束：以水面为界做 2 个单位的软截止
-  float aboveWater = smoothstep(uSurfaceY + 1.6, uSurfaceY - 0.8, vWorldY);
+  // 水面以上不出现光束：截止带收窄到 1 个单位，避免「光柱穿出水面」
+  float aboveWater = smoothstep(uSurfaceY + 0.4, uSurfaceY - 1.0, vWorldY);
 
   float alpha = soft * vfade * shimmer * volume * aboveWater
     * (0.10 + filaments * 0.34) * uIntensity;
-  gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.62));
+  gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.45));
 }
 `
 
