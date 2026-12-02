@@ -153,10 +153,10 @@ vec3 sampleSky(vec3 dir) {
     vec3 cell = floor(p);
     float h = hash13(cell + float(layer) * 23.7);
 
-    // 星点只做点缀：三层密度各降到原来的 1/3 左右（用户 m08963：保留少量星点）
-    float density = 0.0007;
-    if (layer == 1) density = 0.0018;
-    if (layer == 2) density = 0.0045;
+    // 星点只做点缀：三层密度再降一档（用户 m08982：还是太多）
+    float density = 0.00022;
+    if (layer == 1) density = 0.0006;
+    if (layer == 2) density = 0.0016;
     density *= clamp(uStarDensity, 0.15, 3.0);
 
     if (h < density) {
@@ -210,11 +210,15 @@ vec3 sampleSky(vec3 dir) {
   // 亮度/饱和都往上推：Reinhard 会把中低亮度压灰，所以这里先用「饱和色 × 更高系数」
   // 把颜色顶起来，再交给 tone map，暗部才不会是同一片灰。
   vec3 saturated = mix(vec3(dot(nebColor, vec3(0.299, 0.587, 0.114))), nebColor, 2.1);
-  // 星云整体压到原来的一半以下：只要「隐约一片」，不要铺满天空
-  vec3 neb = saturated * cloud * 0.20
-    + vec3(0.78, 0.30, 0.46) * pow(cloud, 3.2) * 0.12
-    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.4) * 0.10
-    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.4) * 0.05;
+  // 星云不要连成一片：用两层掩码把云气切成一团团孤立的云团——
+  // clump 决定「哪里有云团」（大尺度、稀疏），cloudMask 决定「云团里哪块是实的」。
+  float clump = smoothstep(0.52, 0.82, fbm3(rd * 1.15 + vec3(3.7, 0.0, -2.1), 2));
+  float cloudMask = smoothstep(0.50, 0.78, cloud);
+  vec3 neb = saturated * cloud * 0.16
+    + vec3(0.78, 0.30, 0.46) * pow(cloud, 3.2) * 0.09
+    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.4) * 0.06
+    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.4) * 0.03;
+  neb *= clump * cloudMask * 1.6;
   // band^2.2：只让星云贴近银河带，带外保持干净的黑，不再整片发灰
   float bandCore = pow(band, 3.0);
   col += neb * bandCore * uNebula * (1.0 - dust * 0.85);
