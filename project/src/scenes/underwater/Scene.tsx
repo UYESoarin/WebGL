@@ -65,7 +65,7 @@ export default function UnderwaterScene({
   )
   const values = useMemo(
     () => ({
-      fogDensity: num(params.fogDensity, 0.045),
+      fogDensity: num(params.fogDensity, 0.06),
       causticsSpeed: num(params.causticsSpeed, 0.55),
       causticsScale: num(params.causticsScale, 0.18),
       causticsIntensity: num(params.causticsIntensity, 0.1),

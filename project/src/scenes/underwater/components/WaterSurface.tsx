@@ -43,6 +43,8 @@ varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vCrest;
 
+${NOISE_GLSL}
+
 // 单组 Gerstner：返回位移向量，并把 ∂y/∂x、∂y/∂z 累加进 slope
 vec3 gerstner(vec2 p, vec2 dir, float steep, float wavelength, float speed, float t, inout vec2 slope) {
   float k = 6.2831853 / wavelength;
@@ -50,7 +52,6 @@ vec3 gerstner(vec2 p, vec2 dir, float steep, float wavelength, float speed, floa
   vec2 d = normalize(dir);
   float f = k * (dot(d, p) - c * t);
   float a = steep / k;
-  // ∂y/∂x = steep * cos(f) * d.x，∂y/∂z 同理
   slope += d * (steep * cos(f));
   return vec3(d.x * a * cos(f), a * sin(f), d.y * a * cos(f));
 }
@@ -66,11 +67,25 @@ void main() {
   vec2 slope = vec2(0.0);
   vec3 offset = vec3(0.0);
 
-  // 大涌 → 中浪 → 碎浪，四组方向交错，避免整齐的平行浪脊
-  offset += gerstner(p, vec2( 0.92,  0.38), 0.24 * h, 13.0, 0.9, t, slope);
-  offset += gerstner(p, vec2(-0.42,  0.91), 0.17 * h,  8.4, 1.05, t, slope);
-  offset += gerstner(p, vec2( 0.66, -0.75), 0.12 * h,  5.1, 1.25, t, slope);
-  offset += gerstner(p, vec2(-0.88,  0.18), 0.08 * h,  3.2, 1.5, t, slope);
+  // 低频噪声调制振幅与相位：同一套波长在不同区域强弱不同，
+  // 才能既「波涛」又不出现等间距平行波带（上一版被指出的主要问题）。
+  float ampMod = 0.45 + 1.05 * view_fbm(p * 0.075 + vec2(t * 0.018, -t * 0.013), 3);
+  float swell  = 0.55 + 0.85 * view_noise(p * 0.048 + vec2(-t * 0.011, t * 0.016));
+
+  offset += gerstner(p, vec2( 0.94,  0.34), 0.20 * h * ampMod, 17.0, 0.85, t, slope);
+  offset += gerstner(p, vec2(-0.36,  0.93), 0.16 * h * ampMod, 12.5, 0.95, t, slope);
+  offset += gerstner(p, vec2( 0.72, -0.69), 0.13 * h * swell,   9.0, 1.10, t, slope);
+  offset += gerstner(p, vec2(-0.83, -0.56), 0.10 * h * ampMod,  6.4, 1.25, t, slope);
+  offset += gerstner(p, vec2( 0.20,  0.98), 0.07 * h * swell,   4.6, 1.45, t, slope);
+  offset += gerstner(p, vec2(-0.97,  0.24), 0.05 * h * ampMod,  3.3, 1.70, t, slope);
+
+  // 细碎涌浪：噪声差分补高频，让海面「起鸡皮」而不是一块镜面
+  float eps = 0.4;
+  float n0 = view_noise(p * 0.55 + vec2(t * 0.06, -t * 0.04));
+  float nx = view_noise((p + vec2(eps, 0.0)) * 0.55 + vec2(t * 0.06, -t * 0.04));
+  float nz = view_noise((p + vec2(0.0, eps)) * 0.55 + vec2(t * 0.06, -t * 0.04));
+  offset.y += (n0 - 0.5) * 0.30 * h;
+  slope += vec2((nx - n0) / eps, (nz - n0) / eps) * 0.12 * h;
 
   vec3 displaced = vec3(p.x, 0.0, p.y) + offset;
 
@@ -78,7 +93,7 @@ void main() {
   vNormalW = normalize(vec3(-slope.x, 1.0, -slope.y));
 
   // 波峰强度（0..1）：给泡沫与高光用
-  vCrest = smoothstep(0.25, 1.0, offset.y / max(0.12 * h, 0.02));
+  vCrest = smoothstep(0.20, 1.0, offset.y / max(0.12 * h, 0.02));
 
   vec4 world = modelMatrix * vec4(displaced, 1.0);
   vWorld = world.xyz;
@@ -158,18 +173,20 @@ void main() {
     vec3 R = reflect(-v, n);
     vec3 skyRefl = waterSkyColor(R);
 
-    // 水柱厚度：波谷处更深、波峰处更薄（透出一点海底沙色，避免整片死蓝）
+    // 水柱厚度：波谷更深、波峰更浅（透出一点海底环境色），并做「深水→浅水」双色
     float trough = 1.0 - smoothstep(0.15, 0.95, vCrest);
     float ripple2 = view_noise(vec2(p.x * 9.0 - uTime * 0.12, p.y * 7.0 + uTime * 0.08));
-    vec3 body = uDeepColor * (0.62 + 0.30 * trough) * (0.92 + 0.16 * ripple2);
-    body = mix(body, uDeepColor * 1.35, smoothstep(0.72, 1.0, vCrest) * 0.35);
+    vec3 deepTint = uDeepColor * 1.15;
+    vec3 shallowTint = mix(uDeepColor, vec3(0.16, 0.55, 0.62), 0.45);
+    vec3 body = mix(deepTint, shallowTint, smoothstep(0.15, 0.95, vCrest) * 0.55 + 0.10 * ripple2);
 
-    vec3 col = mix(body, skyRefl, clamp(fres * 1.25 + 0.06, 0.0, 0.9));
+    vec3 col = mix(body, skyRefl, clamp(fres * 0.90 + 0.04, 0.0, 0.75));
     // 太阳镜面：世界空间波纹尺度上的细碎闪烁，而不是一片糊白
-    col += skyRefl * pow(clamp(dot(R, normalize(uSunDir)), 0.0, 1.0), 240.0) * 2.4;
-    float foam = smoothstep(0.80, 1.0, vCrest) * (0.35 + 0.65 * ripple2);
-    col = mix(col, vec3(0.92, 0.97, 1.0), foam * 0.55);
-    float alpha = clamp(0.42 + 0.30 * fres + 0.16 * trough + foam * 0.25, 0.0, 0.94) * uIntensity * rimFade;
+    col += skyRefl * pow(clamp(dot(R, normalize(uSunDir)), 0.0, 1.0), 260.0) * 2.2;
+    float foam = smoothstep(0.86, 1.0, vCrest) * (0.40 + 0.60 * ripple2);
+    col = mix(col, vec3(0.86, 0.94, 1.0), foam * 0.50);
+    // 水面本身要「有颜色」：即使俯视也以水色为主，只有掠射才让位给天空反射
+    float alpha = clamp(0.72 + 0.18 * fres + 0.08 * trough + foam * 0.12, 0.0, 0.96) * uIntensity * rimFade;
     gl_FragColor = vec4(col, alpha);
   }
 }
@@ -186,8 +203,8 @@ export default function WaterSurface({
   const meshRef = useRef<THREE.Mesh>(null)
   const { geometry, material } = useMemo(() => {
     // 半径放大到内容范围的 1.4 倍：配合 rimFade，硬边落在画面之外；
-    // 96×96 细分是为了让 Gerstner 波峰有足够顶点撑起尖顶（56 段会明显削平）。
-    const geometry = new THREE.PlaneGeometry(radius * 2.8, radius * 2.8, 96, 96).rotateX(-Math.PI / 2)
+    // 128×128 细分：本轮加入最短 3.3 波长的细节波，96 段会把它抹平。
+    const geometry = new THREE.PlaneGeometry(radius * 2.8, radius * 2.8, 128, 128).rotateX(-Math.PI / 2)
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
