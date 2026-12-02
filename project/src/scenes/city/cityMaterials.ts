@@ -207,7 +207,9 @@ export function createWetRoadMaterial(options: {
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${ROAD_FRAGMENT_METAL}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${ROAD_FRAGMENT_NORMAL}`)
   }
-  material.customProgramCacheKey = () => 'view-city-wetroad-v2'
+  // 改动下面的片元补丁时必须 bump 这个 key：three 会按 key 复用已编译的程序，
+  // key 不变时页面不刷新就会继续跑旧着色器（积水删了但画面还有水洼就是这个原因）。
+  material.customProgramCacheKey = () => 'view-city-wetroad-v3'
   return material
 }
 
