@@ -3,12 +3,10 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import ContactShadows, { type ContactSpot } from '../../../engine/diorama/ContactShadows'
 import {
-  FARM_CELL,
   TERRAIN_SIZE,
-  farmEdgeDistance,
-  farmMaskAt,
   mulberry32,
   riverQuery,
+  mountainWeight,
   sampleHeight,
   sampleSlope,
 } from '../terrain'
@@ -119,45 +117,6 @@ uniform float uWindSpeed;
     let written = 0
     const half = TERRAIN_SIZE / 2
 
-    // 田埂树篱：农田的边界线是「一眼能读懂这是农田」的结构线索。
-    // 沿 7.5 单位田块边界断续撒树，让平原出现几条深绿线，而不是一整片绿地。
-    {
-      // 树篱只占总量的一小部分，避免把「林斑」的预算吃光
-      const hedgeBudget = Math.max(4, Math.floor(count * 0.32))
-      const hedgeHalf = TERRAIN_SIZE / 2 - 5
-      for (let gx = -hedgeHalf; gx <= hedgeHalf; gx += FARM_CELL) {
-        for (let gz = -hedgeHalf; gz <= hedgeHalf; gz += 6.5) {
-          if (written >= hedgeBudget) break
-          if (rand() > 0.52) continue
-          const x = gx + (rand() - 0.5) * 1.4
-          const z = gz + (rand() - 0.5) * 5.0
-          if (Math.abs(x) > hedgeHalf || Math.abs(z) > hedgeHalf) continue
-          if (farmEdgeDistance(x, z) > 1.6) continue
-          if (farmMaskAt(x, z) < 0.45) continue
-          const qh = riverQuery(x, z)
-          if (qh.shore < 4) continue
-          if (sampleSlope(x, z) > 0.34) continue
-          const yh = sampleHeight(x, z)
-          if (yh > 7 || yh < -0.5) continue
-          const hs = 0.7 + rand() * 0.4
-          spots.push({ x, z, y: yh + 0.04, radius: 0.9 * hs, strength: 0.26 })
-          dummy.position.set(x, yh, z)
-          dummy.rotation.set(0, rand() * Math.PI * 2, 0)
-          dummy.scale.set(hs, hs, hs)
-          dummy.updateMatrix()
-          const trunkMatrix = new THREE.Matrix4().copy(dummy.matrix)
-          dummy.position.y = yh + 2.6 * hs
-          dummy.updateMatrix()
-          trunkMesh.setMatrixAt(written * 2, trunkMatrix)
-          canopyMesh.setMatrixAt(written * 2, dummy.matrix)
-          const tint = 0.82 + rand() * 0.22
-          color.setRGB(0.16 * tint, 0.28 * tint, 0.15 * tint)
-          canopyMesh.setColorAt(written * 2, color)
-          written += 1
-        }
-      }
-    }
-
     // 成组生长：每次先选一个「林斑」中心，再在其周围 1.6–3.4 半径内放 2–5 棵，
     // 组与组之间留出草甸空隙。比逐棵均匀撒点更像针叶林边缘。
     const clusterCount = Math.max(1, Math.ceil(count / 3.4))
@@ -169,11 +128,11 @@ uniform float uWindSpeed;
       if (qc.shore < 2.5) continue
       // 林斑只出现在两种地方：山地侧的中低坡（针叶林），或河岸带（河岸林）
       // d<0 = 远侧山地（针叶林），d>=-3 且离河近 = 河岸林
-      const mountainForest = qc.d < -3
-      const riparian = qc.shore > 2.5 && qc.shore < 9 && qc.d >= -3
+      const mountainForest = mountainWeight(cx, cz, qc.d) > 0.20
+      const riparian = qc.shore < 10
       if (!mountainForest && !riparian) continue
       const cy = sampleHeight(cx, cz)
-      if (cy < 0.5 || cy > 15) continue
+      if (cy < 0.4 || cy > 17) continue
       const patch = Math.sin(cx * 0.09) * Math.cos(cz * 0.08) + Math.sin((cx + cz) * 0.05)
       if (patch < 0.15) continue
 
@@ -187,7 +146,7 @@ uniform float uWindSpeed;
         if (sampleSlope(x, z) > 0.38) continue
         if (riverQuery(x, z).shore < 1.5) continue
         const y = sampleHeight(x, z)
-        if (y < 0.5 || y > 15) continue
+        if (y < 0.4 || y > 17) continue
 
         const s = 0.72 + rand() * 0.75
       dummy.position.set(x, y - 0.1, z)

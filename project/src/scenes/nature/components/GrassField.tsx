@@ -13,7 +13,7 @@ interface GrassFieldProps {
   windSpeed: number
 }
 
-const BASE_COUNT = 15000
+const BASE_COUNT = 26000
 // 散布半径必须由地形边长推导：写死常量会在「裁到一半范围」后让草长到展台外
 const SPREAD = (TERRAIN_SIZE / 2) * 0.99
 
@@ -25,10 +25,10 @@ const SPREAD = (TERRAIN_SIZE / 2) * 0.99
  * 顶部向 +x 方向弯，形成草叶自然的弧线；两片交叉 90° 保证任何角度都有体积。
  */
 function createBladeGeometry(): THREE.BufferGeometry {
-  const rows = 4
-  const heights = [0, 0.34, 0.68, 1.02]
-  const widths = [0.105, 0.085, 0.052, 0.014]
-  const bends = [0, 0.02, 0.085, 0.195]
+  const rows = 3
+  const heights = [0, 0.5, 1.02]
+  const widths = [0.115, 0.072, 0.014]
+  const bends = [0, 0.07, 0.20]
 
   const positions: number[] = []
   const uvs: number[] = []
@@ -137,13 +137,10 @@ uniform float uWindSpeed;
       // 水面与湿岸不长草
       if (riverDistance(cx, cz) < 1.4) continue
       if (sampleHeight(cx, cz) > 15) continue
-      // 密度斑块：让草成片，留出裸地
-      const patch = Math.sin(cx * 0.11 + 1.7) * Math.cos(cz * 0.09 - 0.6) + Math.sin((cx - cz) * 0.05)
-      if (patch < -0.35) continue
-      if (rand() > 0.86) continue
+      // 不设密度斑块：小尺度切片里要「铺满」，空隙交给草簇之间的自然缝隙
 
-      const blades = 7 + Math.floor(rand() * 6)
-      const radius = 0.34 + rand() * 0.62
+      const blades = 9 + Math.floor(rand() * 7)
+      const radius = 0.38 + rand() * 0.72
       const baseScale = 0.85 + rand() * 0.45
       for (let b = 0; b < blades && written < count; b += 1) {
         const ang = rand() * Math.PI * 2

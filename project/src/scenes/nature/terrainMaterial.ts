@@ -85,7 +85,7 @@ ${NOISE_GLSL}
     // 所以这里只在「山地或陡坡」上做细节染色：平原农田要保持自己的色块与格网，
     // 否则整片平原会被草绿冲掉，农田的辨识度就没了。
     float detailW = clamp(smoothstep(3.0, 9.0, h) * 0.5 + steep * 0.55, 0.0, 0.55);
-    diffuseColor.rgb *= mix(vec3(1.0), splat * 2.2, detailW);
+    diffuseColor.rgb *= mix(vec3(1.0), splat * 1.45, detailW * 0.75);
 
     // R2-N3：云影。低频噪声缓慢漂移，乘到反照率上（不影响自发光/法线）
     float cloud = smoothstep(0.52, 0.86, view_fbm(wp * 0.016 + vec2(uCloudTime * 0.004, uCloudTime * 0.0025), 3));

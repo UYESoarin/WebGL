@@ -25,8 +25,8 @@ import {
  *  3. 用低频斑块噪声 × 簇内散布，形成 6–12 单位大小的花团。
  */
 
-const FLOWER_TARGET = 2600
-const BUSH_TARGET = 180
+const FLOWER_TARGET = 3200
+const BUSH_TARGET = 220
 
 /** 四花瓣十字 + 花茎：约 26 个三角形，远处糊成一个小色点即可 */
 function createFlowerGeometry(): THREE.BufferGeometry {

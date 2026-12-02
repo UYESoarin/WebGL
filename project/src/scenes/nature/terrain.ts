@@ -16,14 +16,14 @@ import * as THREE from 'three'
  *   4) 河道最后下切：分槽底 / 岸坡 / 一级阶地三段平滑剖面，水面高度沿程缓降，
  *      保证「水面严格水平（几乎）」且水缘永远贴着真正的岸线。
  *
- * 尺度：作者尺度边长 60（展台 halfSize 11 / k≈0.367 → 世界约 22 m）。
+ * 尺度：作者尺度边长 54（展台 halfSize 11 / k≈0.407 → 世界约 22 m）。
  * 缩小边长而非放大展台：同样的元素数量落在更小的切片里，单体就显得更大、
  * 画面被填满（用户要求「缩小山地与平原规模，展现局部即可」）。
  * 所有高度单位为作者尺度。
  */
 
 /** 只生成「以场景中心为基准的一半范围」：边长 85 */
-export const TERRAIN_SIZE = 60
+export const TERRAIN_SIZE = 54
 
 /** 水面基准高度（沿程会缓慢下降） */
 export const WATER_LEVEL = -1.15
@@ -139,18 +139,16 @@ type ControlPoint = readonly [number, number]
  * 控制点数量少、跨度大，是为了让河道有大弯，而不是高频抖动的细蛇。
  */
 const RIVER_CONTROL: readonly ControlPoint[] = [
-  [-35, -6],
-  [-28, -2],
-  [-21, 3],
-  [-14, 5],
-  [-8, 4],
-  [-3, 0.5],
-  [3, -3],
-  [9, -5],
-  [15, -3.5],
-  [21, 0.5],
-  [27, 5],
-  [35, 7],
+  [-30, -21],
+  [-25, -13],
+  [-19, -7],
+  [-12, -3],
+  [-4, 0],
+  [4, 2],
+  [12, 5],
+  [19, 9],
+  [25, 14],
+  [30, 20],
 ]
 
 /** 采样出来的河心线节点 */
@@ -183,7 +181,7 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
 /** 河宽：出山口窄、进平原宽，中间带缓变（3.6–8.2） */
 function widthAtT(t: number, total: number): number {
   const s = clamp01(t / Math.max(1, total))
-  return 5.0 + 1.7 * Math.sin(s * Math.PI * 1.15 + 0.35) + 0.9 * s
+  return 4.6 + 1.5 * Math.sin(s * Math.PI * 1.15 + 0.35) + 0.8 * s
 }
 
 function buildRiverPath(): RiverNode[] {
@@ -403,7 +401,8 @@ export function riverDistance(x: number, z: number): number {
 
 /** 是否在山地侧（用于植被/岩石的分布规则） */
 export function isMountainSide(x: number, z: number): boolean {
-  return riverQuery(x, z).d > 0
+  const q = riverQuery(x, z)
+  return mountainWeight(x, z, q.d) > 0.5
 }
 
 // ---------------------------------------------------------------------------
@@ -439,20 +438,22 @@ function plainHeight(x: number, z: number, t: number): number {
 }
 
 function mountainHeight(x: number, z: number, t: number, dist: number): number {
-  // 山脚在河谷处归零，向远处抬升 → 不会出现「腰斩式悬崖」
-  // 两段抬升：靠近河的一段较缓（可长针叶林的山坡），远处一段更陡（裸露岩壁/山脊）。
-  // 如果只用一个 smoothstep，山脚会立刻变成陡壁，树就长不上去、画面全是裸岩。
-  const lowerSlope = smoothstep(1.4, 9.0, dist) * 0.54
-  const upperRidge = smoothstep(9.0, 22.0, dist) * 0.46
-  const rise = lowerSlope + upperRidge
-  // 沿河道方向的主山体分布：有的河段山更高（读起来更像一条山脉而非一圈墙）
-  const along = 0.55 + 0.85 * valueNoise(t * 0.028 + 5.3, 1.7)
-  const ridge = ridgedMultifractal(x * 0.0165 + 3.7, z * 0.0165 + 9.1, 6)
-  // 次级山脊（更细的沟壑）
-  const detail = ridgedMultifractal(x * 0.045 + 11.2, z * 0.045 + 2.4, 4)
-  const amp = (3.6 + 11.0 * along) * rise
-  // 基础抬升：即使本地 ridge 值很小，山体整体也随离河距离向上抬（形成连续山坡而不是疙瘩）
-  return ridge * amp + detail * amp * 0.34 + rise * 7.4
+  void dist
+  // 角部山体：以山心为顶、向四周衰减的锥形基座（不是「离河越远越高」的墙），
+  // 再叠 ridged 噪声做山脊/沟壑。坡度从山脚到山顶由缓到陡：
+  // falloff^1.35 让山脚接近线性（缓）、接近峰顶时抬升更快（陡）。
+  const dx = x - MOUNTAIN_CENTER.x
+  const dz = z - MOUNTAIN_CENTER.z
+  const foot = Math.hypot(dx, dz)
+  const falloff = 1 - smoothstep(MOUNTAIN_RADIUS * 0.10, MOUNTAIN_RADIUS * 0.96, foot)
+  const rise = Math.pow(falloff, 1.35)
+
+  const along = 0.62 + 0.6 * valueNoise(t * 0.03 + 5.3, 1.7)
+  const ridge = ridgedMultifractal(x * 0.019 + 3.7, z * 0.019 + 9.1, 6)
+  const detail = ridgedMultifractal(x * 0.055 + 11.2, z * 0.055 + 2.4, 4)
+  const peak = 21.5 * along
+  // 基座（锥）+ 山脊（ridged）+ 细沟：三者都乘 rise，山脚自然收到 0
+  return rise * peak * (0.72 + 0.42 * ridge) + rise * detail * 2.6 + rise * 1.6
 }
 
 /** 河道剖面（对 |d|/halfWidth 的平滑分段）：0 = 水槽底，1 = 岸顶 */
@@ -464,15 +465,34 @@ function carveProfile(dn: number): number {
   return lerp(channel, 0, bank)
 }
 
-/** 山地权重：d < 0（远侧）为山地，d > 0（近侧）为平原 */
-export function mountainWeight(d: number): number {
-  return smoothstep(-1.6, 4.6, -d)
+/**
+ * 山地中心（作者坐标）：放在展台的一个角，像「初版」那样只在一角过渡到山地，
+ * 河流绕山脚走，平原占据其余部分。
+ */
+const MOUNTAIN_CENTER = { x: -15.5, z: -17.5 }
+/** 山地影响半径（作者坐标） */
+const MOUNTAIN_RADIUS = 26
+
+/**
+ * 山地权重：0 = 纯平原，1 = 山体。
+ * 由「离山心的距离」与「是否在河的另一侧」共同决定——
+ * 只用「河侧」会把整条边变成一堵墙（这是之前看起来不自然的原因）；
+ * 加角部径向衰减后，山体只占一角，其余是平原，河流从山脚绕过去。
+ */
+export function mountainWeight(x: number, z: number, d: number): number {
+  const dx = x - MOUNTAIN_CENTER.x
+  const dz = z - MOUNTAIN_CENTER.z
+  const r = Math.hypot(dx, dz)
+  const corner = 1 - smoothstep(MOUNTAIN_RADIUS * 0.34, MOUNTAIN_RADIUS, r)
+  // 河道内侧（d<0）压低，保证河流始终在山脚外沿
+  const bankFade = smoothstep(-2.2, 5.0, -d)
+  return clamp01(corner * (0.35 + 0.65 * bankFade))
 }
 
 /** 未经河道下切的「两侧混合地形」 */
 function blendedHeight(x: number, z: number, q: RiverQuery): number {
   // d<0 = 山地侧（远侧，背景），d>0 = 平原侧（近侧，前景）
-  const mountainW = mountainWeight(q.d)
+  const mountainW = mountainWeight(x, z, q.d)
   const plainW = 1 - mountainW
   const dist = Math.abs(q.d)
 
@@ -516,8 +536,8 @@ export function sampleSlope(x: number, z: number): number {
 // 网格 + 顶点色
 // ---------------------------------------------------------------------------
 
-const C_GRASS: readonly [number, number, number] = [0.36, 0.5, 0.24]
-const C_GRASS_DRY: readonly [number, number, number] = [0.56, 0.56, 0.3]
+const C_GRASS: readonly [number, number, number] = [0.28, 0.52, 0.20]
+const C_GRASS_DRY: readonly [number, number, number] = [0.42, 0.52, 0.22]
 const C_ROCK: readonly [number, number, number] = [0.44, 0.4, 0.35]
 const C_ROCK_DARK: readonly [number, number, number] = [0.3, 0.28, 0.26]
 const C_SNOW: readonly [number, number, number] = [0.92, 0.94, 0.96]
@@ -594,7 +614,7 @@ export function createNatureTerrain(options: TerrainOptions = {}): THREE.BufferG
       neighbor /= 8
       const ao = Math.min(1.12, Math.max(0.52, 1 - (neighbor - y) * 0.38))
 
-      const mountainW = mountainWeight(q.d)
+      const mountainW = mountainWeight(x, z, q.d)
       let r: number
       let g: number
       let b: number
@@ -628,7 +648,7 @@ export function createNatureTerrain(options: TerrainOptions = {}): THREE.BufferG
         // 三层色：干湿大斑块（~12 单位）→ 中频草簇斑块（~3 单位）→ 细颗粒。
         const wetPatch = valueNoise(x * 0.082 + 2.3, z * 0.082 + 8.1)
         const dryPatch = valueNoise(x * 0.061 + 13.7, z * 0.061 + 5.5)
-        const meadowT = clamp01(wetPatch * 0.62 + (1 - dryPatch) * 0.38)
+        const meadowT = clamp01(wetPatch * 0.5 + (1 - dryPatch) * 0.22)
         const tuft = valueNoise(x * 0.34 + 4.7, z * 0.34 + 1.9)
         const grain = valueNoise(x * 1.15 + 8.3, z * 1.15 + 3.6)
         const meadow = lerp(C_GRASS[0], C_GRASS_DRY[0], meadowT)
@@ -639,7 +659,7 @@ export function createNatureTerrain(options: TerrainOptions = {}): THREE.BufferG
         g = (C_GRASS[1] * (1 - meadowT * 0.35)) * shade + tuftTint * 0.85
         b = (C_GRASS[2] * (0.85 + meadowT * 0.3)) * shade + tuftTint * 0.6
         // 河岸：细沙带收窄（缓坡上沙容易铺太宽）
-        const shore = 1 - smoothstep(0.35, 2.4, q.shore)
+        const shore = 1 - smoothstep(0.20, 1.35, q.shore)
         r = lerp(r, C_SAND[0], shore)
         g = lerp(g, C_SAND[1], shore)
         b = lerp(b, C_SAND[2], shore)
