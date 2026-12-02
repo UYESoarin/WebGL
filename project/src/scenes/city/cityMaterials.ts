@@ -106,6 +106,7 @@ varying vec3 vRoadWorld;
 varying vec2 vRoadLocal;
 uniform float uWetness;
 uniform float uNeon;
+uniform float uSurface;
 
 float roadHash(vec2 p) {
   return fract(sin(dot(p, vec2(269.5, 183.3))) * 43758.5453);
@@ -123,11 +124,14 @@ float roadNoise(vec2 p) {
 
 /** 积水遮罩：三层不同频率的噪声叠加，湿滑程度越高覆盖越广。0 = 干路面，1 = 积水。 */
 float roadPuddle(vec2 q, float wet) {
-  float a = roadNoise(q * 0.16 + 3.1);
-  float b = roadNoise(q * 0.45 + 11.7);
-  float c = roadNoise(q * 0.95 - 5.3);
-  float v = a * 0.55 + b * 0.30 + c * 0.15;
-  return smoothstep(0.62 - wet * 0.10, 0.70 - wet * 0.08, v);
+  // 只用两层低频噪声：三层叠加（0.16/0.45/0.95）会产生大量 1–2 像素的
+  // 明暗碎斑，远看就是「脏」。频率降低、过渡带拉宽后，水洼变成干净的块面。
+  float a = roadNoise(q * 0.085 + 3.1);
+  float b = roadNoise(q * 0.24 + 11.7);
+  float v = a * 0.68 + b * 0.32;
+  // 人行道（uSurface=1）是铺装面：水更少、边界更软
+  float spread = mix(1.0, 0.55, uSurface);
+  return smoothstep(0.60 - wet * 0.10 * spread, 0.74 - wet * 0.05 * spread, v);
 }
 `
 
@@ -135,29 +139,28 @@ const ROAD_FRAGMENT_MAIN = /* glsl */ `
 // 干路面：哑光沥青；积水：粗糙度压到 0.05、金属度抬到 0.92，
 // 于是场景环境贴图（SceneProbe 捕获的真实楼体霓虹）整块映出来。
 float pudRough = roadPuddle(vRoadLocal, uWetness);
-roughnessFactor = mix(roughnessFactor, 0.07, pudRough);
+// 水洼内压到 0.10：不需要像玻璃一样锐，软一点反而更像湿沥青
+roughnessFactor = mix(roughnessFactor, 0.10, pudRough);
 `
 
 const ROAD_FRAGMENT_METAL = /* glsl */ `
 float pudMetal = roadPuddle(vRoadLocal, uWetness);
-// 0.92 的金属度会让漫反射几乎归零：环境贴图一暗，积水就变成「看不见的黑斑」。
-// 改成 0.55 —— 保留强镜面（环境/灯光反射）同时留一点漫反射，
-// 并把它提亮成「映着夜空的浅蓝灰」，这样即使反射很弱也能一眼看出水洼。
-metalnessFactor = mix(metalnessFactor, 0.25, pudMetal);
-float pudSheen = pow(1.0 - clamp(roadNoise(vRoadLocal * 0.9 + 4.2), 0.0, 1.0), 2.0);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.14, 0.19), pudMetal * (0.55 + 0.25 * pudSheen));
-vec3 neonTint = mix(vec3(0.10, 0.55, 0.95), vec3(1.00, 0.42, 0.55), roadNoise(vRoadLocal * 0.5 + 17.0));
-diffuseColor.rgb = mix(diffuseColor.rgb, neonTint * 0.18, pudMetal * 0.55 * uNeon);
+// 水洼把底色压暗成「映着夜空的深蓝灰」，倒影交给 WetReflection 那层真实反射，
+// 这里只负责让水洼本身比干路面暗、且有一点冷色倾向。
+metalnessFactor = mix(metalnessFactor, 0.22, pudMetal);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.105, 0.145), pudMetal * 0.75);
+// 极轻的霓虹染色（去掉逐像素花色，避免「脏」）
+diffuseColor.rgb += vec3(0.05, 0.11, 0.16) * pudMetal * 0.35 * uNeon;
 `
 
 const ROAD_FRAGMENT_NORMAL = /* glsl */ `
 float pudNormal = roadPuddle(vRoadLocal, uWetness);
+// 法线扰动降频降幅：高频扰动会把环境反射打碎成满屏亮点（「看起来很脏」的主因之一）
 vec2 rip = vec2(
-  roadNoise(vRoadLocal * 4.6 + 1.3),
-  roadNoise(vRoadLocal * 5.4 + 7.9)
+  roadNoise(vRoadLocal * 2.8 + 1.3),
+  roadNoise(vRoadLocal * 3.4 + 7.9)
 ) - 0.5;
-// 水面涟漪：轻微扰动法线，让镜面反射碎成波动的亮斑而不是一块死镜子
-normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.9 * pudNormal);
+normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.32 * pudNormal);
 `
 
 const ROAD_VERTEX_PATCH = /* glsl */ `
@@ -175,19 +178,24 @@ export function createWetRoadMaterial(options: {
   color: string
   wetness: number
   neon: number
+  /** 'sidewalk' 会收紧积水、抬高基础粗糙度（铺装面不像沥青那么湿） */
+  surface?: 'road' | 'sidewalk'
 }): THREE.MeshStandardMaterial {
+  const isWalk = options.surface === 'sidewalk'
   const material = new THREE.MeshStandardMaterial({
     color: options.color,
-    roughness: 0.88,
-    metalness: 0.06,
+    roughness: isWalk ? 0.92 : 0.88,
+    metalness: isWalk ? 0.02 : 0.06,
   })
   const uniforms = {
     uWetness: { value: options.wetness },
     uNeon: { value: options.neon },
+    uSurface: { value: isWalk ? 1 : 0 },
   }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWetness = uniforms.uWetness
     shader.uniforms.uNeon = uniforms.uNeon
+    shader.uniforms.uSurface = uniforms.uSurface
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${ROAD_VERTEX_PATCH}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${ROAD_VERTEX_MAIN}`)

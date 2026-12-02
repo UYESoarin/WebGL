@@ -19,6 +19,7 @@
  *   全息空中道路贴 +x 边、沿 z 通长
  */
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 export const CITY_HALF = 20
 
@@ -223,6 +224,29 @@ export function flatShapeToGeometry(shape: THREE.Shape): THREE.BufferGeometry {
   }
   geometry.computeVertexNormals()
   return geometry
+}
+
+/**
+ * 湿面几何：**车行道 ∪ 人行道**。
+ *
+ * 之前雨水层只铺在车行道上，所以人行道永远是干的（用户 m08545 指出）。
+ * 这里把两块轮廓合并成一份几何，并用顶点属性 `aSurface` 标记来源
+ * （0 = 车行道、1 = 人行道），着色器据此降低人行道的积水强度与反射强度——
+ * 人行道是铺装面，本来就不该和沥青一样镜面。
+ */
+export function buildWetSurfaceGeometry(): THREE.BufferGeometry {
+  const road = flatShapeToGeometry(buildRoadShape())
+  const walk = flatShapeToGeometry(buildSidewalkShape())
+
+  const tag = (geometry: THREE.BufferGeometry, value: number) => {
+    const count = geometry.getAttribute('position').count
+    geometry.setAttribute('aSurface', new THREE.BufferAttribute(new Float32Array(count).fill(value), 1))
+    return geometry
+  }
+
+  const merged = mergeGeometries([tag(road, 0), tag(walk, 1)], false)
+  merged.computeBoundingSphere()
+  return merged
 }
 
 /** 采样为 (x,z) 多边形，供自检与俯视图使用 */

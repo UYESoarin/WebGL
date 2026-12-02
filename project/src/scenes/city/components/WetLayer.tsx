@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { buildRoadShape, flatShapeToGeometry } from '../roadPlan'
+import { buildWetSurfaceGeometry } from '../roadPlan'
 import { registerReflectionExcluded } from '../reflectionExclusions'
 
 /**
@@ -27,6 +27,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uIntensity;
   varying vec3 vWorld;
   varying vec2 vLocal;
+  varying float vSurface;
 
   float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -45,13 +46,14 @@ const FRAGMENT = /* glsl */ `
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
   }
 
-  // 与城市路面材质里的 roadPuddle 完全一致，保证两层落在同一块水里
+  // 必须与城市路面材质里的 roadPuddle **同参数**，否则水洼与反光对不上。
+  // 只用两层低频噪声：三层叠加会碎成 1–2 像素的明暗斑，远看就是脏。
   float puddleMask(vec2 q, float wet) {
-    float a = vnoise(q * 0.16 + 3.1);
-    float b = vnoise(q * 0.45 + 11.7);
-    float c = vnoise(q * 0.95 - 5.3);
-    float v = a * 0.55 + b * 0.30 + c * 0.15;
-    return smoothstep(0.62 - wet * 0.10, 0.70 - wet * 0.08, v);
+    float a = vnoise(q * 0.085 + 3.1);
+    float b = vnoise(q * 0.24 + 11.7);
+    float v = a * 0.68 + b * 0.32;
+    float spread = mix(1.0, 0.55, vSurface);
+    return smoothstep(0.60 - wet * 0.10 * spread, 0.74 - wet * 0.05 * spread, v);
   }
 
   // 雨滴落水：每格随机中心/相位/速度的扩散环（沿用重构前的写法）
@@ -69,8 +71,8 @@ const FRAGMENT = /* glsl */ `
       float speed = 1.7 + h * 2.4;
       float dist = length(d);
       float wave = sin(dist * 22.0 - t * speed + phase);
-      float activeCell = step(0.72, h);
-      float ring = smoothstep(0.15, 0.85, wave) * (1.0 - smoothstep(0.08, 0.34, dist)) * activeCell;
+      float activeCell = step(0.86, h);
+      float ring = smoothstep(0.25, 0.9, wave) * (1.0 - smoothstep(0.06, 0.30, dist)) * activeCell;
       grad += normalize(d + 1e-4) * ring;
     }
     return clamp(dot(grad, grad) * 1.6, 0.0, 1.0);
@@ -82,32 +84,36 @@ const FRAGMENT = /* glsl */ `
 
     float water = puddleMask(local, wet);
 
+    // 人行道衰减：铺装面比沥青干，反光也弱一档
+    float surfaceMul = mix(1.0, 0.45, vSurface);
+
     // 两层涟漪：低密度、细环，只做「水面在动」的暗示
     float r1 = ripple(local * 0.5, uTime);
-    float r2 = ripple(local * 1.1 + 7.3, uTime * 1.25);
+    float r2 = ripple(local * 1.05 + 7.3, uTime * 1.2);
 
-    // 一点点沿街噪声，避免整片亮度完全均匀
-    float grain = vnoise(local * vec2(1.6, 2.4));
-    float sheen = water * (0.02 + 0.03 * grain);
+    // 水面整体的极淡提亮（不再叠逐像素噪声，避免脏）
+    float sheen = water * 0.014;
 
-    // 涟漪只提亮环本身，不做大面积染色（否则会变成一片土黄色斑块）
-    float rings = clamp(r1 * 0.9 + r2 * 0.5, 0.0, 1.0);
+    // 涟漪只提亮环本身，不做大面积染色
+    float rings = clamp(r1 * 0.85 + r2 * 0.4, 0.0, 1.0);
     // 硬门控：只有真正积水的地方才允许出涟漪，干路面上一律为 0
-    float wetGate = smoothstep(0.15, 0.55, water);
-    float ringAlpha = wetGate * rings * 0.20;
+    float wetGate = smoothstep(0.22, 0.62, water);
+    float ringAlpha = wetGate * rings * 0.10;
 
     vec3 sheenColor = vec3(0.46, 0.66, 0.86);
     vec3 ringColor = vec3(0.72, 0.88, 1.0);
 
     vec3 color = sheenColor * sheen + ringColor * ringAlpha;
-    float alpha = sheen + ringAlpha;
+    float alpha = (sheen + ringAlpha) * surfaceMul;
 
-    gl_FragColor = vec4(color * uIntensity, alpha * uIntensity);
+    gl_FragColor = vec4(color * uIntensity * surfaceMul, alpha * uIntensity);
   }
 `
 
 const VERTEX = /* glsl */ `
+  attribute float aSurface;
   varying vec3 vWorld;
+  varying float vSurface;
   varying vec2 vLocal;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
@@ -123,7 +129,8 @@ export interface WetLayerProps {
 }
 
 export default function WetLayer({ wetness = 0.85, intensity = 1 }: WetLayerProps) {
-  const geometry = useMemo(() => flatShapeToGeometry(buildRoadShape()), [])
+  // 车行道 ∪ 人行道：人行道同样会积水（用户 m08545）
+  const geometry = useMemo(() => buildWetSurfaceGeometry(), [])
   const time = useRef(0)
 
   const material = useMemo(

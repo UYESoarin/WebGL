@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import HoloCrosswalk from './HoloCrosswalk'
 import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
@@ -50,7 +50,13 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
   const materials = useMemo(
     () => ({
       road: createWetRoadMaterial({ color: '#3a4046', wetness, neon }),
-      sidewalk: new THREE.MeshStandardMaterial({ color: '#4b5259', roughness: 0.88, metalness: 0.03 }),
+      // 人行道同样会淋雨：用同一套积水着色器，但铺装面更干、更哑光
+      sidewalk: createWetRoadMaterial({
+        color: '#565f68',
+        wetness,
+        neon,
+        surface: 'sidewalk',
+      }),
       podium: new THREE.MeshStandardMaterial({ color: '#2b3138', roughness: 0.82, metalness: 0.06 }),
       plaza: new THREE.MeshStandardMaterial({ color: '#39414a', roughness: 0.86, metalness: 0.05 }),
       lamp: new THREE.MeshStandardMaterial({ color: '#3a3f46', roughness: 0.6, metalness: 0.35 }),
@@ -79,8 +85,20 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
       red: new THREE.MeshBasicMaterial({ color: '#ff4d4d' }),
       greenLight: new THREE.MeshBasicMaterial({ color: '#57e08a' }),
     }),
-    [neon, glowTexture],
+    [neon, wetness, glowTexture],
   )
+
+  // 滑条改湿度/霓虹时只更新 uniform，不重建材质（重建会丢着色器缓存）
+  useEffect(() => {
+    const sync = (material: THREE.MeshStandardMaterial, key: 'uWetness' | 'uNeon', value: number) => {
+      const uniforms = material.userData.uniforms as Record<string, THREE.IUniform> | undefined
+      if (uniforms?.[key]) uniforms[key].value = value
+    }
+    sync(materials.road, 'uWetness', wetness)
+    sync(materials.road, 'uNeon', neon)
+    sync(materials.sidewalk, 'uWetness', wetness)
+    sync(materials.sidewalk, 'uNeon', neon)
+  }, [materials, wetness, neon])
 
   const roadGeometry = useMemo(() => flatShapeToGeometry(buildRoadShape()), [])
   const sidewalkGeometry = useMemo(() => flatShapeToGeometry(buildSidewalkShape()), [])

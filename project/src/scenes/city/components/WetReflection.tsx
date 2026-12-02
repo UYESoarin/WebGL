@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
-import { buildRoadShape, flatShapeToGeometry } from '../roadPlan'
+import { buildWetSurfaceGeometry } from '../roadPlan'
 import { setReflectionExcludedVisible } from '../reflectionExclusions'
 import type { Quality } from '../../../types/scene'
 
@@ -34,6 +34,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uStrength;
   varying vec4 vUv;
   varying vec2 vLocal;
+  varying float vSurface;
 
   float h21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -54,11 +55,11 @@ const FRAGMENT = /* glsl */ `
 
   // 与路面材质 roadPuddle() 完全同参：保证倒影正好落在水洼里
   float puddleMask(vec2 q, float wet) {
-    float a = vnoise(q * 0.16 + 3.1);
-    float b = vnoise(q * 0.45 + 11.7);
-    float c = vnoise(q * 0.95 - 5.3);
-    float v = a * 0.55 + b * 0.30 + c * 0.15;
-    return smoothstep(0.62 - wet * 0.10, 0.70 - wet * 0.08, v);
+    float a = vnoise(q * 0.085 + 3.1);
+    float b = vnoise(q * 0.24 + 11.7);
+    float v = a * 0.68 + b * 0.32;
+    float spread = mix(1.0, 0.55, vSurface);
+    return smoothstep(0.60 - wet * 0.10 * spread, 0.74 - wet * 0.05 * spread, v);
   }
 
   void main() {
@@ -82,19 +83,23 @@ const FRAGMENT = /* glsl */ `
     refl += texture2DProj(tDiffuse, projected + vec4(0.0, 0.0020, 0.0, 0.0)).rgb * 0.15;
     refl += texture2DProj(tDiffuse, projected - vec4(0.0, 0.0020, 0.0, 0.0)).rgb * 0.15;
 
-    float strength = uStrength * water;
+    // 人行道反射弱一档（铺装面粗糙）
+    float strength = uStrength * water * mix(1.0, 0.5, vSurface);
     gl_FragColor = vec4(refl * strength, strength);
   }
 `
 
 const VERTEX = /* glsl */ `
   uniform mat4 textureMatrix;
+  attribute float aSurface;
   varying vec4 vUv;
   varying vec2 vLocal;
+  varying float vSurface;
 
   void main() {
     vUv = textureMatrix * vec4(position, 1.0);
     vLocal = position.xz;
+    vSurface = aSurface;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `
@@ -108,7 +113,8 @@ export default function WetReflection({ wetness = 0.85, quality = 'high' }: WetR
   const textureSize = quality === 'low' ? 0 : quality === 'medium' ? 512 : 1024
   const time = useRef(0)
 
-  const geometry = useMemo(() => flatShapeToGeometry(buildRoadShape()), [])
+  // 车行道 ∪ 人行道（含 aSurface 标记）
+  const geometry = useMemo(() => buildWetSurfaceGeometry(), [])
 
   const reflector = useMemo(() => {
     if (textureSize === 0) return null
