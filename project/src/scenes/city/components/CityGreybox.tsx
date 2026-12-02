@@ -12,6 +12,7 @@ import {
 import type { TierMesh } from '../roadPlan'
 import {
   BLOCK_EDGE,
+  CURB_HEIGHT,
   BLOCK_SIZE,
   buildBuildingTiers,
   CITY_BUILDINGS,
@@ -31,6 +32,7 @@ import {
   buildSidewalkShape,
   createLampPositions,
   flatShapeToGeometry,
+  slabShapeToGeometry,
   trafficLightPosition,
   type CityBuildingSpec,
 } from '../roadPlan'
@@ -101,7 +103,8 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
   }, [materials, wetness, neon])
 
   const roadGeometry = useMemo(() => flatShapeToGeometry(buildRoadShape()), [])
-  const sidewalkGeometry = useMemo(() => flatShapeToGeometry(buildSidewalkShape()), [])
+  // 人行道用「有厚度的板」：多出 3 厘米路缘侧壁，不再是浮空平面
+  const sidewalkGeometry = useMemo(() => slabShapeToGeometry(buildSidewalkShape(), CURB_HEIGHT), [])
 
   // 窗格材质：亮灯比例按楼型区分（商业最亮、办公最暗），强度随霓虹参数联动
   const buildingMaterials = useMemo(
@@ -142,7 +145,7 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
       {/* ── 圆角 L 形车行道 ── */}
       <mesh geometry={roadGeometry} material={materials.road} position={[0, 0.02, 0]} receiveShadow />
       {/* ── 圆角 L 形人行道 ── */}
-      <mesh geometry={sidewalkGeometry} material={materials.sidewalk} position={[0, 0.05, 0]} receiveShadow />
+      <mesh geometry={sidewalkGeometry} material={materials.sidewalk} position={[0, 0.05 - CURB_HEIGHT, 0]} receiveShadow />
 
       {/* ── 街区台基（建筑地面层，v9 收到 20×20）── */}
       <mesh

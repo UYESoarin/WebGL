@@ -26,6 +26,8 @@ export const CITY_HALF = 20
 // ── 道路 ───────────────────────────────────────────────────────────────
 export const ROAD_WIDTH = 9
 export const ROAD_INNER = CITY_HALF - ROAD_WIDTH // 11
+/** 人行道相对车行道的高差，也作为路缘侧壁的高度 */
+export const CURB_HEIGHT = 0.03
 export const ROAD_CENTER = CITY_HALF - ROAD_WIDTH / 2 // 15.5
 
 // ── 人行道 / 台基 ──────────────────────────────────────────────────────
@@ -208,6 +210,26 @@ export function buildSidewalkShape(): THREE.Shape {
  * 关键（v9 修复「地面丢失」）：`rotateX(π/2)` 让法线朝 -Y，`scale(1,-1,1)` 把法线翻回 +Y
  * 但**不翻转三角形绕序**，正面会被背面剔除掉。这里显式反转索引绕序，法线与绕序才一致。
  */
+/**
+ * 把二维轮廓挤出成「有厚度的板」：平面仍在 XZ 上，厚度沿 -Y 方向长出去。
+ *
+ * 用途：人行道比车行道高 3 厘米。若只铺一张平面（`flatShapeToGeometry`），
+ * 这 3 厘米就是**没有侧壁的悬空台阶**——路面被水洼压暗之后，
+ * 人行道看起来就像一块浮在路上的板（用户 m08800 的「明显分层」）。
+ * 挤出之后多出一圈真实的侧壁，台阶读作「路缘石」。
+ */
+export function slabShapeToGeometry(shape: THREE.Shape, thickness: number): THREE.BufferGeometry {
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 48,
+  })
+  geometry.rotateX(Math.PI / 2)
+  geometry.scale(1, -1, 1)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
 export function flatShapeToGeometry(shape: THREE.Shape): THREE.BufferGeometry {
   const geometry = new THREE.ShapeGeometry(shape, 48)
   geometry.rotateX(Math.PI / 2)
