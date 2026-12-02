@@ -86,7 +86,7 @@ export default function CityScene({
       </group>
       {/* 雨在世界坐标里，不跟着展台缩放 */}
       {/* 车行道上的水膜层：积水遮罩 + 雨滴涟漪（叠在路面材质之上） */}
-      <WetLayer wetness={wetness} intensity={0.85 + neonIntensity * 0.5} />
+      <WetLayer wetness={wetness} intensity={1} />
       <CityRain amount={rainAmount} quality={quality} />
     </group>
   )

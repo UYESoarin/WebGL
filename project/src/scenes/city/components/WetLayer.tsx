@@ -67,7 +67,7 @@ const FRAGMENT = /* glsl */ `
       float speed = 1.7 + h * 2.4;
       float dist = length(d);
       float wave = sin(dist * 22.0 - t * speed + phase);
-      float activeCell = step(0.55, h);
+      float activeCell = step(0.72, h);
       float ring = smoothstep(0.15, 0.85, wave) * (1.0 - smoothstep(0.08, 0.34, dist)) * activeCell;
       grad += normalize(d + 1e-4) * ring;
     }
@@ -80,23 +80,25 @@ const FRAGMENT = /* glsl */ `
 
     float water = puddleMask(world, wet);
 
-    // 两层涟漪：一层大而慢、一层小而快，叠出水面的细碎闪光
-    float r1 = ripple(world * 0.42, uTime);
-    float r2 = ripple(world * 0.95 + 7.3, uTime * 1.35);
-    float shimmer = 0.30 + 0.85 * r1 + 0.45 * r2;
+    // 两层涟漪：低密度、细环，只做「水面在动」的暗示
+    float r1 = ripple(world * 0.26, uTime);
+    float r2 = ripple(world * 0.62 + 7.3, uTime * 1.25);
 
-    // 沿街方向的断续感
-    float breakup = mix(0.55, 1.0, vnoise(world * vec2(1.9, 3.4)));
+    // 一点点沿街噪声，避免整片亮度完全均匀
+    float grain = vnoise(world * vec2(0.9, 1.7));
+    float sheen = water * (0.035 + 0.05 * grain);
 
-    // 冷暖分色：+x 一侧偏路灯暖橙，另一侧偏楼体冷蓝
-    vec3 cool = vec3(0.42, 0.72, 0.95);
-    vec3 warm = vec3(1.00, 0.72, 0.42);
-    vec3 tint = mix(cool, warm, smoothstep(-8.0, 14.0, world.x));
-    // 涟漪中心再偏白一点，制造高光感
-    tint = mix(tint, vec3(1.0), clamp(r1 * 0.45, 0.0, 0.45));
+    // 涟漪只提亮环本身，不做大面积染色（否则会变成一片土黄色斑块）
+    float rings = clamp(r1 * 0.9 + r2 * 0.5, 0.0, 1.0);
+    float ringAlpha = water * rings * 0.16;
 
-    float alpha = water * shimmer * breakup * 0.30 * uIntensity;
-    gl_FragColor = vec4(tint * alpha, alpha);
+    vec3 sheenColor = vec3(0.46, 0.66, 0.86);
+    vec3 ringColor = vec3(0.72, 0.88, 1.0);
+
+    vec3 color = sheenColor * sheen + ringColor * ringAlpha;
+    float alpha = sheen + ringAlpha;
+
+    gl_FragColor = vec4(color * uIntensity, alpha * uIntensity);
   }
 `
 

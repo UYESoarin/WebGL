@@ -143,11 +143,11 @@ float pudMetal = roadPuddle(vRoadWorld, uWetness);
 // 0.92 的金属度会让漫反射几乎归零：环境贴图一暗，积水就变成「看不见的黑斑」。
 // 改成 0.55 —— 保留强镜面（环境/灯光反射）同时留一点漫反射，
 // 并把它提亮成「映着夜空的浅蓝灰」，这样即使反射很弱也能一眼看出水洼。
-metalnessFactor = mix(metalnessFactor, 0.55, pudMetal);
+metalnessFactor = mix(metalnessFactor, 0.42, pudMetal);
 float pudSheen = pow(1.0 - clamp(roadNoise(vRoadWorld.xz * 0.5 + 4.2), 0.0, 1.0), 2.0);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.50, 0.62), pudMetal * (0.55 + 0.35 * pudSheen));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.42, 0.53), pudMetal * (0.26 + 0.20 * pudSheen));
 vec3 neonTint = mix(vec3(0.10, 0.55, 0.95), vec3(1.00, 0.42, 0.55), roadNoise(vRoadWorld.xz * 0.31 + 17.0));
-diffuseColor.rgb = mix(diffuseColor.rgb, neonTint * 0.26, pudMetal * 0.7 * uNeon);
+diffuseColor.rgb = mix(diffuseColor.rgb, neonTint * 0.18, pudMetal * 0.55 * uNeon);
 `
 
 const ROAD_FRAGMENT_NORMAL = /* glsl */ `
