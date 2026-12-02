@@ -144,7 +144,8 @@ float fbm3(vec3 p, int octaves) {
 //   * 不用反向边界的 smoothstep（改为 1.0 - smoothstep(小, 大, x)）；
 //   * 不用 mat2 构造旋转（解析展开）。
 vec3 sampleSky(vec3 dir) {
-  vec3 col = vec3(0.0012, 0.0018, 0.0038);
+  // 底色压到近乎纯黑：背景的「留白」是黑本身，不是浅灰（用户 m08963）
+  vec3 col = vec3(0.0006, 0.0009, 0.0020);
 
   for (int layer = 0; layer < 3; layer++) {
     float scale = 55.0 + float(layer) * 95.0;
@@ -152,9 +153,10 @@ vec3 sampleSky(vec3 dir) {
     vec3 cell = floor(p);
     float h = hash13(cell + float(layer) * 23.7);
 
-    float density = 0.0022;
-    if (layer == 1) density = 0.006;
-    if (layer == 2) density = 0.016;
+    // 星点只做点缀：三层密度各降到原来的 1/3 左右（用户 m08963：保留少量星点）
+    float density = 0.0007;
+    if (layer == 1) density = 0.0018;
+    if (layer == 2) density = 0.0045;
     density *= clamp(uStarDensity, 0.15, 3.0);
 
     if (h < density) {
@@ -191,7 +193,8 @@ vec3 sampleSky(vec3 dir) {
   vec3 rd = vec3(rxz.x, dir.y, rxz.y);
 
   // 银河带收窄：3.0 → 4.6，避免星云铺满整个天空（用户反馈「一大片还是显灰」）
-  float band = exp(-pow(rd.y * 4.6, 2.0));
+  // 银河带更窄（4.6 → 6.5）：带外彻底黑，带内才有云气
+  float band = exp(-pow(rd.y * 6.5, 2.0));
   // S4：三层星云——大尺度云气、中尺度色块、小尺度丝状细节，各层流速不同形成视差
   float cloud = fbm3(rd * 2.6 + vec3(0.0, uTime * 0.004, 0.0), 4);
   float cloud2 = fbm3(rd * 6.4 - vec3(2.7, uTime * 0.009, 1.3), 3);
@@ -207,15 +210,15 @@ vec3 sampleSky(vec3 dir) {
   // 亮度/饱和都往上推：Reinhard 会把中低亮度压灰，所以这里先用「饱和色 × 更高系数」
   // 把颜色顶起来，再交给 tone map，暗部才不会是同一片灰。
   vec3 saturated = mix(vec3(dot(nebColor, vec3(0.299, 0.587, 0.114))), nebColor, 2.1);
-  vec3 neb = saturated * cloud * 0.44
-    + vec3(0.78, 0.30, 0.46) * pow(cloud, 3.2) * 0.30
-    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.4) * 0.26
-    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.4) * 0.14;
+  // 星云整体压到原来的一半以下：只要「隐约一片」，不要铺满天空
+  vec3 neb = saturated * cloud * 0.20
+    + vec3(0.78, 0.30, 0.46) * pow(cloud, 3.2) * 0.12
+    + mix(paletteB, paletteA, hueMix) * pow(cloud2, 2.4) * 0.10
+    + mix(paletteC, paletteB, hueMix) * pow(cloud3, 2.4) * 0.05;
   // band^2.2：只让星云贴近银河带，带外保持干净的黑，不再整片发灰
-  float bandCore = pow(band, 2.2);
+  float bandCore = pow(band, 3.0);
   col += neb * bandCore * uNebula * (1.0 - dust * 0.85);
 
-  col *= mix(0.80, 1.0, smoothstep(0.0, 0.45, band));
   return col;
 }
 
