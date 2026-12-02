@@ -126,26 +126,32 @@ export default function CloudVolumes({
     const list: Puff[] = []
     const budget = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1
     const clusterCount = Math.round(9 * budget)
+    // 云从**山顶**向**场景中心**扩散：沿「山心 → 原点」这条轴排布，
+    // t=0 在山顶最密、t=1 接近中心最稀；横向按扇形张开，读作云从山顶淌下来。
+    const axisX = 0 - focus[0]
+    const axisZ = 0 - focus[1]
+    const axisLen = Math.hypot(axisX, axisZ) || 1
+    const dirX = axisX / axisLen
+    const dirZ = axisZ / axisLen
+    const perpX = -dirZ
+    const perpZ = dirX
     for (let c = 0; c < clusterCount; c += 1) {
-      // 云团分两组：**围绕山顶**（更密、更低）与**围绕场景中心**（更散、略高），
-      // 两组叠在一起才不会只剩一团孤云，也不会在画面上方留出大片空天。
-      const aroundPeak = rand() < 0.7
-      const baseX = aroundPeak ? focus[0] : 0
-      const baseZ = aroundPeak ? focus[1] : 0
-      const spread = aroundPeak ? radius * 0.16 : radius * 0.30
-      const ang = rand() * Math.PI * 2
-      const rr = Math.pow(rand(), 0.6) * spread
-      const cx = baseX + Math.cos(ang) * rr
-      const cz = baseZ + Math.sin(ang) * rr
+      // 偏山顶：pow(t, 0.8) 让簇更集中在上半段（山顶 → 山腰）
+      const t = Math.pow(rand(), 0.85) * 0.9
+      // 横向扇形：越靠近中心张得越开
+      const fan = (radius * 0.06 + radius * 0.30 * t) * (rand() * 2 - 1)
+      const along = radius * (0.05 + 0.62 * t) * (0.75 + rand() * 0.5)
+      const cx = focus[0] + dirX * along + perpX * fan
+      const cz = focus[1] + dirZ * along + perpZ * fan
       // 云「趴」在地形上方：贴地取高度，而不是悬在某个固定平面
       // （悬空云在俯视时会因透视视差跑到展台外面，读起来就是「偏移」）
       const groundY = Math.max(0, sampleHeight(cx, cz))
-      const cy = groundY + baseHeight * (aroundPeak ? 1 : 0.55) + rand() * thickness * 1.0
+      const cy = groundY + baseHeight * (1 - t * 0.45) + rand() * thickness * 1.0
       const perCluster = 4 + Math.floor(rand() * 4)
       for (let i = 0; i < perCluster; i += 1) {
         const a = rand() * Math.PI * 2
-        const clusterR = Math.pow(rand(), 0.65) * 3.4 * thickness
-        const puffR = 1.9 + rand() * 2.8
+        const clusterR = Math.pow(rand(), 0.65) * (2.2 + 2.6 * t) * thickness
+        const puffR = (1.9 + rand() * 2.8) * (1.05 - 0.35 * t)
         const aspectX = 1.25 + rand() * 0.5
         const aspectY = 0.5 + rand() * 0.2
         // 正方形边界：按「团块横向半宽」留边，避免云伸出展台上空
