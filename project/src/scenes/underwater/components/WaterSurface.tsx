@@ -235,37 +235,33 @@ void main() {
     // 反射模糊：用两层不同尺度的法线扰动采样天空，避免反射像镜面贴纸
     vec3 Rn = normalize(R + vec3((ripple2 - 0.5) * 0.14, 0.0, (ripple2 - 0.5) * 0.14));
     vec3 skyRefl = mix(waterSkyColor(R), waterSkyColor(Rn), 0.5);
-    // 反射权重：菲涅尔放大 1.45 倍，让掠射角「整片水面反天光」的观感更明显
-    float reflAmount = clamp(fresnel * 1.45 + 0.06, 0.0, 0.94);
+    // 反射权重：只保留少量反光（0–0.42），让深蓝水色成为主色，掠射才带一点天光
+    float reflAmount = clamp(fresnel * 0.75 + 0.04, 0.0, 0.42);
 
     // 水柱厚度：波谷更深、波峰更浅（透出一点海底环境色），并做「深水→浅水」双色
     float trough = 1.0 - smoothstep(0.15, 0.95, vCrest);
-    vec3 deepTint = uDeepColor * 1.25;
-    // 浅水色也保持蓝色调（原来偏青绿，用户要求「海水颜色调为深蓝」）
-    vec3 shallowTint = mix(uDeepColor, vec3(0.07, 0.26, 0.55), 0.50);
-    vec3 body = mix(deepTint, shallowTint, smoothstep(0.15, 0.95, vCrest) * 0.55 + 0.10 * ripple2);
+    vec3 deepTint = uDeepColor * 1.15;
+    // 浅水色只做很轻微的提亮，保持整体是「深蓝」而不是发青发白
+    vec3 shallowTint = mix(uDeepColor, vec3(0.05, 0.18, 0.42), 0.22);
+    vec3 body = mix(deepTint, shallowTint, smoothstep(0.15, 0.95, vCrest) * 0.32 + 0.06 * ripple2);
 
     // 反射与折射显式插值：refracted = 水色（透射），reflected = 天空（反射），
     // 权重由菲涅尔给出 —— 掠射趋近反射、俯视趋近水色，中间连续无跳变。
     vec3 refracted = body;
     // 反射色与水体本身混合：真实反射里也带着水体的深蓝，
     // 纯天空色会让掠射区显得「白花花一片」。
-    vec3 reflected = mix(skyRefl, uDeepColor * 2.6, 0.34);
+    vec3 reflected = mix(skyRefl, uDeepColor * 2.2, 0.55);
     vec3 col = mix(refracted, reflected, reflAmount);
     // 太阳高光：锐利核心 + 宽泛光晕，构成「水面闪」而不是一片白
     float sunDot = clamp(dot(R, normalize(uSunDir)), 0.0, 1.0);
     // 高光不再是一堆针尖亮点：锐利核心降一档、叠一个宽得多的晕，
     // 再乘反射权重，让它在波面上是一片会流动的亮带而不是「点阵」。
-    float specSharp = pow(sunDot, 220.0) * 1.6 + pow(sunDot, 30.0) * 0.30;
+    float specSharp = pow(sunDot, 220.0) * 0.85 + pow(sunDot, 30.0) * 0.10;
     col += mix(skyRefl, vec3(1.0), 0.25) * specSharp * reflAmount;
-    // 菲涅尔边缘增亮：掠射时水面整体更接近天空（这是「反光强」的关键一项）
-    col += skyRefl * fresnel * 0.20;
-    float foam = smoothstep(0.86, 1.0, vCrest) * (0.40 + 0.60 * ripple2);
-    col = mix(col, vec3(0.86, 0.94, 1.0), foam * 0.50);
     // 水面本身要「有颜色」：即使俯视也以水色为主，只有掠射才让位给天空反射
     // 「减少透射」：水面基本不透明（0.86 起），只有极掠射角度才略微增亮
     // 「减小透明混合」：水面基本不透明（0.94 起），水色盖住海床，不再像一层薄膜。
-    float alpha = clamp(0.94 + 0.05 * fresnel - 0.02 * trough + foam * 0.04, 0.0, 0.995) * uIntensity * rimFade;
+    float alpha = clamp(0.96 + 0.02 * fresnel - 0.01 * trough, 0.0, 0.99) * uIntensity * rimFade;
     gl_FragColor = vec4(col, alpha);
   }
 }
@@ -296,7 +292,7 @@ export default function WaterSurface({
         uRippleDensity: { value: 1 },
         uWaveDensity: { value: 1 },
         uSkyColor: { value: new THREE.Color('#bfe4f2') },
-        uDeepColor: { value: new THREE.Color('#05182f') },
+        uDeepColor: { value: new THREE.Color('#0a2f56') },
         uSunDir: { value: new THREE.Vector3(0.35, 0.8, 0.25).normalize() },
       },
       vertexShader: VERTEX,
