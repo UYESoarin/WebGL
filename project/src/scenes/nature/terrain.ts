@@ -132,7 +132,7 @@ type ControlPoint = readonly [number, number]
 
 // ---------------------------------------------------------------------------
 // 河心线：绕山脚的弧线（半径 ≈ 坡脚半径，山脚直接落在河岸上）
-const ARC_R = TERRAIN_SIZE * 0.365
+const ARC_R = TERRAIN_SIZE * 0.66
 const ARC_C = { x: -TERRAIN_SIZE * 0.5, z: -TERRAIN_SIZE * 0.5 }
 function arcPoint(deg: number): ControlPoint {
   const rad = (deg * Math.PI) / 180
@@ -454,14 +454,14 @@ function mountainHeight(x: number, z: number, t: number, d: number): number {
   const detail = ridgedMultifractal(x * 0.06 + 11.2, z * 0.06 + 2.4, 4)
 
   // u^1.35：坡脚附近极缓（不会被读成陡坎），靠近峰顶才明显加速
-  const body = Math.pow(u, 1.35) * 20.0 * along * (0.85 + 0.28 * ridge)
+  const body = Math.pow(u, 1.35) * 25.0 * along * (0.85 + 0.28 * ridge)
   const grain = Math.pow(u, 0.8) * (detail - 0.45) * 2.2
   return mask * (body + grain)
 }
 
 /** 山心（远角顶点，作者坐标）与坡脚半径（= 河弧半径） */
 const MOUNTAIN_CENTER = { x: -TERRAIN_SIZE * 0.5, z: -TERRAIN_SIZE * 0.5 }
-const R_FOOT = TERRAIN_SIZE * 0.39
+const R_FOOT = TERRAIN_SIZE * 0.70
 
 /** 河道剖面（对 |d|/halfWidth 的平滑分段）：0 = 水槽底，1 = 岸顶 */
 function carveProfile(dn: number): number {
