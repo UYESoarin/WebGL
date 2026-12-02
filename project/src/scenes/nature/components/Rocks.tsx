@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { TERRAIN_SIZE, mulberry32, riverCenter, sampleHeight, sampleSlope } from '../terrain'
+import { TERRAIN_SIZE, mulberry32, riverQuery, sampleHeight, sampleSlope } from '../terrain'
 
 interface RocksProps {
   /** 密度倍率（0 时只剩极少量河石） */
@@ -43,7 +43,8 @@ export default function Rocks({ density, colored = true }: RocksProps) {
       const x = (rand() * 2 - 1) * (half - 6)
       const z = (rand() * 2 - 1) * (half - 6)
       const slope = sampleSlope(x, z)
-      const riverDist = Math.abs(z - riverCenter(x))
+      const q = riverQuery(x, z)
+      const riverDist = Math.abs(q.shore)
       const y = sampleHeight(x, z)
 
       // 陡坡成堆的碎石 / 河岸卵石 / 林线以上的裸岩；平地几乎不放

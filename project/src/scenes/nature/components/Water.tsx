@@ -5,7 +5,7 @@ import { NOISE_GLSL } from '../../../engine/shaders/noise'
 import { usePlanarReflection } from '../../../engine/fx/usePlanarReflection'
 import type { PlanarReflectionUniforms } from '../../../engine/fx/usePlanarReflection'
 import type { Quality } from '../../../types/scene'
-import { TERRAIN_SIZE, WATER_LEVEL, riverCenter, riverWidth, sampleHeight } from '../terrain'
+import { RIVER_LENGTH, TERRAIN_SIZE, riverPath, sampleHeight } from '../terrain'
 
 interface WaterProps {
   /** 0 = 关闭（不渲染），>0 为水量系数（影响透明度与反射强度） */
@@ -145,8 +145,8 @@ void main() {
 /**
  * 河谷水面（instruction/03 §3）。
  *
- * 几何：沿 `riverCenter(x)` 采样 160 段生成条带，左右各半宽（随 x 有粗细变化），
- *       顶点高度贴合地形（`sampleHeight`）+ 2cm，法线用地形有限差分，整条河 1 draw call。
+ * 几何：沿「河心线」节点向两侧扩半个河宽生成条带（跟随弯曲河道），
+ *       水面高度取节点的 `waterY`（沿程极缓下降）。整条河 1 draw call。
  * 着色：菲涅尔混合「深水色 ↔ 天空反射色」+ 太阳镜面 + 噪声法线扰动
  *       + 折射项（水深指数吸收）与平滑的反射/折射权重，不依赖反射 RT 也有保底观感。
  *
@@ -165,10 +165,17 @@ export default function Water({
   fresnelPow,
 }: WaterProps) {
   const timeRef = useRef(0)
-  const half = TERRAIN_SIZE / 2 - 1.2
 
   const geometry = useMemo(() => {
-    const SEGMENTS = 160
+    // 几何沿「河心线」生成条带：每取一个河心线节点，沿其法线向两侧各扩半个河宽。
+    // 这样水面天然跟随弯曲河道（旧版按 x 采样、z=riverCenter(x)，弯道处会被拉直）。
+    // 只保留落在展台范围内的河段：河心线两端会伸出地基，水面不能悬到展台外
+    const halfExtent = TERRAIN_SIZE / 2 - 1.2
+    const path = riverPath().filter(
+      (n) => Math.abs(n.x) <= halfExtent && Math.abs(n.z) <= halfExtent,
+    )
+    const SEGMENTS = Math.max(2, path.length - 1)
+    const ACROSS = 4
     const positions: number[] = []
     const normals: number[] = []
     const uvs: number[] = []
@@ -176,33 +183,29 @@ export default function Water({
     const indices: number[] = []
 
     for (let i = 0; i <= SEGMENTS; i += 1) {
-      const t = i / SEGMENTS
-      const x = -half + t * half * 2
-      const zc = riverCenter(x)
-      // 河宽随位置变化，避免「水管」感
-      // 与地形共用同一条宽度曲线：水面宽度 = 地形「水面区间」宽度，
-      // 这样水缘永远贴着河床抬升的位置（留 0.15 的轻微内缩避免与岸面 z-fighting）。
-      const width = Math.max(2.2, riverWidth(x) - 0.15)
-      // 横向 4 个采样点：边缘 → 中心 → 边缘，深度才能连续变化
-      const ACROSS = 4
-      for (let s = 0; s <= ACROSS; s += 1) {
-        const sT = s / ACROSS
-        const z = zc + (sT * 2 - 1) * width * 0.5
+      const idx = Math.round((i / SEGMENTS) * (path.length - 1))
+      const node = path[idx]
+      // 轻微内缩，避免与河岸面 z-fighting
+      const halfWidth = Math.max(1.1, node.width * 0.5 - 0.08)
+      for (let sIdx = 0; sIdx <= ACROSS; sIdx += 1) {
+        const sT = sIdx / ACROSS
+        const offset = (sT * 2 - 1) * halfWidth
+        const x = node.x + node.nx * offset
+        const z = node.z + node.nz * offset
         const bed = sampleHeight(x, z)
-        const depth = Math.max(WATER_LEVEL - bed, 0)
-        positions.push(x, WATER_LEVEL, z)
-        // 水面本身是水平的，细碎法线扰动交给片元噪声
+        const depth = Math.max(node.waterY - bed, 0)
+        positions.push(x, node.waterY, z)
+        // 水面本身是平的，细碎法线扰动交给片元噪声
         normals.push(0, 1, 0)
-        uvs.push(t, sT)
+        uvs.push(node.t / RIVER_LENGTH, sT)
         depths.push(depth)
       }
     }
 
-    const ACROSS = 4
     for (let i = 0; i < SEGMENTS; i += 1) {
-      for (let s = 0; s < ACROSS; s += 1) {
-        const a = i * (ACROSS + 1) + s
-        const b = (i + 1) * (ACROSS + 1) + s
+      for (let sIdx = 0; sIdx < ACROSS; sIdx += 1) {
+        const a = i * (ACROSS + 1) + sIdx
+        const b = (i + 1) * (ACROSS + 1) + sIdx
         indices.push(a, a + 1, b, a + 1, b + 1, b)
       }
     }
@@ -215,7 +218,7 @@ export default function Water({
     geo.setIndex(indices)
     geo.normalizeNormals()
     return geo
-  }, [half])
+  }, [])
 
   useEffect(() => () => geometry.dispose(), [geometry])
 

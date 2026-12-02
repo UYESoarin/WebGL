@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import ContactShadows, { type ContactSpot } from '../../../engine/diorama/ContactShadows'
-import { mulberry32, riverDistance, sampleHeight, sampleSlope, TERRAIN_SIZE } from '../terrain'
+import { mulberry32, riverQuery, sampleHeight, sampleSlope, TERRAIN_SIZE } from '../terrain'
 
 interface TreesProps {
   active: boolean
@@ -116,8 +116,14 @@ uniform float uWindSpeed;
     for (let c = 0; c < clusterCount * 2 && written < count; c += 1) {
       const cx = (rand() * 2 - 1) * (half - 8)
       const cz = (rand() * 2 - 1) * (half - 8)
-      if (sampleSlope(cx, cz) > 0.32) continue
-      if (riverDistance(cx, cz) < 4.5) continue
+      if (sampleSlope(cx, cz) > 0.36) continue
+      const qc = riverQuery(cx, cz)
+      if (qc.shore < 2.5) continue
+      // 林斑只出现在两种地方：山地侧的中低坡（针叶林），或河岸带（河岸林）
+      // d<0 = 远侧山地（针叶林），d>=-3 且离河近 = 河岸林
+      const mountainForest = qc.d < -3
+      const riparian = qc.shore > 2.5 && qc.shore < 9 && qc.d >= -3
+      if (!mountainForest && !riparian) continue
       const cy = sampleHeight(cx, cz)
       if (cy < 0.5 || cy > 15) continue
       const patch = Math.sin(cx * 0.09) * Math.cos(cz * 0.08) + Math.sin((cx + cz) * 0.05)
@@ -130,8 +136,8 @@ uniform float uWindSpeed;
         const x = cx + Math.cos(ang) * rr
         const z = cz + Math.sin(ang) * rr
         if (Math.abs(x) > half - 6 || Math.abs(z) > half - 6) continue
-        if (sampleSlope(x, z) > 0.34) continue
-        if (riverDistance(x, z) < 3.5) continue
+        if (sampleSlope(x, z) > 0.38) continue
+        if (riverQuery(x, z).shore < 1.5) continue
         const y = sampleHeight(x, z)
         if (y < 0.5 || y > 15) continue
 

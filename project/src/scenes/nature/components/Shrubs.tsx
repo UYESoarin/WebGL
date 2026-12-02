@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { TERRAIN_SIZE, mulberry32, riverCenter, sampleHeight, sampleSlope } from '../terrain'
+import { TERRAIN_SIZE, mulberry32, riverQuery, sampleHeight, sampleSlope } from '../terrain'
 
 interface ShrubsProps {
   density: number
@@ -41,7 +41,7 @@ export default function Shrubs({ density }: ShrubsProps) {
       const x = (rand() * 2 - 1) * (half - 4)
       const z = (rand() * 2 - 1) * (half - 4)
       if (sampleSlope(x, z) > 0.34) continue
-      if (Math.abs(z - riverCenter(x)) < 5.5) continue
+      if (riverQuery(x, z).shore < 2.2) continue
       const y = sampleHeight(x, z)
       if (y < -0.4 || y > 15) continue
       // 成片分布：与树的密度掩码错开相位，形成林缘灌木带

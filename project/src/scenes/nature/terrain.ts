@@ -1,18 +1,34 @@
 import * as THREE from 'three'
 
 /**
- * 自然场景地形（instruction/03 §1）。
+ * 自然场景地形（V1-N 重构：河心线 SDF + 两侧独立地形 + 最后下切）。
  *
- * 高度场 h(x,z) = 草甸缓起伏 + 单侧局部山体（ridged 山脊）+ 次山脊 + 河谷浅下切。
- * 颜色用「顶点色 + 高度/坡度混合」代替贴图（instruction/03 §1.2 的 MVP）：
- *   - 低处草绿，高处偏黄绿；
- *   - 坡度大 → 岩石灰；
- *   - 高处 → 雪白；
- *   - 河谷底 → 沙色。
+ * 为什么重做：旧版是「一个高度场里用 valley 项压出河道」，
+ * 结果河岸两侧地貌没有本质区别——山脚和平原被同一个噪声函数拉平，
+ * 河岸处要么像细缝、要么像悬空水片，读不出「一条河分开两种地貌」。
+ *
+ * 新做法（参考 init/refactor 的河谷方案，按 diorama 尺度缩化）：
+ *   1) 河心线：Catmull-Rom 控制点 → 折线采样（含弧长 t、切线、法线、河宽、水面高度）；
+ *   2) signed distance：查询点到河心线的「带符号最近距离」d（d>0 = 山地侧，d<0 = 平原侧）；
+ *   3) 两侧独立生成：山地侧 = ridged 多重分形（离河越远振幅越大）；
+ *      平原侧 = 低频 fBm + 冲积扇 + 农田台阶（格网量化）；
+ *      中间用 smoothstep 权重混合，而不是让一个噪声函数插值；
+ *   4) 河道最后下切：分槽底 / 岸坡 / 一级阶地三段平滑剖面，水面高度沿程缓降，
+ *      保证「水面严格水平（几乎）」且水缘永远贴着真正的岸线。
+ *
+ * 尺度：作者尺度边长 85（展台 halfSize 11 / k≈0.306 → 世界约 26 m）。
+ * 所有高度单位为作者尺度。
  */
 
-/** 只生成「以场景中心为基准的一半范围」：边长 85（原 170 的中心裁剪） */
+/** 只生成「以场景中心为基准的一半范围」：边长 85 */
 export const TERRAIN_SIZE = 85
+
+/** 水面基准高度（沿程会缓慢下降） */
+export const WATER_LEVEL = -1.15
+/** 河槽底部相对水面的深度 */
+export const RIVER_BED = WATER_LEVEL - 1.45
+/** 沿程水面坡度（米/单位）：视觉上几乎水平，但有缓慢下降 */
+const WATER_SLOPE = 0.0016
 
 /** 确定性伪随机（mulberry32），用于植被散布 */
 export function mulberry32(seed: number): () => number {
@@ -26,9 +42,26 @@ export function mulberry32(seed: number): () => number {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 基础数学（与之前的实现保持一致）
+// ---------------------------------------------------------------------------
+
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / (edge1 - edge0 || 1e-6))
+  return t * t * (3 - 2 * t)
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t
+}
+
 function hash2(x: number, y: number): number {
-  const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123
-  return v - Math.floor(v)
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123
+  return s - Math.floor(s)
 }
 
 function valueNoise(x: number, y: number): number {
@@ -42,143 +75,418 @@ function valueNoise(x: number, y: number): number {
   const b = hash2(xi + 1, yi)
   const c = hash2(xi, yi + 1)
   const d = hash2(xi + 1, yi + 1)
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
+  return lerp(lerp(a, b, u), lerp(c, d, u), v)
 }
 
-function fbm(x: number, y: number, octaves: number): number {
+/** 普通 fBm（平原用：低频为主） */
+function fbm(x: number, y: number, octaves = 3): number {
   let sum = 0
-  let amp = 0.5
-  let freq = 1
+  let amp = 1
+  let norm = 0
+  let fx = x
+  let fy = y
   for (let i = 0; i < octaves; i += 1) {
-    sum += valueNoise(x * freq, y * freq) * amp
-    freq *= 2.03
-    amp *= 0.5
+    sum += valueNoise(fx, fy) * amp
+    norm += amp
+    amp *= 0.45
+    fx *= 2.0
+    fy *= 2.0
   }
-  return sum
+  return sum / norm
 }
 
 /** ridged 噪声：1−|2n−1|，用于山脊线 */
 function ridged(x: number, y: number): number {
-  const n = fbm(x, y, 4)
-  return 1 - Math.abs(n * 2 - 1)
-}
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)))
-  return t * t * (3 - 2 * t)
-}
-
-/** 河谷中心线：x 方向的缓慢蛇形 */
-/** 河床高度：水面放在它上面固定距离，水深由此产生 */
-export const RIVER_BED = -2.6
-
-/** 水面高度（世界 y） */
-export const WATER_LEVEL = -1.15
-
-export function riverCenter(x: number): number {
-  return Math.sin(x * 0.032) * 8 + Math.sin(x * 0.011) * 5
-}
-
-/** 归一化高斯隆起：u,v ∈ [−1,1]（相对地形半边长） */
-function gauss(u: number, v: number, cu: number, cv: number, r: number): number {
-  const du = u - cu
-  const dv = v - cv
-  return Math.exp(-(du * du + dv * dv) / (r * r))
+  const n = valueNoise(x, y)
+  return 1 - Math.abs(2 * n - 1)
 }
 
 /**
- * 高度场（对应「博物馆展台」要求：整体平坦且薄，只在需要处局部隆起）。
- *
- *   1. 草甸：低频 fBm 缓起伏（±0.8），保证地基整体很薄；
- *   2. 主山体：放在一侧边缘（-X/−Z 象限）的局部高斯山块，只在那一带加厚，
- *      山体内部用 ridged 噪声长山脊，读起来像真山，而不是一堵环墙；
- *   3. 次山脊：另一处较小的局部隆起，给画面第二个层次；
- *   4. 河谷：沿蛇形中心线浅下切 1.2 左右，只在草甸区域明显。
- *
- * 刻意不做「四周环山」：那会形成盆地式地基（中间薄、四周厚）。
+ * 脊状多重分形（山地用）：每层把上一层的 ridged 结果再锐化一次，
+ * 得到「主山脊 + 次级冲沟」的层次，而不是一片均匀的疙瘩。
  */
-function height(x: number, z: number): number {
-  // 特征（主山体/次峰）的位置定义在「作者坐标」±85 里，裁剪只改变采样范围，
-  // 不改变山体自身的尺寸与位置，这样缩小的只是展台范围，内容仍保持原有细节尺度。
-  const half = 85
-  const u = x / half
-  const v = z / half
-
-  // 1) 草甸缓起伏
-  const meadow = (fbm(x * 0.012 + 1.3, z * 0.012 + 5.7, 4) - 0.47) * 1.9
-
-  // 2) 主山体：大尺度高斯包络 × ridged 山脊，最高约 34（作者尺度）
-  const massifMask = gauss(u, v, -0.30, -0.36, 0.40)
-  const ridge = ridged(x * 0.019 + 3.7, z * 0.019 + 9.1)
-  const massif = massifMask * (10 + ridge * 14)
-
-  // 3) 主峰：不再用窄高斯锥（会形成尖塔状的「尖峰」），
-  //    改为更宽的圆顶 + 一圈山肩，读起来像被侵蚀过的山体而不是锥子。
-  const peakDist2 = (u + 0.30) * (u + 0.30) + (v + 0.36) * (v + 0.36)
-  const summit = Math.exp(-peakDist2 / 0.026) * 7.5
-  const shoulderMask = gauss(u, v, -0.34, -0.40, 0.62)
-  const shoulder = shoulderMask * (1.8 + ridged(x * 0.026 + 5.1, z * 0.026 + 1.7) * 1.3)
-
-  // 4) 次山脊（画面另一侧，形成夹峙）
-  const spurMask = gauss(u, v, 0.46, 0.30, 0.22)
-  const spur = spurMask * (5 + ridged(x * 0.03 + 7.3, z * 0.03 + 2.9) * 10)
-
-  // 5) 第三座小尖峰（靠近边界，拉开远景层次）
-  const farMask = gauss(u, v, 0.02, 0.58, 0.16)
-  const farPeak = farMask * (7 + ridged(x * 0.045 + 1.9, z * 0.045 + 4.4) * 9)
-
-  // 6) 河谷横剖面（本次重做的重点）：
-  //    水面（|d| < waterHalf）→ 河床从 RIVER_BED 抬到水面高度 WATER_LEVEL（浅滩/沙岸）
-  //    → 岸上（d > waterHalf）→ 从 WATER_LEVEL 平滑抬到岸顶地形（草甸/坡地）
-  //    两侧用「外岸陡、内岸缓」的 bankWidth 控制坡度；山脚处 bankWidth 放大，避免峡谷夹壁。
-  //    这样水面边缘永远贴着「高程 = 水面」的岸线，水深连续到 0，不会出现悬空水片或深槽；
-  //    也顺带解决了「水面被地形盖过」的问题（bedFlat 只需要压平河床，不需要外插到岸上）。
-  const centerZ = riverCenter(x)
-  const dz = z - centerZ
-  const d = Math.abs(dz)
-  const waterHalf = riverWidth(x) * 0.5
-  const curvature = riverCurvature(x)
-  const onOuterSide = Math.sign(dz || 1) === Math.sign(curvature || 1)
-  const bankSteep = onOuterSide ? 1 + Math.abs(curvature) * 1.2 : 1 - Math.abs(curvature) * 0.55
-  const bankWidth = (3.2 + 3.0 * bankSteep) * (1 + 1.6 * massifMask)
-
-  // 山体在河道附近被削开，形成山口而不是夹壁
-  const riverCarve = 1 - smoothstep(waterHalf + 2, waterHalf + 22, d)
-  const massifCut = massif * (1 - 0.5 * riverCarve)
-  const terrainBase = meadow + massifCut + summit + shoulder + spur + farPeak
-
-  let y: number
-  if (d <= waterHalf) {
-    // 水下：中心最深，靠近水缘抬到水面高度（水深连续 → 无悬空水片）
-    const t = smoothstep(waterHalf * 0.35, waterHalf, d)
-    y = RIVER_BED + (WATER_LEVEL - RIVER_BED) * t
-  } else {
-    // 岸上：从水面高度平滑抬到地形高度
-    const t = smoothstep(0, 1, Math.min(1, (d - waterHalf) / bankWidth))
-    y = WATER_LEVEL + (terrainBase - WATER_LEVEL) * t
+function ridgedMultifractal(x: number, y: number, octaves = 6): number {
+  let sum = 0
+  let amp = 1
+  let norm = 0
+  let fx = x
+  let fy = y
+  let prev = 1
+  for (let i = 0; i < octaves; i += 1) {
+    let r = ridged(fx, fy)
+    r = r * r * prev
+    sum += r * amp
+    norm += amp
+    prev = 0.55 + r * 0.75
+    amp *= 0.5
+    fx *= 2.03
+    fy *= 2.03
   }
-
-  // 7) 山体为连续曲面：按用户反馈去掉「崖壁台阶化」（量化高度会让山看起来像千层饼），
-  //    改为仅用 ridged 噪声本身的山脊起伏表现岩壁，不再做高度量化。
-
-  return y
+  return sum / norm
 }
 
-/** 河面宽度（作者尺度，含深浅变化）：3.6–7.4 */
+// ---------------------------------------------------------------------------
+// 河心线：控制点 → Catmull-Rom 折线（含弧长、切线、法线、河宽、水面高度）
+// ---------------------------------------------------------------------------
+
+type ControlPoint = readonly [number, number]
+
+/**
+ * 河心线控制点（作者尺度）。
+ * 走向大致 −x → +x，所以「行进方向的左侧（+z 一侧）」被定义为山地侧。
+ * 控制点数量少、跨度大，是为了让河道有大弯，而不是高频抖动的细蛇。
+ */
+const RIVER_CONTROL: readonly ControlPoint[] = [
+  [-58, -10],
+  [-46, -3],
+  [-34, 5],
+  [-24, 9],
+  [-14, 7],
+  [-5, 1],
+  [5, -5],
+  [15, -8],
+  [25, -6],
+  [34, 1],
+  [44, 8],
+  [58, 12],
+]
+
+/** 采样出来的河心线节点 */
+export interface RiverNode {
+  x: number
+  z: number
+  /** 沿程弧长 */
+  t: number
+  /** 单位切线（指向下游） */
+  tx: number
+  tz: number
+  /** 单位法线（指向 +z 一侧 = 山地侧） */
+  nx: number
+  nz: number
+  /** 河面宽度（全宽） */
+  width: number
+  /** 该处水面高度 */
+  waterY: number
+}
+
+function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  const t2 = t * t
+  const t3 = t2 * t
+  return (
+    0.5 *
+    (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  )
+}
+
+/** 河宽：出山口窄、进平原宽，中间带缓变（3.6–8.2） */
+function widthAtT(t: number, total: number): number {
+  const s = clamp01(t / Math.max(1, total))
+  return 4.4 + 2.2 * Math.sin(s * Math.PI * 1.15 + 0.35) + 1.6 * s
+}
+
+function buildRiverPath(): RiverNode[] {
+  const nodes: RiverNode[] = []
+  const SEGMENTS = 10
+  const PER_SEGMENT = 10
+  const raw: { x: number; z: number }[] = []
+
+  for (let s = 0; s < RIVER_CONTROL.length - 1; s += 1) {
+    const p0 = RIVER_CONTROL[Math.max(0, s - 1)]
+    const p1 = RIVER_CONTROL[s]
+    const p2 = RIVER_CONTROL[s + 1]
+    const p3 = RIVER_CONTROL[Math.min(RIVER_CONTROL.length - 1, s + 2)]
+    for (let i = 0; i < PER_SEGMENT; i += 1) {
+      const u = i / PER_SEGMENT
+      raw.push({
+        x: catmullRom(p0[0], p1[0], p2[0], p3[0], u),
+        z: catmullRom(p0[1], p1[1], p2[1], p3[1], u),
+      })
+    }
+  }
+  const last = RIVER_CONTROL[RIVER_CONTROL.length - 1]
+  raw.push({ x: last[0], z: last[1] })
+
+  // 累计弧长
+  const totalApprox = raw.length * SEGMENTS
+  let t = 0
+  for (let i = 0; i < raw.length; i += 1) {
+    const cur = raw[i]
+    if (i > 0) {
+      const prev = raw[i - 1]
+      t += Math.hypot(cur.x - prev.x, cur.z - prev.z)
+    }
+    const ahead = raw[Math.min(raw.length - 1, i + 1)]
+    const behind = raw[Math.max(0, i - 1)]
+    let tx = ahead.x - behind.x
+    let tz = ahead.z - behind.z
+    const tl = Math.hypot(tx, tz) || 1
+    tx /= tl
+    tz /= tl
+    nodes.push({
+      x: cur.x,
+      z: cur.z,
+      t,
+      tx,
+      tz,
+      // 法线：把切线顺时针旋转 90° → 指向 +z 侧（山地侧）
+      nx: -tz,
+      nz: tx,
+      width: widthAtT(t, totalApprox),
+      waterY: WATER_LEVEL - t * WATER_SLOPE,
+    })
+  }
+  return nodes
+}
+
+const RIVER_PATH = buildRiverPath()
+export const RIVER_LENGTH = RIVER_PATH[RIVER_PATH.length - 1]?.t ?? 1
+
+/** 供 Water 等组件按河心线生成条带（只读） */
+export function riverPath(): readonly RiverNode[] {
+  return RIVER_PATH
+}
+
+/**
+ * 查询点相对河心线的带符号距离场。
+ * d > 0：山地侧；d < 0：平原侧；t：最近点的沿程弧长（用于查河宽/水面高度）。
+ */
+export interface RiverQuery {
+  t: number
+  d: number
+  width: number
+  waterY: number
+  /** 到水缘的距离（<=0 表示在水面内） */
+  shore: number
+}
+
+// --- SDF 网格（惰性构建，双线性采样）-----------------------------------------
+// 为什么需要：height()/sampleSlope()/AO 会对同一个点反复查询河心线距离，
+// 而逐次扫描 111 段折线在 3 万顶点上是平方级开销（实测 >1.5 s）。
+// 这里按 192² 预计算一次「带符号距离 + 弧长 + 河宽 + 水面高度」，
+// 之后所有查询都是 4 次数组读取 + 双线性插值（亚毫秒级）。
+const SDF_MARGIN = 12
+const SDF_MIN = -(TERRAIN_SIZE / 2 + SDF_MARGIN)
+const SDF_MAX = TERRAIN_SIZE / 2 + SDF_MARGIN
+const SDF_RES = 192
+const SDF_STEP = (SDF_MAX - SDF_MIN) / (SDF_RES - 1)
+
+interface SdfGrid {
+  d: Float32Array
+  t: Float32Array
+  w: Float32Array
+  y: Float32Array
+}
+
+let sdfGrid: SdfGrid | null = null
+
+function buildSdf(): SdfGrid {
+  const d = new Float32Array(SDF_RES * SDF_RES)
+  const t = new Float32Array(SDF_RES * SDF_RES)
+  const w = new Float32Array(SDF_RES * SDF_RES)
+  const y = new Float32Array(SDF_RES * SDF_RES)
+
+  for (let j = 0; j < SDF_RES; j += 1) {
+    const pz = SDF_MIN + j * SDF_STEP
+    for (let i = 0; i < SDF_RES; i += 1) {
+      const px = SDF_MIN + i * SDF_STEP
+      let best = Infinity
+      let bi = 0
+      let bu = 0
+      for (let k = 0; k < RIVER_PATH.length - 1; k += 1) {
+        const a = RIVER_PATH[k]
+        const b = RIVER_PATH[k + 1]
+        const abx = b.x - a.x
+        const abz = b.z - a.z
+        const apx = px - a.x
+        const apz = pz - a.z
+        const len2 = abx * abx + abz * abz || 1e-6
+        let u = (apx * abx + apz * abz) / len2
+        u = u < 0 ? 0 : u > 1 ? 1 : u
+        const cx = a.x + abx * u
+        const cz = a.z + abz * u
+        const dist = Math.hypot(px - cx, pz - cz)
+        if (dist < best) {
+          best = dist
+          bi = k
+          bu = u
+        }
+      }
+      const a = RIVER_PATH[bi]
+      const b = RIVER_PATH[bi + 1] ?? a
+      const cx = lerp(a.x, b.x, bu)
+      const cz = lerp(a.z, b.z, bu)
+      // 与法线 (nx,nz)=(-tz,tx) 保持同向：+z 一侧 d>0（山地侧）
+      const sign = (pz - cz) * a.tx - (px - cx) * a.tz
+      const idx = j * SDF_RES + i
+      d[idx] = best * (sign >= 0 ? 1 : -1)
+      t[idx] = lerp(a.t, b.t, bu)
+      w[idx] = lerp(a.width, b.width, bu)
+      y[idx] = lerp(a.waterY, b.waterY, bu)
+    }
+  }
+  return { d, t, w, y }
+}
+
+function bilinear(arr: Float32Array, fx: number, fz: number): number {
+  const x0 = Math.floor(fx)
+  const z0 = Math.floor(fz)
+  const x1 = Math.min(SDF_RES - 1, x0 + 1)
+  const z1 = Math.min(SDF_RES - 1, z0 + 1)
+  const tx = fx - x0
+  const tz = fz - z0
+  const i00 = z0 * SDF_RES + x0
+  const i10 = z0 * SDF_RES + x1
+  const i01 = z1 * SDF_RES + x0
+  const i11 = z1 * SDF_RES + x1
+  const a = arr[i00] + (arr[i10] - arr[i00]) * tx
+  const b = arr[i01] + (arr[i11] - arr[i01]) * tx
+  return a + (b - a) * tz
+}
+
+/**
+ * 查询点相对河心线的带符号距离场（SDF 网格 + 双线性）。
+ * d > 0：山地侧；d < 0：平原侧；t：最近点的沿程弧长；shore：到水缘的距离。
+ */
+export function riverQuery(x: number, z: number): RiverQuery {
+  if (!sdfGrid) sdfGrid = buildSdf()
+  const fx = (x - SDF_MIN) / SDF_STEP
+  const fz = (z - SDF_MIN) / SDF_STEP
+  const cx = fx < 0 ? 0 : fx > SDF_RES - 1 ? SDF_RES - 1 : fx
+  const cz = fz < 0 ? 0 : fz > SDF_RES - 1 ? SDF_RES - 1 : fz
+  const d = bilinear(sdfGrid.d, cx, cz)
+  const t = bilinear(sdfGrid.t, cx, cz)
+  const width = bilinear(sdfGrid.w, cx, cz)
+  const waterY = bilinear(sdfGrid.y, cx, cz)
+  return { t, d, width, waterY, shore: Math.abs(d) - width * 0.5 }
+}
+
+// ---------------------------------------------------------------------------
+// 兼容旧 API（Trees/Grass/Rocks/Shrubs/Water 之前用的是这几个函数）
+// ---------------------------------------------------------------------------
+
+/** 给定 x，返回河心线的 z（取最近采样节点） */
+export function riverCenter(x: number): number {
+  let best = Infinity
+  let z = 0
+  for (let i = 0; i < RIVER_PATH.length; i += 1) {
+    const n = RIVER_PATH[i]
+    const dist = Math.abs(n.x - x)
+    if (dist < best) {
+      best = dist
+      z = n.z
+    }
+  }
+  return z
+}
+
+/** 给定 x，返回河面宽度（取最近采样节点） */
 export function riverWidth(x: number): number {
-  return 4.6 + Math.sin(x * 0.071 + 1.9) * 1.0 + Math.sin(x * 0.023 + 0.4) * 1.6
+  let best = Infinity
+  let w = 4.4
+  for (let i = 0; i < RIVER_PATH.length; i += 1) {
+    const n = RIVER_PATH[i]
+    const dist = Math.abs(n.x - x)
+    if (dist < best) {
+      best = dist
+      w = n.width
+    }
+  }
+  return w
 }
 
-/** 河道的弯曲程度（归一化到 −1..1）：用于「外岸陡、内岸缓」的不对称河岸 */
-export function riverCurvature(x: number): number {
-  const e = 2.5
-  const second = (riverCenter(x + e) - 2 * riverCenter(x) + riverCenter(x - e)) / (e * e)
-  return Math.max(-1, Math.min(1, second * 60))
-}
-
-/** 到水缘的距离：<=0 表示在水面内，>0 是岸上的距离 */
+/** 到水缘的距离（<=0 在水里） */
 export function riverDistance(x: number, z: number): number {
-  return Math.abs(z - riverCenter(x)) - riverWidth(x) * 0.5
+  return riverQuery(x, z).shore
+}
+
+/** 是否在山地侧（用于植被/岩石的分布规则） */
+export function isMountainSide(x: number, z: number): boolean {
+  return riverQuery(x, z).d > 0
+}
+
+// ---------------------------------------------------------------------------
+// 高度场
+// ---------------------------------------------------------------------------
+
+/** 平原农田：格网量化的台阶高度（强化人工/农业感） */
+const FARM_CELL = 7.5
+const FARM_STEP = 0.34
+
+function plainHeight(x: number, z: number, t: number): number {
+  // 冲积平原：低频起伏 + 冲积扇（沿 t 轻微抬升，靠近山口略高）
+  const base = (fbm(x * 0.021 + 3.1, z * 0.021 + 7.7, 3) - 0.5) * 3.4
+  const fan = smoothstep(0.0, 0.45, t / RIVER_LENGTH) * 0.9
+  let h = base + fan - 0.35
+
+  // 农田格网：按单元把高度量化成小台阶，并用低频噪声让部分单元保持自然草甸
+  const cx = Math.floor(x / FARM_CELL)
+  const cz = Math.floor(z / FARM_CELL)
+  const cellRand = hash2(cx * 3.1 + 11.3, cz * 2.7 + 4.9)
+  const farmMask = smoothstep(0.25, 0.75, cellRand) // 约一半单元是田
+  const terrace = Math.round(h / FARM_STEP) * FARM_STEP
+  h = lerp(h, terrace, farmMask * 0.85)
+  return h
+}
+
+function mountainHeight(x: number, z: number, t: number, dist: number): number {
+  // 山脚在河谷处归零，向远处抬升 → 不会出现「腰斩式悬崖」
+  // 两段抬升：靠近河的一段较缓（可长针叶林的山坡），远处一段更陡（裸露岩壁/山脊）。
+  // 如果只用一个 smoothstep，山脚会立刻变成陡壁，树就长不上去、画面全是裸岩。
+  const lowerSlope = smoothstep(2.0, 16.0, dist) * 0.52
+  const upperRidge = smoothstep(16.0, 36.0, dist) * 0.48
+  const rise = lowerSlope + upperRidge
+  // 沿河道方向的主山体分布：有的河段山更高（读起来更像一条山脉而非一圈墙）
+  const along = 0.55 + 0.85 * valueNoise(t * 0.028 + 5.3, 1.7)
+  const ridge = ridgedMultifractal(x * 0.0165 + 3.7, z * 0.0165 + 9.1, 6)
+  // 次级山脊（更细的沟壑）
+  const detail = ridgedMultifractal(x * 0.045 + 11.2, z * 0.045 + 2.4, 4)
+  const amp = (5.0 + 17 * along) * rise
+  // 基础抬升：即使本地 ridge 值很小，山体整体也随离河距离向上抬（形成连续山坡而不是疙瘩）
+  return ridge * amp + detail * amp * 0.32 + rise * 11.0
+}
+
+/** 河道剖面（对 |d|/halfWidth 的平滑分段）：0 = 水槽底，1 = 岸顶 */
+function carveProfile(dn: number): number {
+  // 槽内（dn<0.72）几乎全量下切；0.72–1.15 是河岸陡坡；再往外是阶地过渡
+  const channel = 1 - smoothstep(0.62, 0.95, dn)
+  const bank = smoothstep(0.95, 1.55, dn)
+  return lerp(channel, 0, bank)
+}
+
+/** 山地权重：d < 0（远侧）为山地，d > 0（近侧）为平原 */
+export function mountainWeight(d: number): number {
+  return smoothstep(-2.6, 7.5, -d)
+}
+
+/** 未经河道下切的「两侧混合地形」 */
+function blendedHeight(x: number, z: number, q: RiverQuery): number {
+  // d<0 = 山地侧（远侧，背景），d>0 = 平原侧（近侧，前景）
+  const mountainW = mountainWeight(q.d)
+  const plainW = 1 - mountainW
+  const dist = Math.abs(q.d)
+
+  const hMountain = mountainHeight(x, z, q.t, dist)
+  const hPlain = plainHeight(x, z, q.t)
+
+  // 关键：先按权重混合两侧地形，再单独下切河道。
+  // 两侧各自的「离河归零」不参与对方的混合，避免河岸处出现被拉平的假象。
+  return hMountain * mountainW + hPlain * plainW
+}
+
+/** 完整高度：混合地形 + 河道下切（水面严格接近水平） */
+function height(x: number, z: number): number {
+  const q = riverQuery(x, z)
+  const base = blendedHeight(x, z, q)
+
+  const halfWidth = q.width * 0.5
+  const dn = Math.abs(q.d) / Math.max(halfWidth, 0.6)
+  const carve = carveProfile(dn)
+
+  // 河槽底：水面 − 河槽深度；水面沿程只有极缓的下降
+  const bedY = q.waterY - (WATER_LEVEL - RIVER_BED)
+  // 只往下压，不往上抬（否则会把平原整体抬起来）
+  const carved = Math.min(base, bedY)
+  return lerp(base, carved, carve)
 }
 
 export function sampleHeight(x: number, z: number): number {
@@ -193,62 +501,166 @@ export function sampleSlope(x: number, z: number): number {
   return Math.min(1, Math.hypot(dx, dz) / 2.2)
 }
 
-const C_GRASS_LOW = new THREE.Color('#3f6b33')
-const C_GRASS_HIGH = new THREE.Color('#7fa356')
-const C_ROCK = new THREE.Color('#6d6558')
-const C_SNOW = new THREE.Color('#dde8ee')
-const C_SAND = new THREE.Color('#8c7f62')
-const C_SCREE = new THREE.Color('#5a544b')
+// ---------------------------------------------------------------------------
+// 网格 + 顶点色
+// ---------------------------------------------------------------------------
 
-export function createNatureTerrain(options?: {
+const C_GRASS: readonly [number, number, number] = [0.36, 0.5, 0.24]
+const C_GRASS_DRY: readonly [number, number, number] = [0.56, 0.56, 0.3]
+const C_FARM_A: readonly [number, number, number] = [0.52, 0.6, 0.3]
+const C_FARM_B: readonly [number, number, number] = [0.62, 0.58, 0.34]
+const C_FARM_C: readonly [number, number, number] = [0.42, 0.52, 0.26]
+const C_ROCK: readonly [number, number, number] = [0.44, 0.4, 0.35]
+const C_ROCK_DARK: readonly [number, number, number] = [0.3, 0.28, 0.26]
+const C_SNOW: readonly [number, number, number] = [0.92, 0.94, 0.96]
+const C_SAND: readonly [number, number, number] = [0.78, 0.72, 0.56]
+
+interface TerrainOptions {
+  /** 边长（作者尺度） */
   size?: number
+  /** 每边分段数 */
   segments?: number
-}): THREE.BufferGeometry {
-  const size = options?.size ?? TERRAIN_SIZE
-  const segments = options?.segments ?? 170
-  const geometry = new THREE.PlaneGeometry(size, size, segments, segments)
-  geometry.rotateX(-Math.PI / 2)
+}
 
-  const position = geometry.attributes.position as THREE.BufferAttribute
-  const colors = new Float32Array(position.count * 3)
-  const color = new THREE.Color()
+export function createNatureTerrain(options: TerrainOptions = {}): THREE.BufferGeometry {
+  const size = options.size ?? TERRAIN_SIZE
+  const segments = options.segments ?? 170
+  const half = size / 2
+  const step = size / segments
 
-  for (let i = 0; i < position.count; i += 1) {
-    const x = position.getX(i)
-    const z = position.getZ(i)
-    const y = height(x, z)
-    position.setY(i, y)
+  const positions: number[] = []
+  const colors: number[] = []
 
-    const slope = sampleSlope(x, z)
-    const hNorm = THREE.MathUtils.clamp((y + 2) / 36, 0, 1)
-    const riverDist = Math.abs(z - riverCenter(x))
+  // 先只算高度网格（每点一次 height()）。坡度和 AO 都从这张网格差分得到——
+  // 之前每点额外调用 4 次 height() 算坡度、8 次算 AO，等于把最贵的部分做了 13 遍。
+  const heights = new Float32Array((segments + 1) * (segments + 1))
+  const slopes = new Float32Array((segments + 1) * (segments + 1))
+  const queries: RiverQuery[] = []
 
-    // 草 → 岩（坡度）→ 雪（高度）；河谷底沙色
-    color.copy(C_GRASS_LOW).lerp(C_GRASS_HIGH, Math.min(1, hNorm * 2.4))
-    color.lerp(C_ROCK, smoothstep(0.32, 0.62, slope))
-    color.lerp(C_SNOW, smoothstep(0.58, 0.82, hNorm) * (1 - smoothstep(0.52, 0.78, slope)))
-    color.lerp(C_SCREE, smoothstep(16, 26, y) * 0.35)
-    color.lerp(C_SAND, (1 - smoothstep(4, 9, riverDist)) * 0.85)
-
-    // 曲率 AO：邻居平均高度高于自身 → 凹地/谷底压暗；低于自身 → 山脊略提亮。
-    // 这是「零成本」的 AO——只烘焙一次顶点色，运行时不增加任何 draw call 或采样。
-    const aoRadius = (size / segments) * 3
-    let neighbor = 0
-    for (let a = 0; a < 8; a += 1) {
-      const ang = (a / 8) * Math.PI * 2
-      neighbor += height(x + Math.cos(ang) * aoRadius, z + Math.sin(ang) * aoRadius)
+  for (let j = 0; j <= segments; j += 1) {
+    for (let i = 0; i <= segments; i += 1) {
+      const idx = j * (segments + 1) + i
+      const x = -half + i * step
+      const z = -half + j * step
+      heights[idx] = height(x, z)
+      queries[idx] = riverQuery(x, z)
     }
-    neighbor /= 8
-    const ao = THREE.MathUtils.clamp(1 - (neighbor - y) * 0.42, 0.6, 1.08)
-
-    // 轻微明暗扰动，避免大片纯色
-    const tint = (0.92 + valueNoise(x * 0.35, z * 0.35) * 0.16) * ao
-    colors[i * 3] = color.r * tint
-    colors[i * 3 + 1] = color.g * tint
-    colors[i * 3 + 2] = color.b * tint
   }
 
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  // 坡度：中心差分（越界用夹紧）
+  const at = (i: number, j: number): number =>
+    heights[Math.min(segments, Math.max(0, j)) * (segments + 1) + Math.min(segments, Math.max(0, i))]
+  for (let j = 0; j <= segments; j += 1) {
+    for (let i = 0; i <= segments; i += 1) {
+      const idx = j * (segments + 1) + i
+      const dx = (at(i + 1, j) - at(i - 1, j)) / (2 * step)
+      const dz = (at(i, j + 1) - at(i, j - 1)) / (2 * step)
+      slopes[idx] = Math.min(1, Math.hypot(dx, dz) / 2.2)
+    }
+  }
+
+  const colorRand = mulberry32(4711)
+  void colorRand
+
+  for (let j = 0; j <= segments; j += 1) {
+    for (let i = 0; i <= segments; i += 1) {
+      const idx = j * (segments + 1) + i
+      const x = -half + i * step
+      const z = -half + j * step
+      const y = heights[idx]
+      const slope = slopes[idx]
+      const q = queries[idx]
+
+      // 曲率 AO：从高度网格取 8 个邻点，比自身低处更暗（零成本的凹陷遮蔽）
+      const aoR = 3
+      let neighbor = 0
+      for (let a = 0; a < 8; a += 1) {
+        const ang = (a / 8) * Math.PI * 2
+        neighbor += at(
+          i + Math.round(Math.cos(ang) * aoR),
+          j + Math.round(Math.sin(ang) * aoR),
+        )
+      }
+      neighbor /= 8
+      const ao = Math.min(1.12, Math.max(0.52, 1 - (neighbor - y) * 0.38))
+
+      const mountainW = mountainWeight(q.d)
+      let r: number
+      let g: number
+      let b: number
+
+      if (mountainW > 0.45) {
+        // 山地：岩石 / 碎石 / 雪线，草只长在低缓处
+        const hNorm = clamp01((y - 2) / 30)
+        const rockT = smoothstep(0.18, 0.5, slope + hNorm * 0.3)
+        const base = smoothstep(0.45, 0.8, hNorm)
+        const rock = lerp(1, 0.55, base)
+        r = lerp(C_GRASS_DRY[0], lerp(C_ROCK_DARK[0], C_ROCK[0], rock), rockT)
+        g = lerp(C_GRASS_DRY[1], lerp(C_ROCK_DARK[1], C_ROCK[1], rock), rockT)
+        b = lerp(C_GRASS_DRY[2], lerp(C_ROCK_DARK[2], C_ROCK[2], rock), rockT)
+        // 高处积雪
+        const snow = smoothstep(24, 30, y) * (0.6 - slope * 0.5)
+        r = lerp(r, C_SNOW[0], clamp01(snow))
+        g = lerp(g, C_SNOW[1], clamp01(snow))
+        b = lerp(b, C_SNOW[2], clamp01(snow))
+        // 山脚针叶林下层：偏深的墨绿
+        const forestFloor = smoothstep(1.5, 6.5, y) * (1 - snow) * (1 - rockT * 0.8)
+        r = lerp(r, 0.2, forestFloor * 0.55)
+        g = lerp(g, 0.3, forestFloor * 0.55)
+        b = lerp(b, 0.17, forestFloor * 0.55)
+      } else {
+        // 平原：农田色块 + 草甸 + 河岸沙
+        const cx = Math.floor(x / FARM_CELL)
+        const cz = Math.floor(z / FARM_CELL)
+        const cellRand = hash2(cx * 3.1 + 11.3, cz * 2.7 + 4.9)
+        const farmMask = smoothstep(0.25, 0.75, cellRand)
+        const farm = cellRand < 0.34 ? C_FARM_A : cellRand < 0.67 ? C_FARM_B : C_FARM_C
+        const meadow = lerp(C_GRASS[0], C_GRASS_DRY[0], valueNoise(x * 0.15, z * 0.15))
+        const grass = [meadow, C_GRASS[1], C_GRASS[2]] as const
+        const shore = 1 - smoothstep(0.6, 4.5, q.shore)
+        const farmBlend = farmMask * 0.85
+
+        r = lerp(grass[0], farm[0], farmBlend)
+        g = lerp(grass[1], farm[1], farmBlend)
+        b = lerp(grass[2], farm[2], farmBlend)
+        // 田埂/格网暗线：单元边界提一点暗色，强化人工格网
+        const edge = Math.min(
+          Math.abs((x / FARM_CELL) % 1),
+          Math.abs((z / FARM_CELL) % 1),
+          1 - Math.abs((x / FARM_CELL) % 1),
+          1 - Math.abs((z / FARM_CELL) % 1),
+        )
+        const edgeDark = (1 - smoothstep(0.0, 0.06, edge)) * farmBlend * 0.5
+        r *= 1 - edgeDark
+        g *= 1 - edgeDark
+        b *= 1 - edgeDark
+        // 河岸沙/砾石
+        r = lerp(r, C_SAND[0], shore)
+        g = lerp(g, C_SAND[1], shore)
+        b = lerp(b, C_SAND[2], shore)
+      }
+
+      positions.push(x, y, z)
+      colors.push(r * ao, g * ao, b * ao)
+    }
+  }
+
+  const indices: number[] = []
+  for (let j = 0; j < segments; j += 1) {
+    for (let i = 0; i < segments; i += 1) {
+      const a = j * (segments + 1) + i
+      const b = a + 1
+      const c = a + segments + 1
+      const d = c + 1
+      indices.push(a, c, b, b, c, d)
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.setIndex(indices)
   geometry.computeVertexNormals()
+  geometry.computeBoundingSphere()
   return geometry
 }
