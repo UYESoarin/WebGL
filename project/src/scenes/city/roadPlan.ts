@@ -1,49 +1,49 @@
 /**
- * 城市场景规划层（greybox v6：削减为三栋楼、修正尺寸、空中轨道横跨场景）。
+ * 城市场景规划层（greybox v7：建筑铺满街区、贴边、无缝隙；全息空中道路回到沿 z 方向）。
  *
  * 结构（作者坐标，`CITY_HALF = 20`，x 向右、z 朝相机）：
  *
- *   ┌──────────── 建筑街区（block）────────────┐
- *   │  塔（街角）   商业楼                       │
- *   │  办公楼                                    │
- *   │              ← 留白（广场）→               │
- *   ├── 人行道 3.5 ─────────────────────────────┤
- *   │  车行道 7（贴 +z / +x 两条边，L 形）        │
+ *   ┌──────────── 街区（建筑即边界墙）───────────┐
+ *   │  塔（远角）  │                             │
+ *   │  办公楼（贴 -x 边一整列）  │  商业楼（拉长，   │
+ *   │                            │  切角对道路转角）│
+ *   ├── 人行道 3.0 ─────────────────────────────┤
+ *   │  车行道 8（贴 +z / +x 两条边，L 形）        │
  *   └───────────────────────────────────────────┘
  *
- * 三栋楼全部**贴街区远角**排布，把近侧（+x/+z 一侧）留成空广场——这是本场景
- * 刻意留的「留白」，也是相机看过来的前景。
- *
- * 修改位置/尺寸**只改本文件**；`CityGreybox` 只按这些数值拼几何体，
- * `scripts/check-city-plan.ts` 会对越界/重叠/带内位置做断言。
+ * 三条设计约束（也由 `scripts/check-city-plan.ts` 断言）：
+ *   1. 建筑**铺满街区**、彼此无缝隙，且至少一面贴到街区边界（建筑即边界墙）；
+ *   2. 商业楼被拉长，其**切角**正好对着道路转角（人行道拐弯处）；
+ *   3. 空中道路是**漂浮全息面**，回到「沿 z、与 +x 边地面路同向」。
  */
 
 export const CITY_HALF = 20
 
 // ── 道路 ───────────────────────────────────────────────────────────────
-export const ROAD_WIDTH = 7
-export const ROAD_INNER = CITY_HALF - ROAD_WIDTH // 13
-export const ROAD_Z = CITY_HALF - ROAD_WIDTH / 2 // 16.5
-export const ROAD_X = CITY_HALF - ROAD_WIDTH / 2 // 16.5
+export const ROAD_WIDTH = 8
+export const ROAD_INNER = CITY_HALF - ROAD_WIDTH // 12
+export const ROAD_Z = CITY_HALF - ROAD_WIDTH / 2 // 16
+export const ROAD_X = CITY_HALF - ROAD_WIDTH / 2 // 16
 
 // ── 人行道 / 台基 ──────────────────────────────────────────────────────
-export const SIDEWALK_WIDTH = 3.5
-export const BLOCK_EDGE = ROAD_INNER - SIDEWALK_WIDTH // 9.5
+export const SIDEWALK_WIDTH = 3
+export const BLOCK_EDGE = ROAD_INNER - SIDEWALK_WIDTH // 9
 export const PODIUM_HEIGHT = 0.42
 
 // ── 斑马线 / 交通灯 ────────────────────────────────────────────────────
-/** 靠近转角一侧（真实路口的斑马线紧贴交叉口） */
-export const CROSSWALK_X = 9.4
-export const CROSSWALK_DEPTH = 2.8
+export const CROSSWALK_X = 8.2
+export const CROSSWALK_DEPTH = 2.6
 export const CROSSWALK_STRIPES = 6
-export const CROSSWALK_STRIPE_WIDTH = 0.42
+export const CROSSWALK_STRIPE_WIDTH = 0.44
 
-// ── 空中轨道：横跨整个场景（沿 x），从展台一侧穿到另一侧 ────────────────
-export const SKYWAY_Z = 11.4 // 落在「人行道/车道分界」上空，避开街区建筑
-export const SKYWAY_Y = 9.6
-export const SKYWAY_WIDTH = 4.2
+// ── 全息空中道路：沿 z（与 +x 边地面路同向），漂浮、无桥墩 ──────────────
+export const SKYWAY_X = ROAD_X
+export const SKYWAY_Y = 8.6
+export const SKYWAY_WIDTH = 4.4
+export const SKYWAY_Z_FROM = -14
+export const SKYWAY_Z_TO = 14
 
-// ── 建筑（三栋，闭合体块，坐落在台基上） ────────────────────────────────
+// ── 建筑（三栋，铺满街区、无缝隙、贴边） ────────────────────────────────
 export interface CityBuildingSpec {
   id: 'tower' | 'commercial' | 'office'
   xMin: number
@@ -52,44 +52,51 @@ export interface CityBuildingSpec {
   zMax: number
   height: number
   crown?: 'spire' | 'chamfer' | 'antenna'
+  /** 切角尺寸；切角永远在 (+x, +z) 角，用来对齐道路转角 */
   chamfer?: number
   color: string
 }
 
+/** 街区内部：x/z 都是 [-CITY_HALF, BLOCK_EDGE] */
+const X0 = -CITY_HALF // -20
+const Z0 = -CITY_HALF // -20
+/** 左列宽度（塔 + 办公楼），右边界正好与商业楼相接 */
+const LEFT_COL = -10.4
+
 export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
-  // 塔：街区最远角（视觉左上），带塔尖
+  // 塔：街区远角，贴 -x / -z 两边
   {
     id: 'tower',
-    xMin: -18.6,
-    xMax: -10.4,
-    zMin: -18.6,
-    zMax: -10.4,
+    xMin: X0,
+    xMax: LEFT_COL,
+    zMin: Z0,
+    zMax: LEFT_COL,
     height: 30,
     crown: 'spire',
     color: '#2f4f8f',
   },
-  // 商业楼：塔右侧，切角朝广场
-  {
-    id: 'commercial',
-    xMin: -8.6,
-    xMax: -2.0,
-    zMin: -18.0,
-    zMax: -12.2,
-    height: 17,
-    crown: 'chamfer',
-    chamfer: 2.2,
-    color: '#9ccf45',
-  },
-  // 办公楼：塔正下方，贴 -x 边
+  // 办公楼：左列下半段，贴 -x 边并接到街区 +z 边
   {
     id: 'office',
-    xMin: -18.6,
-    xMax: -12.0,
-    zMin: -8.4,
-    zMax: -2.6,
+    xMin: X0,
+    xMax: LEFT_COL,
+    zMin: LEFT_COL,
+    zMax: BLOCK_EDGE,
     height: 12,
     crown: 'antenna',
     color: '#2f7d52',
+  },
+  // 商业楼：拉长的沿街长条，铺满右侧与下侧；(+x,+z) 角切角对着道路转角
+  {
+    id: 'commercial',
+    xMin: LEFT_COL,
+    xMax: BLOCK_EDGE,
+    zMin: Z0,
+    zMax: BLOCK_EDGE,
+    height: 16,
+    crown: 'chamfer',
+    chamfer: 3.4,
+    color: '#9ccf45',
   },
 ] as const
 
@@ -98,18 +105,22 @@ export interface CityLamp {
   z: number
 }
 
-/** 路灯：只两盏，沿 +z 边人行道内侧（不铺满、不重复） */
+/**
+ * 路灯：三盏——+z 边直路两盏、转角之后（+x 边直路）一盏，
+ * 保证「转弯之后的那段路也有灯」。
+ */
 export function createLampPositions(): CityLamp[] {
-  const z = ROAD_INNER - 1.2
+  const inset = 1.1
   return [
-    { x: -12.5, z },
-    { x: 2.5, z },
+    { x: -12.5, z: ROAD_INNER - inset },
+    { x: 1.5, z: ROAD_INNER - inset },
+    { x: ROAD_INNER - inset, z: -9.5 },
   ]
 }
 
 /** 交通灯：一根，站在斑马线端头的路缘（人行道内缘）上 */
 export function trafficLightPosition(): { x: number; z: number } {
-  return { x: CROSSWALK_X + CROSSWALK_DEPTH / 2 + 0.7, z: ROAD_INNER - 0.55 }
+  return { x: CROSSWALK_X + CROSSWALK_DEPTH / 2 + 0.7, z: ROAD_INNER - 0.5 }
 }
 
 /** 地面车辆：沿 +z 边单行道，从 +x 向 -x 行驶 */
@@ -120,10 +131,10 @@ export function roadEnd(): { x: number; z: number } {
   return { x: -CITY_HALF - 2.5, z: ROAD_Z }
 }
 
-/** 空中轨道：沿 x 横跨整个场景 */
+/** 全息车道两端：沿 z（与 +x 边地面路同向） */
 export function skywayStart(): [number, number, number] {
-  return [-CITY_HALF - 1.5, SKYWAY_Y, SKYWAY_Z]
+  return [SKYWAY_X, SKYWAY_Y, SKYWAY_Z_FROM]
 }
 export function skywayEnd(): [number, number, number] {
-  return [CITY_HALF + 1.5, SKYWAY_Y, SKYWAY_Z]
+  return [SKYWAY_X, SKYWAY_Y, SKYWAY_Z_TO]
 }

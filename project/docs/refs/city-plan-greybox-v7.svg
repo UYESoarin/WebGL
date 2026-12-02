@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="772" height="772">
+<rect width="100%" height="100%" fill="#0e1216"/>
+<rect x="26" y="26" width="720" height="720" fill="none" stroke="#5a6b7a" stroke-width="1.5"/>
+<rect x="26.0" y="602.0" width="576.0" height="144.0" fill="#3a4046" fill-opacity="1"/>
+<rect x="602.0" y="26.0" width="144.0" height="576.0" fill="#3a4046" fill-opacity="1"/>
+<rect x="26.0" y="548.0" width="576.0" height="54.0" fill="#4b5259" fill-opacity="1"/>
+<rect x="548.0" y="26.0" width="54.0" height="522.0" fill="#4b5259" fill-opacity="1"/>
+<rect x="26.0" y="26.0" width="522.0" height="522.0" fill="#2b3138" fill-opacity="1"/>
+<rect x="31.4" y="31.4" width="511.2" height="511.2" fill="#343b43" fill-opacity="1"/>
+<rect x="26.0" y="26.0" width="172.8" height="172.8" fill="#2f4f8f" fill-opacity="0.96"/>
+<rect x="26.0" y="198.8" width="172.8" height="349.2" fill="#2f7d52" fill-opacity="0.96"/>
+<rect x="198.8" y="26.0" width="349.2" height="522.0" fill="#9ccf45" fill-opacity="0.96"/>
+<polygon points="486.8,548 548,548 548,486.8" fill="#343b43"/>
+<rect x="510.2" y="617.5" width="46.8" height="7.9" fill="#dfe5ec" fill-opacity="1"/>
+<rect x="510.2" y="638.5" width="46.8" height="7.9" fill="#dfe5ec" fill-opacity="1"/>
+<rect x="510.2" y="659.5" width="46.8" height="7.9" fill="#dfe5ec" fill-opacity="1"/>
+<rect x="510.2" y="680.5" width="46.8" height="7.9" fill="#dfe5ec" fill-opacity="1"/>
+<rect x="510.2" y="701.5" width="46.8" height="7.9" fill="#dfe5ec" fill-opacity="1"/>
+<rect x="510.2" y="722.5" width="46.8" height="7.9" fill="#dfe5ec" fill-opacity="1"/>
+<rect x="634.4" y="134.0" width="79.2" height="504.0" fill="#6fd6ff" fill-opacity="0.45"/>
+<circle cx="569.6" cy="593" r="5" fill="#ff4d4d"/>
+<circle cx="161" cy="582.1999999999999" r="3.2" fill="#ffe6b8"/>
+<circle cx="413" cy="582.1999999999999" r="3.2" fill="#ffe6b8"/>
+<circle cx="582.1999999999999" cy="215" r="3.2" fill="#ffe6b8"/>
+</svg>

@@ -20,8 +20,10 @@ import {
   ROAD_Z,
   SIDEWALK_WIDTH,
   SKYWAY_WIDTH,
+  SKYWAY_X,
   SKYWAY_Y,
-  SKYWAY_Z,
+  SKYWAY_Z_FROM,
+  SKYWAY_Z_TO,
   createLampPositions,
   trafficLightPosition,
 } from '../src/scenes/city/roadPlan.ts'
@@ -54,7 +56,16 @@ const builtArea = CITY_BUILDINGS.reduce(
   (sum, b) => sum + (b.xMax - b.xMin) * (b.zMax - b.zMin),
   0,
 )
-assert(builtArea / blockArea < 0.45, `建筑占地比 ${(builtArea / blockArea).toFixed(2)} 过高（应留白）`)
+assert(builtArea / blockArea > 0.9, `建筑占地比 ${(builtArea / blockArea).toFixed(2)} 过低（应铺满街区、建筑即边界墙）`)
+// 至少一面贴到街区边界
+for (const b of CITY_BUILDINGS) {
+  const touches =
+    Math.abs(b.xMin + CITY_HALF) < 0.05 ||
+    Math.abs(b.xMax - BLOCK_EDGE) < 0.05 ||
+    Math.abs(b.zMin + CITY_HALF) < 0.05 ||
+    Math.abs(b.zMax - BLOCK_EDGE) < 0.05
+  assert(touches, `${b.id} 没有贴到街区边界`)
+}
 
 // ── 3. 斑马线：长轴平行车流（x），沿路宽（z）重复，落在车道内 ──
 const span = ROAD_WIDTH - 1.0
@@ -65,6 +76,7 @@ for (let i = 0; i < CROSSWALK_STRIPES; i += 1) {
   assert(z + CROSSWALK_STRIPE_WIDTH / 2 <= CITY_HALF, `条纹 ${i} 越过路外缘`)
 }
 assert(CROSSWALK_X + CROSSWALK_DEPTH / 2 < ROAD_INNER, '斑马线应落在车行道靠转角一段内')
+assert(CROSSWALK_X + CROSSWALK_DEPTH / 2 > BLOCK_EDGE - 1, '斑马线应靠近转角')
 
 // ── 4. 交通灯 / 路灯：都在人行道带内 ──
 const tl = trafficLightPosition()
@@ -77,11 +89,17 @@ for (const l of lamps) {
   assert(onA || onB, `路灯 (${l.x}, ${l.z}) 不在人行道带内`)
 }
 
-// ── 5. 空中轨道：横跨场景（沿 x 通长），且不穿过街区建筑 ──
-assert(SKYWAY_Z >= BLOCK_EDGE, '空中轨道应走在街区之外（人行道/车道上空）')
-assert(SKYWAY_WIDTH > 0 && SKYWAY_Y > 0, '空中轨道尺寸非法')
+// ── 5. 全息空中道路：沿 z、与 +x 边地面路同 x、落在车道上方、长度短于地面路 ──
+const skyLen = SKYWAY_Z_TO - SKYWAY_Z_FROM
+assert(Math.abs(SKYWAY_X - ROAD_X) < 1e-6, '全息道路应与 +x 边地面路同 x（同向平行）')
+assert(
+  SKYWAY_X - SKYWAY_WIDTH / 2 >= ROAD_INNER && SKYWAY_X + SKYWAY_WIDTH / 2 <= CITY_HALF,
+  '全息道路应落在 +x 车行道上方',
+)
+assert(skyLen > 0 && skyLen < CITY_HALF * 2, '全息道路长度应短于地面道路一侧')
+assert(SKYWAY_Y > 0, '全息道路应抬高悬空')
 const tallest = Math.max(...CITY_BUILDINGS.map((b) => b.height))
-assert(SKYWAY_Y < tallest, '空中轨道应低于最高塔（视觉上从楼前穿过）')
+assert(SKYWAY_Y < tallest, '全息道路应低于最高塔（从楼前穿过）')
 
 // ── 6. 俯视图（1 作者单位 = 18px，-z 向上）──
 const SCALE = 18
@@ -124,16 +142,16 @@ for (let i = 0; i < CROSSWALK_STRIPES; i += 1) {
     '#dfe5ec',
   )
 }
-// 空中轨道：沿 x 通长
-rect(-CITY_HALF - 1.5, SKYWAY_Z - SKYWAY_WIDTH / 2, CITY_HALF + 1.5, SKYWAY_Z + SKYWAY_WIDTH / 2, '#4f7fa3', 0.55)
+// 全息空中道路：沿 z
+rect(SKYWAY_X - SKYWAY_WIDTH / 2, SKYWAY_Z_FROM, SKYWAY_X + SKYWAY_WIDTH / 2, SKYWAY_Z_TO, '#6fd6ff', 0.45)
 svg.push(`<circle cx="${px(tl.x)}" cy="${py(tl.z)}" r="5" fill="#ff4d4d"/>`)
 for (const l of lamps) {
   svg.push(`<circle cx="${px(l.x)}" cy="${py(l.z)}" r="3.2" fill="#ffe6b8"/>`)
 }
 svg.push('</svg>')
-writeFileSync('docs/refs/city-plan-greybox-v6.svg', svg.join('\n'))
+writeFileSync('docs/refs/city-plan-greybox-v7.svg', svg.join('\n'))
 writeFileSync(
-  'docs/refs/city-plan-greybox-v6.json',
+  'docs/refs/city-plan-greybox-v7.json',
   JSON.stringify({
     cityHalf: CITY_HALF,
     roadWidth: ROAD_WIDTH,
@@ -144,7 +162,7 @@ writeFileSync(
     sidewalk: SIDEWALK_WIDTH,
     podiumHeight: PODIUM_HEIGHT,
     crosswalk: { x: CROSSWALK_X, depth: CROSSWALK_DEPTH, stripes: CROSSWALK_STRIPES, stripeW: CROSSWALK_STRIPE_WIDTH },
-    skyway: { z: SKYWAY_Z, y: SKYWAY_Y, width: SKYWAY_WIDTH, from: -CITY_HALF - 1.5, to: CITY_HALF + 1.5 },
+    skyway: { x: SKYWAY_X, y: SKYWAY_Y, width: SKYWAY_WIDTH, from: SKYWAY_Z_FROM, to: SKYWAY_Z_TO },
     buildings: CITY_BUILDINGS.map((b) => ({
       id: b.id,
       xMin: b.xMin,
@@ -164,5 +182,5 @@ console.log(
   `展台 ${CITY_HALF * 2}×${CITY_HALF * 2}；路宽 ${ROAD_WIDTH}；人行道 ${SIDEWALK_WIDTH}；街区 ${BLOCK_EDGE + CITY_HALF}`,
 )
 console.log(
-  `建筑 ${CITY_BUILDINGS.length} 栋，占地比 ${((builtArea / blockArea) * 100).toFixed(0)}%；空中轨道沿 x 通长 ${(CITY_HALF * 2 + 3).toFixed(0)}`,
+  `建筑 ${CITY_BUILDINGS.length} 栋，占地比 ${((builtArea / blockArea) * 100).toFixed(0)}%；全息道路沿 z 长 ${skyLen}`,
 )

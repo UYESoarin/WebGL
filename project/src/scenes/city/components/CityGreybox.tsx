@@ -15,14 +15,19 @@ import {
   ROAD_Z,
   SIDEWALK_WIDTH,
   SKYWAY_WIDTH,
+  SKYWAY_X,
   SKYWAY_Y,
-  SKYWAY_Z,
+  SKYWAY_Z_FROM,
+  SKYWAY_Z_TO,
   type CityBuildingSpec,
   createLampPositions,
   trafficLightPosition,
 } from '../roadPlan'
 
-/** 城市灰盒 v6：三栋楼 + 广场留白 + 横跨场景的空中轨道。 */
+/**
+ * 城市灰盒 v7：建筑铺满街区（即边界墙）+ 拉长商业楼切角对齐道路转角
+ * + 漂浮全息空中道路（沿 z）。
+ */
 export default function CityGreybox() {
   const lamps = useMemo(() => createLampPositions(), [])
   const trafficLight = useMemo(() => trafficLightPosition(), [])
@@ -32,11 +37,25 @@ export default function CityGreybox() {
       road: new THREE.MeshStandardMaterial({ color: '#3a4046', roughness: 0.94, metalness: 0.02 }),
       curb: new THREE.MeshStandardMaterial({ color: '#242a30', roughness: 0.86, metalness: 0.04 }),
       sidewalk: new THREE.MeshStandardMaterial({ color: '#4b5259', roughness: 0.88, metalness: 0.03 }),
-      plaza: new THREE.MeshStandardMaterial({ color: '#343b43', roughness: 0.86, metalness: 0.04 }),
       podium: new THREE.MeshStandardMaterial({ color: '#2b3138', roughness: 0.82, metalness: 0.06 }),
       stripe: new THREE.MeshStandardMaterial({ color: '#dfe5ec', roughness: 0.7, metalness: 0.02 }),
-      skyway: new THREE.MeshStandardMaterial({ color: '#4f7fa3', roughness: 0.55, metalness: 0.25 }),
-      glow: new THREE.MeshBasicMaterial({ color: '#9fd8ff' }),
+      holoSurface: new THREE.MeshBasicMaterial({
+        color: '#6fd6ff',
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+      holoEdge: new THREE.MeshBasicMaterial({
+        color: '#a8ecff',
+        transparent: true,
+        opacity: 0.75,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
       lamp: new THREE.MeshStandardMaterial({ color: '#3a3f46', roughness: 0.6, metalness: 0.35 }),
       lampHead: new THREE.MeshBasicMaterial({ color: '#ffe6b8' }),
       pole: new THREE.MeshStandardMaterial({ color: '#2a2f36', roughness: 0.62, metalness: 0.4 }),
@@ -58,9 +77,9 @@ export default function CityGreybox() {
   )
 
   /**
-   * 建筑几何：Shape 在 XY 平面 → 挤出沿 +Z → 旋转到 XZ。
-   * 旋转 -90° 后：(x, y, z) → (x, z, -y)，所以挤出的 [0, depth] 变成 y、shape 的
-   * y∈[0, d] 变成 z∈[-d, 0]；最后统一平移把底面放到 y=0、z 区间对回 [zMin, zMax]。
+   * 建筑几何：Shape 在 XY 平面 → 挤出沿 +Z → rotateX(-90°) 后 (x,y,z)→(x,z,-y)。
+   * 因此 shape 的 y=0 边映射到 z=zMax（+z 侧），切角也开在 shape 的 (w,0) 角，
+   * 正好落在 (+x, +z) 角——也就是道路转角那一侧。
    */
   const buildingGeometries = useMemo(() => {
     const out = {} as Record<CityBuildingSpec['id'], THREE.BufferGeometry>
@@ -92,6 +111,7 @@ export default function CityGreybox() {
   }, [])
 
   const roadLong = ROAD_INNER + CITY_HALF
+  const skywayLen = SKYWAY_Z_TO - SKYWAY_Z_FROM
 
   return (
     <group>
@@ -155,7 +175,7 @@ export default function CityGreybox() {
         receiveShadow
       />
 
-      {/* ── 街区台基（建筑地面层）+ 广场铺装 ── */}
+      {/* ── 街区台基（建筑地面层）：建筑直接压在上面，即边界墙 ── */}
       <mesh
         geometry={new THREE.BoxGeometry(BLOCK_EDGE + CITY_HALF, PODIUM_HEIGHT, BLOCK_EDGE + CITY_HALF)}
         material={materials.podium}
@@ -163,15 +183,8 @@ export default function CityGreybox() {
         castShadow
         receiveShadow
       />
-      <mesh
-        geometry={new THREE.PlaneGeometry(BLOCK_EDGE + CITY_HALF - 0.6, BLOCK_EDGE + CITY_HALF - 0.6)}
-        material={materials.plaza}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[(-CITY_HALF + BLOCK_EDGE) / 2, PODIUM_HEIGHT + 0.01, (-CITY_HALF + BLOCK_EDGE) / 2]}
-        receiveShadow
-      />
 
-      {/* ── 三栋闭合楼体 ── */}
+      {/* ── 三栋楼（铺满街区、彼此贴合） ── */}
       {CITY_BUILDINGS.map((b) => {
         const cx = (b.xMin + b.xMax) / 2
         const cz = (b.zMin + b.zMax) / 2
@@ -187,24 +200,24 @@ export default function CityGreybox() {
             {b.crown === 'spire' && (
               <>
                 <mesh
-                  geometry={new THREE.ConeGeometry(2.4, b.height * 0.18, 4)}
+                  geometry={new THREE.ConeGeometry(2.2, b.height * 0.18, 4)}
                   material={buildingMaterials[b.id]}
                   position={[cx, PODIUM_HEIGHT + b.height + b.height * 0.09, cz]}
                   rotation={[0, Math.PI / 4, 0]}
                   castShadow
                 />
                 <mesh
-                  geometry={new THREE.CylinderGeometry(0.06, 0.06, b.height * 0.12, 4)}
-                  material={materials.glow}
-                  position={[cx, PODIUM_HEIGHT + b.height * 1.24, cz]}
+                  geometry={new THREE.CylinderGeometry(0.06, 0.06, b.height * 0.14, 4)}
+                  material={materials.holoEdge}
+                  position={[cx, PODIUM_HEIGHT + b.height * 1.25, cz]}
                 />
               </>
             )}
             {b.crown === 'antenna' && (
               <mesh
-                geometry={new THREE.CylinderGeometry(0.05, 0.08, b.height * 0.16, 5)}
+                geometry={new THREE.CylinderGeometry(0.05, 0.08, b.height * 0.18, 5)}
                 material={materials.pole}
-                position={[cx, PODIUM_HEIGHT + b.height * 1.08, cz]}
+                position={[cx, PODIUM_HEIGHT + b.height * 1.09, cz]}
               />
             )}
           </group>
@@ -213,9 +226,9 @@ export default function CityGreybox() {
 
       {/* ── 斑马线：长轴平行车流（x），沿路宽（z）重复 ── */}
       {Array.from({ length: CROSSWALK_STRIPES }).map((_, i) => {
-        const span = ROAD_WIDTH - 1.0
+        const span = ROAD_WIDTH - 1.2
         const step = span / CROSSWALK_STRIPES
-        const z = ROAD_INNER + 0.5 + step * (i + 0.5)
+        const z = ROAD_INNER + 0.6 + step * (i + 0.5)
         return (
           <mesh
             key={`stripe-${i}`}
@@ -252,36 +265,37 @@ export default function CityGreybox() {
         />
       </group>
 
-      {/* ── 空中轨道：沿 x 横跨整个场景 ── */}
-      <mesh
-        geometry={new THREE.BoxGeometry(CITY_HALF * 2 + 3, 0.3, SKYWAY_WIDTH)}
-        material={materials.skyway}
-        position={[0, SKYWAY_Y, SKYWAY_Z]}
-        castShadow
-        receiveShadow
-      />
-      <mesh
-        geometry={new THREE.BoxGeometry(CITY_HALF * 2 + 3, 0.1, 0.2)}
-        material={materials.glow}
-        position={[0, SKYWAY_Y + 0.2, SKYWAY_Z - SKYWAY_WIDTH / 2 + 0.26]}
-      />
-      <mesh
-        geometry={new THREE.BoxGeometry(CITY_HALF * 2 + 3, 0.1, 0.2)}
-        material={materials.glow}
-        position={[0, SKYWAY_Y + 0.2, SKYWAY_Z + SKYWAY_WIDTH / 2 - 0.26]}
-      />
-      {/* 桥墩：两座，落在人行道带内 */}
-      {[-11, 8].map((x, i) => (
+      {/* ── 全息空中道路：沿 z 漂浮，无桥墩 ── */}
+      <group position={[SKYWAY_X, SKYWAY_Y, (SKYWAY_Z_FROM + SKYWAY_Z_TO) / 2]}>
+        {/* 半透明全息面 */}
         <mesh
-          key={`pier-${i}`}
-          geometry={new THREE.CylinderGeometry(0.4, 0.48, SKYWAY_Y, 8)}
-          material={materials.podium}
-          position={[x, SKYWAY_Y / 2, SKYWAY_Z]}
-          castShadow
+          geometry={new THREE.PlaneGeometry(SKYWAY_WIDTH, skywayLen)}
+          material={materials.holoSurface}
+          rotation={[-Math.PI / 2, 0, 0]}
         />
-      ))}
+        {/* 两条边线 */}
+        {[-1, 1].map((side) => (
+          <mesh
+            key={`edge-${side}`}
+            geometry={new THREE.PlaneGeometry(0.14, skywayLen)}
+            material={materials.holoEdge}
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[side * (SKYWAY_WIDTH / 2 - 0.12), 0.01, 0]}
+          />
+        ))}
+        {/* 中线（虚线段） */}
+        {Array.from({ length: 14 }).map((_, i) => (
+          <mesh
+            key={`dash-${i}`}
+            geometry={new THREE.PlaneGeometry(0.1, 0.9)}
+            material={materials.holoEdge}
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, 0.012, -skywayLen / 2 + 1 + i * (skywayLen / 14)]}
+          />
+        ))}
+      </group>
 
-      {/* ── 路灯：两盏 ── */}
+      {/* ── 路灯：+z 直路两盏，转角之后 +x 直路一盏 ── */}
       {lamps.map((lamp, i) => (
         <group key={`lamp-${i}`} position={[lamp.x, 0, lamp.z]}>
           <mesh
