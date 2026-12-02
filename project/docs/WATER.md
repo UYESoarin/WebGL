@@ -228,7 +228,7 @@ f = k*(dot(d,p) - c*t) + phase_i + warpPhase*wi     // 相位里带空间扰动
 | 项 | 调整 |
 | --- | --- |
 | 海水基色 | `uDeepColor` `#0a2f56 → #071f3d`（更深的海军蓝），`deepTint = uDeepColor*1.20` |
-| 泡沫 | 再收窄：`smoothstep(0.975,1.0,vCrest) × smoothstep(0.38,0.82, 高频噪声) × (0.30+0.70*ripple2)`，混合权重 0.22→**0.16**；只有最顶的一小撮波峰、且被噪声切成细条 |
+| 泡沫 | `smoothstep(0.975,1.0,vCrest) × smoothstep(0.62,0.88, 12 格低频噪声) × (0.40+0.60*ripple2)`，混合权重 **0.18**；低频门控 ⇒ 团块更大、数量更少，避免「细碎麻点」 |
 | alpha 误耦合（关键 bug） | 原 `alpha *= uIntensity`，而 `uIntensity` 绑定的是「光束强度」参数 → 调低光束强度时水面会变透明，与背景/物体混合后发黑。**已改为水面 alpha 只由自身决定**：水上 `clamp(0.88+0.03*fresnel-0.01*trough+foam*0.02, 0, 0.94)*rimFade`；水下 `clamp(mix(0.84,0.93,window)+crit*0.12, 0, 0.96)*rimFade` |
 | 水下全反射区 | `tir = uDeepColor*(1.05+0.55*ripple) + uSkyColor*0.05`，避免整片死黑 |
 

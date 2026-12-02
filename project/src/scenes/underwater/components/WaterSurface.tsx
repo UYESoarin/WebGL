@@ -253,13 +253,13 @@ void main() {
     // 纯天空色会让掠射区显得「白花花一片」。
     vec3 reflected = mix(skyRefl, uDeepColor * 2.2, 0.55);
     vec3 col = mix(refracted, reflected, reflAmount);
-    // 少量泡沫：只取最顶的一小撮波峰（0.975 起），再乘一层高频噪声打碎成细条，
-    // 覆盖面积与亮度都压得很低，避免出现大片白色泡沫。
-    float foamNoise = view_noise(vec2(vUv.x * 52.0, vUv.y * 52.0) + vec2(uTime * 0.22, -uTime * 0.16));
+    // 少量泡沫：低频噪声（12 格）门控，只在噪声的峰值区出现 → 团块更大、数量更少，
+    // 不再是「细碎麻点」；再乘最顶一撮波峰，保证泡沫只挂在浪尖。
+    float foamNoise = view_noise(vec2(vUv.x * 12.0, vUv.y * 12.0) + vec2(uTime * 0.06, -uTime * 0.045));
     float foam = smoothstep(0.975, 1.0, vCrest)
-               * smoothstep(0.38, 0.82, foamNoise)
-               * (0.30 + 0.70 * ripple2);
-    col = mix(col, vec3(0.70, 0.84, 0.94), foam * 0.16);
+               * smoothstep(0.62, 0.88, foamNoise)
+               * (0.40 + 0.60 * ripple2);
+    col = mix(col, vec3(0.70, 0.84, 0.94), foam * 0.18);
     // 太阳高光：锐利核心 + 宽泛光晕，构成「水面闪」而不是一片白
     float sunDot = clamp(dot(R, normalize(uSunDir)), 0.0, 1.0);
     // 高光不再是一堆针尖亮点：锐利核心降一档、叠一个宽得多的晕，
