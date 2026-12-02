@@ -26,11 +26,14 @@ const DEPART_Z = SPIRAL_CZ
 const SPIRAL_R_FROM = HOLO_X - SPIRAL_CX
 /** 第一段（塔脚到塔顶）的收拢终点半径：内缘 4 半宽后仍>街区远角 17.68 */
 const SPIRAL_R_LOWER = 22.8
-/** 塔顶以上继续向内收拢的终点半径：绕着塔顶盘成一个小圈 */
+/** 收拢段的终点半径：绕街区盘成一个小圈 */
 const SPIRAL_R_TOP = 7
-const TOWER_TOP = 96
-const SPIRAL_Y_TO = 104
+/** 收拢段起点高度 / 顶点高度（整体压低，只比商业楼高一点） */
+const SPIRAL_Y_MID = 90
+const SPIRAL_Y_TO = 98
 const SPIRAL_TURNS = 2
+/** 收拢段起始角：630° = 270°，正好落在 +x/−z 的低层商业楼一侧 */
+const TAPER_DEG = 630
 
 const DECK_HALF_WIDTH = HOLO_WIDTH / 2
 const SAMPLES = 560
@@ -98,25 +101,25 @@ function buildPath(): { curve: THREE.CatmullRomCurve3; centers: THREE.Vector3[] 
   }
 
   // ② 螺旋段：平行于地面，只沿着路径爬升
-  //    前段（≤ 塔顶）半径保持 23.05→22.4，保证 8 宽桥面不压到街区远角；
-  //    塔顶以上再向内收拢到 R=7，绕塔顶盘成一个小圈（「收拢顶部螺旋线」）。
+  //    前段（θ 0→630°）：半径 23.05→22.8，高度 14.2→62，8 宽桥面不压街区远角；
+  //    收拢段（θ 630→810°）：半径 22.8→7、高度 62→68，这一段只经过低层商业楼
+  //    一侧与办公楼上方（26/52 高），所以能把整个上半部分压低而不会穿楼。
   const sweep = Math.PI * 2 * SPIRAL_TURNS
-  const tTower = 1.25 / SPIRAL_TURNS
-  for (let i = 1; i <= 1800; i += 1) {
-    const t = i / 1800
-    const theta = sweep * t
+  const taperTheta = (TAPER_DEG * Math.PI) / 180
+  for (let i = 1; i <= 2000; i += 1) {
+    const theta = sweep * (i / 2000)
     let r: number
     let y: number
-    if (t <= tTower) {
-      const k = t / tTower
+    if (theta <= taperTheta) {
+      const k = theta / taperTheta
       const eased = k * k * (3 - 2 * k)
       r = SPIRAL_R_FROM + (SPIRAL_R_LOWER - SPIRAL_R_FROM) * eased
-      y = RUNWAY_Y + (TOWER_TOP - RUNWAY_Y) * eased
+      y = RUNWAY_Y + (SPIRAL_Y_MID - RUNWAY_Y) * eased
     } else {
-      const k = (t - tTower) / (1 - tTower)
+      const k = Math.min(1, (theta - taperTheta) / (sweep - taperTheta))
       const eased = k * k * (3 - 2 * k)
       r = SPIRAL_R_LOWER + (SPIRAL_R_TOP - SPIRAL_R_LOWER) * eased
-      y = TOWER_TOP + (SPIRAL_Y_TO - TOWER_TOP) * eased
+      y = SPIRAL_Y_MID + (SPIRAL_Y_TO - SPIRAL_Y_MID) * eased
     }
     cores.push(new THREE.Vector3(SPIRAL_CX + Math.cos(theta) * r, y, SPIRAL_CZ + Math.sin(theta) * r))
   }
@@ -244,7 +247,7 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
     const delta = Math.min(rawDelta, 0.05)
     resources.holoMat.uniforms.uTime.value = state.clock.elapsedTime
 
-    progress.current = (progress.current + delta * 0.02 * Math.max(speed, 0.0001) * (quality === 'low' ? 0.7 : 1)) % 1
+    progress.current = (progress.current + delta * 0.028 * Math.max(speed, 0.0001) * (quality === 'low' ? 0.7 : 1)) % 1
     const node = trainRef.current
     if (!node) return
     const u = progress.current

@@ -43,11 +43,11 @@
       "xMax": -4,
       "zMin": -20,
       "zMax": -4,
-      "height": 96,
+      "height": 90,
       "tiers": [
         {
           "inset": 0,
-          "top": 96
+          "top": 90
         }
       ],
       "color": "#2f4f8f",

@@ -88,15 +88,15 @@ export const Z0 = -CITY_HALF
 export const TOWER_SIZE = 16
 
 export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
-  // 科技楼（深蓝）：16×16 压住展台远角，单一体量，总高 96（用户：去阶梯 → 抬高两倍 → 降低并拓宽）
+  // 科技楼（深蓝）：16×16 压住展台远角，单一体量，总高 90（用户 m08210：上半部分与顶部稍微抬回）
   {
     id: 'tower',
     xMin: X0,
     xMax: X0 + TOWER_SIZE,
     zMin: Z0,
     zMax: Z0 + TOWER_SIZE,
-    height: 96,
-    tiers: [{ inset: 0, top: 96 }],
+    height: 90,
+    tiers: [{ inset: 0, top: 90 }],
     color: '#2f4f8f',
   },
   // 办公楼（深绿）：12×13.5，贴 -x 边铺到人行道边界，单一体量，总高 52（用户要求抬高）
