@@ -13,25 +13,55 @@ interface GrassFieldProps {
   windSpeed: number
 }
 
-const BASE_COUNT = 11000
+const BASE_COUNT = 15000
 // 散布半径必须由地形边长推导：写死常量会在「裁到一半范围」后让草长到展台外
 const SPREAD = (TERRAIN_SIZE / 2) * 0.99
 
-/** 两片交叉四边形组成一株草，基部在 y=0（便于按高度做风动权重） */
+/**
+ * 一片「弯曲且收尖」的草叶，基部在 y=0（便于按高度做风动权重）。
+ *
+ * 为什么不用矩形面片：矩形草叶在近景里就是一块竖着的板，
+ * 没有收尖、没有弯曲，读起来像纸片。这里用 3 段渐窄的条带，
+ * 顶部向 +x 方向弯，形成草叶自然的弧线；两片交叉 90° 保证任何角度都有体积。
+ */
 function createBladeGeometry(): THREE.BufferGeometry {
+  const rows = 4
+  const heights = [0, 0.34, 0.68, 1.02]
+  const widths = [0.105, 0.085, 0.052, 0.014]
+  const bends = [0, 0.02, 0.085, 0.195]
+
+  const positions: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+
+  // 单面弯叶 + DoubleSide：随机朝向已经提供体积感，双面省一半三角形
+  for (let plane = 0; plane < 1; plane += 1) {
+    const base = positions.length / 3
+    const alongX = plane === 0
+    for (let r = 0; r < rows; r += 1) {
+      const y = heights[r]
+      const w = widths[r]
+      const bend = bends[r]
+      if (alongX) {
+        positions.push(-w, y, bend, w, y, bend)
+      } else {
+        positions.push(bend, y, -w, bend, y, w)
+      }
+      uvs.push(0, r / (rows - 1), 1, r / (rows - 1))
+    }
+    for (let r = 0; r < rows - 1; r += 1) {
+      const a = base + r * 2
+      const b = a + 1
+      const c = a + 2
+      const d = c + 1
+      indices.push(a, c, b, b, c, d)
+    }
+  }
+
   const geometry = new THREE.BufferGeometry()
-  // 叶片做宽一点（0.08→0.105）并略高（0.95→1.05）：
-  // 单根细针会读成「栅栏」，宽一点的叶片才像草。
-  const positions = new Float32Array([
-    // 朝 +Z 的一片
-    -0.105, 0, 0, 0.105, 0, 0, 0.05, 1.05, 0, -0.05, 1.05, 0,
-    // 旋转 90° 的一片
-    0, 0, -0.105, 0, 0, 0.105, 0, 1.05, 0.05, 0, 1.05, -0.05,
-  ])
-  const uvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1])
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
-  geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(indices)
   geometry.computeVertexNormals()
   return geometry
 }
@@ -112,8 +142,8 @@ uniform float uWindSpeed;
       if (patch < -0.35) continue
       if (rand() > 0.86) continue
 
-      const blades = 4 + Math.floor(rand() * 6)
-      const radius = 0.30 + rand() * 0.55
+      const blades = 7 + Math.floor(rand() * 6)
+      const radius = 0.34 + rand() * 0.62
       const baseScale = 0.85 + rand() * 0.45
       for (let b = 0; b < blades && written < count; b += 1) {
         const ang = rand() * Math.PI * 2

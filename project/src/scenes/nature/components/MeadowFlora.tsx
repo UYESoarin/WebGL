@@ -25,27 +25,44 @@ import {
  *  3. 用低频斑块噪声 × 簇内散布，形成 6–12 单位大小的花团。
  */
 
-const FLOWER_TARGET = 1500
-const BUSH_TARGET = 120
+const FLOWER_TARGET = 2600
+const BUSH_TARGET = 180
 
 /** 四花瓣十字 + 花茎：约 26 个三角形，远处糊成一个小色点即可 */
 function createFlowerGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = []
 
-  const stem = new THREE.CylinderGeometry(0.012, 0.016, 0.34, 3, 1)
-  stem.translate(0, 0.17, 0)
+  const stem = new THREE.CylinderGeometry(0.011, 0.015, 0.33, 3, 1)
+  stem.translate(0, 0.165, 0)
   parts.push(stem)
 
-  const petal = new THREE.PlaneGeometry(0.13, 0.075)
-  petal.translate(0.075, 0, 0)
-  for (let i = 0; i < 4; i += 1) {
-    const p = petal.clone()
-    p.rotateX(-Math.PI / 2)
-    p.rotateY((i / 4) * Math.PI * 2 + 0.2)
-    p.translate(0, 0.33, 0)
-    parts.push(p)
+  // 五片「向上翘」的三角花瓣：比平铺矩形更像真实花冠，
+  // 侧看有厚度、俯看有星形轮廓（矩形花瓣在任何角度都像纸片）。
+  for (let i = 0; i < 5; i += 1) {
+    const ang = (i / 5) * Math.PI * 2
+    const inner = 0.02
+    const outer = 0.088
+    const tipLift = 0.052
+    const halfSpread = 0.038
+    const px = Math.cos(ang)
+    const pz = Math.sin(ang)
+    const tx = -pz
+    const tz = px
+    const g = new THREE.BufferGeometry()
+    g.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        [
+          px * inner - tx * halfSpread * 0.45, 0.335, pz * inner - tz * halfSpread * 0.45,
+          px * inner + tx * halfSpread * 0.45, 0.335, pz * inner + tz * halfSpread * 0.45,
+          px * outer, 0.335 + tipLift, pz * outer,
+        ],
+        3,
+      ),
+    )
+    g.computeVertexNormals()
+    parts.push(g)
   }
-  petal.dispose()
 
   // 花心
   const core = new THREE.SphereGeometry(0.028, 5, 4)

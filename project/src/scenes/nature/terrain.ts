@@ -16,12 +16,14 @@ import * as THREE from 'three'
  *   4) 河道最后下切：分槽底 / 岸坡 / 一级阶地三段平滑剖面，水面高度沿程缓降，
  *      保证「水面严格水平（几乎）」且水缘永远贴着真正的岸线。
  *
- * 尺度：作者尺度边长 85（展台 halfSize 11 / k≈0.306 → 世界约 26 m）。
+ * 尺度：作者尺度边长 60（展台 halfSize 11 / k≈0.367 → 世界约 22 m）。
+ * 缩小边长而非放大展台：同样的元素数量落在更小的切片里，单体就显得更大、
+ * 画面被填满（用户要求「缩小山地与平原规模，展现局部即可」）。
  * 所有高度单位为作者尺度。
  */
 
 /** 只生成「以场景中心为基准的一半范围」：边长 85 */
-export const TERRAIN_SIZE = 85
+export const TERRAIN_SIZE = 60
 
 /** 水面基准高度（沿程会缓慢下降） */
 export const WATER_LEVEL = -1.15
@@ -137,18 +139,18 @@ type ControlPoint = readonly [number, number]
  * 控制点数量少、跨度大，是为了让河道有大弯，而不是高频抖动的细蛇。
  */
 const RIVER_CONTROL: readonly ControlPoint[] = [
-  [-58, -10],
-  [-46, -3],
-  [-34, 5],
-  [-24, 9],
-  [-14, 7],
-  [-5, 1],
-  [5, -5],
-  [15, -8],
-  [25, -6],
-  [34, 1],
-  [44, 8],
-  [58, 12],
+  [-35, -6],
+  [-28, -2],
+  [-21, 3],
+  [-14, 5],
+  [-8, 4],
+  [-3, 0.5],
+  [3, -3],
+  [9, -5],
+  [15, -3.5],
+  [21, 0.5],
+  [27, 5],
+  [35, 7],
 ]
 
 /** 采样出来的河心线节点 */
@@ -181,7 +183,7 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
 /** 河宽：出山口窄、进平原宽，中间带缓变（3.6–8.2） */
 function widthAtT(t: number, total: number): number {
   const s = clamp01(t / Math.max(1, total))
-  return 4.4 + 2.2 * Math.sin(s * Math.PI * 1.15 + 0.35) + 1.6 * s
+  return 5.0 + 1.7 * Math.sin(s * Math.PI * 1.15 + 0.35) + 0.9 * s
 }
 
 function buildRiverPath(): RiverNode[] {
@@ -409,73 +411,62 @@ export function isMountainSide(x: number, z: number): boolean {
 // ---------------------------------------------------------------------------
 
 /** 平原农田：格网量化的台阶高度（强化人工/农业感） */
+/** @deprecated 农田已移除（小尺度切片里规则矩形太假）；保留常量仅为兼容旧 import。 */
 export const FARM_CELL = 7.5
-const FARM_STEP = 0.34
 
 /**
  * 农田遮罩（0=草甸，1=田块）：与顶点色里用的是同一套公式，
  * 供植被/小道具分布复用，保证「花不长在田里、树篱长在田埂上」。
  */
-export function farmMaskAt(x: number, z: number): number {
-  const cx = Math.floor(x / FARM_CELL)
-  const cz = Math.floor(z / FARM_CELL)
-  const cellRand = hash2(cx * 3.1 + 11.3, cz * 2.7 + 4.9)
-  return smoothstep(0.25, 0.75, cellRand)
+export function farmMaskAt(_x: number, _z: number): number {
+  // 农田已移除：恒返回 0，花草树木不再被「田块」排除。
+  return 0
 }
 
 /** 到最近田块边界的距离（0 = 正在田埂上） */
-export function farmEdgeDistance(x: number, z: number): number {
-  const fx = x / FARM_CELL
-  const fz = z / FARM_CELL
-  const ex = Math.min(Math.abs(fx % 1), 1 - Math.abs(fx % 1)) * FARM_CELL
-  const ez = Math.min(Math.abs(fz % 1), 1 - Math.abs(fz % 1)) * FARM_CELL
-  return Math.min(ex, ez)
+export function farmEdgeDistance(_x: number, _z: number): number {
+  // 农田已移除：恒返回极大值（调用方据此不再生成田埂树篱）。
+  return 1e9
 }
 
 function plainHeight(x: number, z: number, t: number): number {
-  // 冲积平原：低频起伏 + 冲积扇（沿 t 轻微抬升，靠近山口略高）
-  const base = (fbm(x * 0.021 + 3.1, z * 0.021 + 7.7, 3) - 0.5) * 3.4
+  // 冲积平原 → 起伏草甸：低频大起伏（看得到远坡）+ 中频小丘（草浪的载体）+ 冲积扇。
+  // 农田格网已移除：小尺度切片里规则矩形是最刺眼的「假」。
+  const rolling = (fbm(x * 0.0105 + 5.4, z * 0.0105 + 2.6, 3) - 0.5) * 3.2
+  const mounds = (fbm(x * 0.042 + 1.7, z * 0.042 + 9.2, 3) - 0.5) * 1.15
   const fan = smoothstep(0.0, 0.45, t / RIVER_LENGTH) * 0.9
-  let h = base + fan - 0.35
-
-  // 农田格网：按单元把高度量化成小台阶，并用低频噪声让部分单元保持自然草甸
-  const cx = Math.floor(x / FARM_CELL)
-  const cz = Math.floor(z / FARM_CELL)
-  const cellRand = hash2(cx * 3.1 + 11.3, cz * 2.7 + 4.9)
-  const farmMask = smoothstep(0.25, 0.75, cellRand) // 约一半单元是田
-  const terrace = Math.round(h / FARM_STEP) * FARM_STEP
-  h = lerp(h, terrace, farmMask * 0.85)
-  return h
+  return rolling + mounds + fan - 0.35
 }
 
 function mountainHeight(x: number, z: number, t: number, dist: number): number {
   // 山脚在河谷处归零，向远处抬升 → 不会出现「腰斩式悬崖」
   // 两段抬升：靠近河的一段较缓（可长针叶林的山坡），远处一段更陡（裸露岩壁/山脊）。
   // 如果只用一个 smoothstep，山脚会立刻变成陡壁，树就长不上去、画面全是裸岩。
-  const lowerSlope = smoothstep(2.0, 16.0, dist) * 0.52
-  const upperRidge = smoothstep(16.0, 36.0, dist) * 0.48
+  const lowerSlope = smoothstep(1.4, 9.0, dist) * 0.54
+  const upperRidge = smoothstep(9.0, 22.0, dist) * 0.46
   const rise = lowerSlope + upperRidge
   // 沿河道方向的主山体分布：有的河段山更高（读起来更像一条山脉而非一圈墙）
   const along = 0.55 + 0.85 * valueNoise(t * 0.028 + 5.3, 1.7)
   const ridge = ridgedMultifractal(x * 0.0165 + 3.7, z * 0.0165 + 9.1, 6)
   // 次级山脊（更细的沟壑）
   const detail = ridgedMultifractal(x * 0.045 + 11.2, z * 0.045 + 2.4, 4)
-  const amp = (5.0 + 17 * along) * rise
+  const amp = (3.6 + 11.0 * along) * rise
   // 基础抬升：即使本地 ridge 值很小，山体整体也随离河距离向上抬（形成连续山坡而不是疙瘩）
-  return ridge * amp + detail * amp * 0.32 + rise * 11.0
+  return ridge * amp + detail * amp * 0.34 + rise * 7.4
 }
 
 /** 河道剖面（对 |d|/halfWidth 的平滑分段）：0 = 水槽底，1 = 岸顶 */
 function carveProfile(dn: number): number {
-  // 槽内（dn<0.72）几乎全量下切；0.72–1.15 是河岸陡坡；再往外是阶地过渡
-  const channel = 1 - smoothstep(0.62, 0.95, dn)
-  const bank = smoothstep(0.95, 1.55, dn)
+  // 断面四段：水槽（dn<0.55）→ 浅滩 → 草甸缓坡 → 坡地。
+  // 岸线从 1.0 拉到 2.6 倍半宽，形成「宽河谷」而不是「一条沟 + 直壁」。
+  const channel = 1 - smoothstep(0.50, 0.92, dn)
+  const bank = smoothstep(1.00, 2.60, dn)
   return lerp(channel, 0, bank)
 }
 
 /** 山地权重：d < 0（远侧）为山地，d > 0（近侧）为平原 */
 export function mountainWeight(d: number): number {
-  return smoothstep(-2.6, 7.5, -d)
+  return smoothstep(-1.6, 4.6, -d)
 }
 
 /** 未经河道下切的「两侧混合地形」 */
@@ -527,9 +518,6 @@ export function sampleSlope(x: number, z: number): number {
 
 const C_GRASS: readonly [number, number, number] = [0.36, 0.5, 0.24]
 const C_GRASS_DRY: readonly [number, number, number] = [0.56, 0.56, 0.3]
-const C_FARM_A: readonly [number, number, number] = [0.52, 0.6, 0.3]
-const C_FARM_B: readonly [number, number, number] = [0.62, 0.58, 0.34]
-const C_FARM_C: readonly [number, number, number] = [0.42, 0.52, 0.26]
 const C_ROCK: readonly [number, number, number] = [0.44, 0.4, 0.35]
 const C_ROCK_DARK: readonly [number, number, number] = [0.3, 0.28, 0.26]
 const C_SNOW: readonly [number, number, number] = [0.92, 0.94, 0.96]
@@ -636,36 +624,22 @@ export function createNatureTerrain(options: TerrainOptions = {}): THREE.BufferG
         g = lerp(g, C_SNOW[1], clamp01(snow))
         b = lerp(b, C_SNOW[2], clamp01(snow))
       } else {
-        // 平原：农田色块 + 草甸 + 河岸沙
-        const cx = Math.floor(x / FARM_CELL)
-        const cz = Math.floor(z / FARM_CELL)
-        const cellRand = hash2(cx * 3.1 + 11.3, cz * 2.7 + 4.9)
-        const farmMask = smoothstep(0.25, 0.75, cellRand)
-        const farm = cellRand < 0.34 ? C_FARM_A : cellRand < 0.67 ? C_FARM_B : C_FARM_C
-        // 草甸干湿斑块（约 9 单位一块），避免整片平原一个色调
-        const wetPatch = valueNoise(x * 0.11 + 2.3, z * 0.11 + 8.1)
-        const dryPatch = valueNoise(x * 0.085 + 13.7, z * 0.085 + 5.5)
-        const meadowT = clamp01(wetPatch * 0.65 + (1 - dryPatch) * 0.35)
+        // 平原：起伏草甸（没有田块）。
+        // 三层色：干湿大斑块（~12 单位）→ 中频草簇斑块（~3 单位）→ 细颗粒。
+        const wetPatch = valueNoise(x * 0.082 + 2.3, z * 0.082 + 8.1)
+        const dryPatch = valueNoise(x * 0.061 + 13.7, z * 0.061 + 5.5)
+        const meadowT = clamp01(wetPatch * 0.62 + (1 - dryPatch) * 0.38)
+        const tuft = valueNoise(x * 0.34 + 4.7, z * 0.34 + 1.9)
+        const grain = valueNoise(x * 1.15 + 8.3, z * 1.15 + 3.6)
         const meadow = lerp(C_GRASS[0], C_GRASS_DRY[0], meadowT)
-        const grass = [meadow, C_GRASS[1], C_GRASS[2]] as const
-        const shore = 1 - smoothstep(0.6, 4.5, q.shore)
-        const farmBlend = farmMask * 0.85
-
-        r = lerp(grass[0], farm[0], farmBlend)
-        g = lerp(grass[1], farm[1], farmBlend)
-        b = lerp(grass[2], farm[2], farmBlend)
-        // 田埂/格网暗线：单元边界提一点暗色，强化人工格网
-        const edge = Math.min(
-          Math.abs((x / FARM_CELL) % 1),
-          Math.abs((z / FARM_CELL) % 1),
-          1 - Math.abs((x / FARM_CELL) % 1),
-          1 - Math.abs((z / FARM_CELL) % 1),
-        )
-        const edgeDark = (1 - smoothstep(0.0, 0.06, edge)) * farmBlend * 0.5
-        r *= 1 - edgeDark
-        g *= 1 - edgeDark
-        b *= 1 - edgeDark
-        // 河岸沙/砾石
+        // 阳坡提亮、阴坡压暗：让平缓起伏在地表色上也读得出来
+        const shade = 1 + clamp01((slope - 0.08) * 0.9) * 0.10 + (tuft - 0.5) * 0.14
+        const tuftTint = (tuft - 0.5) * 0.18 + (grain - 0.5) * 0.08
+        r = meadow * shade + tuftTint
+        g = (C_GRASS[1] * (1 - meadowT * 0.35)) * shade + tuftTint * 0.85
+        b = (C_GRASS[2] * (0.85 + meadowT * 0.3)) * shade + tuftTint * 0.6
+        // 河岸：细沙带收窄（缓坡上沙容易铺太宽）
+        const shore = 1 - smoothstep(0.35, 2.4, q.shore)
         r = lerp(r, C_SAND[0], shore)
         g = lerp(g, C_SAND[1], shore)
         b = lerp(b, C_SAND[2], shore)

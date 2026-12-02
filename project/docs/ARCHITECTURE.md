@@ -194,9 +194,9 @@ SceneViewport(props.params) → 场景组件 → useMemo 解析 → 组件 props
 | --- | --- | --- |
 | 地形 | fBm 草甸 + ridged 山脊 + 高斯山体叠加，局部区域把高度「台阶化」得到崖壁，顶点色按高度/坡度分层 | `terrain.ts` · `height` |
 | 天空 | 视线方向做天顶→地平线渐变 + 太阳盘，卷云把视线方向**投影到平面**后采样 fBm | `shaders/sky.ts` |
-| 云海 | 多层半透明水平面，uv 域扭曲的 fBm 做云絮，越远越淡 | `components/CloudSea.tsx` |
+| 云团 | 面向相机的实例化团块：fbm 侵蚀边缘 + 球面法线受光 + 距离雾，读作体积云（不再是水平薄片） | `components/CloudVolumes.tsx` |
 | 峰间云团 | billboard 实例（顶点里用视图矩阵构造朝向），径向软边 | `components/CloudPuffs.tsx` |
-| 水面 | Schlick 菲涅尔（指数 3、F0 0.10）+ 折射项（水深指数吸收）+ 平面反射 RT + Blinn 高光 + 噪声扰动法线 | `components/Water.tsx` |
+| 溪流 | 沿河心线条带 + 两层顺流涟漪 + 极弱天光菲涅尔 + 少量太阳碎光；透明度由「透射参数 × 水深」决定，不做平面反射 | `components/Water.tsx` |
 | 风动植被 | 顶点正弦位移，相位取实例矩阵位置，树冠按高度加权 | `components/GrassField.tsx` · `Trees.tsx` |
 
 ## 城市 Neon City（`src/scenes/city/`）

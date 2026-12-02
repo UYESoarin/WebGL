@@ -7,11 +7,12 @@ import {
   SMAA,
   Vignette,
 } from '@react-three/postprocessing'
-import { useFrame } from '@react-three/fiber'
-import { useMemo } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
 import type { ReactElement } from 'react'
 import * as THREE from 'three'
 import { cameraHandle } from '../camera'
+import type { DepthOfFieldEffect } from 'postprocessing'
 import type { Quality, ScenePostFxConfig } from '../../types/scene'
 
 interface ScenePostFxProps {
@@ -39,6 +40,7 @@ export default function ScenePostFx({
   smaa = true,
   dof = true,
 }: ScenePostFxProps) {
+  const camera = useThree((state) => state.camera)
   const bloomConfig = config.bloom
   const dofConfig = config.dof
   const dofEnabled = Boolean(dofConfig) && dof && quality !== 'low'
@@ -49,10 +51,24 @@ export default function ScenePostFx({
   const dofTargetY = dofConfig?.targetY ?? 0
   const dofTarget = useMemo(() => new THREE.Vector3(0, dofTargetY, 0), [dofTargetY])
 
+  // 景深随「相机到焦平面距离」收敛：拉近时虚化更明显、拉远时变浅。
+  // 固定 focusRange 的问题是同一个值在近景过糊、在远景看不见。
+  const dofRef = useRef<DepthOfFieldEffect | null>(null)
+  const baseFocus = dofConfig?.focusRange ?? 26
+  const baseBokeh = dofConfig?.bokehScale ?? 1.6
+
   useFrame(() => {
     if (!dofEnabled) return
     const handle = cameraHandle.current
     if (!handle?.getTarget(dofTarget)) dofTarget.set(0, dofTargetY, 0)
+
+    const effect = dofRef.current
+    if (!effect) return
+    const dist = dofTarget.distanceTo(camera.position)
+    // 近景：清晰带更窄、虚化更强；远景：清晰带变宽、虚化收敛
+    const near = THREE.MathUtils.clamp(1.55 - dist / 42, 0.42, 1.55)
+    effect.cocMaterial.focusRange = THREE.MathUtils.clamp(baseFocus * (0.55 + near * 0.45), 2.5, 90)
+    effect.bokehScale = baseBokeh * near
   })
   const bloomEnabled = Boolean(bloomConfig) && quality !== 'low'
 
@@ -69,6 +85,7 @@ export default function ScenePostFx({
     effects.push(
       <DepthOfField
         key="dof"
+        ref={dofRef}
         // 自动对焦：postprocessing 每帧用「相机 → target」的距离更新 focusDistance
         target={dofTarget}
         focusRange={dofConfig.focusRange ?? 26}

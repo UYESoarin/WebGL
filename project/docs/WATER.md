@@ -1,4 +1,10 @@
-# 水面算法（水下场景）
+# 水面算法
+
+> **范围**：本文主体讲**水下场景的海面**（`src/scenes/underwater/components/WaterSurface.tsx`）。
+> 自然场景的**溪流**是另一套实现（`src/scenes/nature/components/Water.tsx`）：
+> 沿河心线条带 + 两层顺流涟漪 + 极弱天光菲涅尔 + 少量太阳碎光；
+> 透明度 = `透射参数 × 水深`；**不做平面反射**（用户要求「去倒影、提高透射」）。
+> 参数：`透射 / 流速 / 水面起伏 / 水面质量`。
 
 > 代码：`src/scenes/underwater/components/WaterSurface.tsx`
 > 参数：`src/scenes/underwater/config.ts`（组「海面」）

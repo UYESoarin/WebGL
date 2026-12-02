@@ -2,13 +2,12 @@ import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { SceneRuntimeProps } from '../../types/scene'
 import { useSceneEnvironment } from '../../engine/useSceneEnvironment'
-import { createNatureTerrain, TERRAIN_SIZE, sampleHeight, WATER_LEVEL } from './terrain'
+import { createNatureTerrain, TERRAIN_SIZE, sampleHeight } from './terrain'
 import DioramaBase from '../../engine/diorama/DioramaBase'
 import StageLight from '../../engine/diorama/StageLight'
 import { createDetailNormalTexture } from '../../engine/textures/detailNormal'
 import SkyDome from './components/SkyDome'
-import CloudSea from './components/CloudSea'
-import CloudPuffs from './components/CloudPuffs'
+import CloudVolumes from './components/CloudVolumes'
 import Shrubs from './components/Shrubs'
 import MeadowFlora from './components/MeadowFlora'
 import Water from './components/Water'
@@ -70,7 +69,7 @@ const PRESETS = {
 
 export type TimePreset = keyof typeof PRESETS
 
-/** 内容作者尺度（地形边长 = 2 × 42.5）：内容整体按 halfSize / AUTHORED_HALF 缩放 */
+/** 内容作者尺度（地形边长 = 2 × 30）：内容整体按 halfSize / AUTHORED_HALF 缩放 */
 const AUTHORED_HALF = TERRAIN_SIZE / 2
 
 /** 地形细节法线强度（模块级 Vector2，避免每帧/每次渲染新建对象） */
@@ -111,7 +110,9 @@ export default function NatureScene({
   const fogDensity = num(params.fogDensity, 0.013)
   const cloudAmount = num(params.cloudAmount, 0.45)
   const cloudHeight = num(params.cloudHeight, 26)
-  const waterFresnel = num(params.waterFresnel, 1)
+  const waterTransmission = num(params.waterTransmission, 0.78)
+  const flowSpeed = num(params.flowSpeed, 1)
+  const waterWave = num(params.waterWave, 0.35)
   const cloudThickness = num(params.cloudThickness, 1)
   const waterQualityParam = str(params.waterQuality, 'full')
   const waterQuality: 'off' | 'basic' | 'full' =
@@ -186,18 +187,17 @@ export default function NatureScene({
 
         <Water
           amount={1}
-          speed={waterQuality === 'full' ? 1 : 0.6}
+          flowSpeed={flowSpeed}
+          transmission={waterTransmission}
+          waveHeight={waterWave}
           quality={waterQuality}
           sunDir={look.sunDir}
           sunColor={look.sun}
           skyTop={look.top}
           skyHorizon={look.horizon}
-          reflectionPlaneY={WATER_LEVEL * k}
-          renderQuality={quality}
-          fresnelPow={waterFresnel}
         />
 
-        <CloudSea
+        <CloudVolumes
           baseHeight={cloudHeight}
           thickness={cloudThickness}
           radius={AUTHORED_HALF}
@@ -205,15 +205,7 @@ export default function NatureScene({
           color={look.cloud}
           shadowColor={look.cloudShadow}
           sunDir={look.sunDir}
-        />
-
-        <CloudPuffs
-          amount={cloudAmount}
-          baseHeight={cloudHeight}
-          thickness={cloudThickness}
-          color={look.cloud}
-          shadowColor={look.cloudShadow}
-          sunDir={look.sunDir}
+          quality={quality}
         />
 
         <Shrubs density={vegetationDensity} />

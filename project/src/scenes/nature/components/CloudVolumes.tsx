@@ -1,0 +1,222 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
+import { NOISE_GLSL } from '../../../engine/shaders/noise'
+import { mulberry32 } from '../terrain'
+
+interface CloudVolumesProps {
+  /** 云底高度（作者坐标） */
+  baseHeight: number
+  /** 云层厚度倍率 */
+  thickness: number
+  /** 覆盖半径（作者坐标） */
+  radius: number
+  /** 0 = 无云，1 = 厚云 */
+  amount: number
+  color: string
+  shadowColor: string
+  sunDir: readonly [number, number, number]
+  quality: 'low' | 'medium' | 'high'
+}
+
+const CLOUD_VERTEX = /* glsl */ `
+  attribute vec3 aCenter;
+  attribute vec2 aSize;   // x = 半径, y = 明暗偏移
+  attribute float aSeed;
+
+  varying vec2 vQuad;
+  varying float vSeed;
+  varying float vTone;
+  varying vec3 vWorld;
+
+  void main() {
+    // billboard：用 viewMatrix 的右/上两列构造面向相机的坐标系
+    vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+    vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    vQuad = position.xy * 2.0;
+    vec3 world = aCenter + (right * position.x + up * position.y) * aSize.x;
+    vWorld = world;
+    vSeed = aSeed;
+    vTone = aSize.y;
+    gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+  }
+`
+
+const CLOUD_FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  uniform float uAmount;
+  uniform vec3 uColor;
+  uniform vec3 uShadowColor;
+  uniform vec3 uSunDir;
+  uniform vec3 uFogColor;
+  uniform float uFogDensity;
+
+  varying vec2 vQuad;
+  varying float vSeed;
+  varying float vTone;
+  varying vec3 vWorld;
+
+  ${NOISE_GLSL}
+
+  void main() {
+    float r = length(vQuad);
+    if (r > 1.0) discard;
+
+    // 团块轮廓：径向衰减 + 域扭曲 fbm 侵蚀边缘（避免一眼就是圆形 sprite）
+    vec2 p = vQuad * 1.35 + vSeed * 7.3;
+    float warp = view_fbm(p * 0.9 + vec2(uTime * 0.010, -uTime * 0.006), 3);
+    float edge = 1.0 - smoothstep(0.42, 1.0, r + (warp - 0.5) * 0.55);
+    if (edge <= 0.001) discard;
+
+    // 密度：中心厚、边缘薄；再叠一层大尺度噪声让云有「团」的结构
+    float density = edge * (0.65 + 0.55 * view_fbm(p * 1.8 + vec2(0.0, -uTime * 0.014), 4));
+
+    // 光照：法线近似为球面 + 噪声扰动，向阳面亮、背阳面暗
+    vec3 nrm = normalize(vec3(vQuad.x, sqrt(max(0.0, 1.0 - r * r)), vQuad.y));
+    float ndl = clamp(dot(nrm, normalize(uSunDir)) * 0.5 + 0.5, 0.0, 1.0);
+    vec3 lit = mix(uShadowColor, uColor, pow(ndl, 0.85));
+    lit *= 0.92 + vTone * 0.22;
+
+    // 距离雾：远处云融进天空，避免漂在天上的一块白斑
+    float dist = length(cameraPosition - vWorld);
+    float fog = 1.0 - exp(-pow(dist * uFogDensity * 0.55, 2.0));
+    lit = mix(lit, uFogColor, clamp(fog, 0.0, 0.75));
+
+    float alpha = clamp(density, 0.0, 1.0) * uAmount * (0.55 + vTone * 0.35);
+    gl_FragColor = vec4(lit, alpha);
+  }
+`
+
+interface Puff {
+  center: [number, number, number]
+  radius: number
+  tone: number
+  seed: number
+}
+
+/**
+ *  volumetric 感云团（V1-N 第四批）。
+ *
+ * 为什么不再用水平薄片：三层平面片在斜视/仰视时就是「几张纸」，
+ * 用户明确指出「不要用薄片」。这里改成一组**面向相机的团块**，
+ * 由 fbm 侵蚀边缘 + 噪声密度 + 球面法线光照，读作体积云；
+ * 数量与面积受参数控制，不追求真实 volumetrics 的代价。
+ */
+export default function CloudVolumes({
+  baseHeight,
+  thickness,
+  radius,
+  amount,
+  color,
+  shadowColor,
+  sunDir,
+  quality,
+}: CloudVolumesProps) {
+  const timeRef = useRef(0)
+
+  const puffs = useMemo<Puff[]>(() => {
+    const rand = mulberry32(20240620)
+    const list: Puff[] = []
+    const budget = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1
+    const clusterCount = Math.round(11 * budget)
+    for (let c = 0; c < clusterCount; c += 1) {
+      // 云团簇中心：环形分布（中间留给山体与太阳），高度在某条云带附近
+      const ang = rand() * Math.PI * 2
+      const ring = 0.18 + Math.pow(rand(), 0.65) * 0.95
+      const cx = Math.cos(ang) * ring * radius
+      const cz = Math.sin(ang) * ring * radius
+      const cy = baseHeight + (rand() - 0.5) * thickness * 5.2
+      const perCluster = 8 + Math.floor(rand() * 9)
+      for (let i = 0; i < perCluster; i += 1) {
+        const a = rand() * Math.PI * 2
+        const rr = Math.pow(rand(), 0.6) * 7.5 * thickness
+        list.push({
+          center: [
+            cx + Math.cos(a) * rr,
+            cy + (rand() - 0.5) * 3.6 * thickness,
+            cz + Math.sin(a) * rr,
+          ],
+          radius: 3.2 + rand() * 5.6,
+          tone: rand(),
+          seed: rand() * 13.7,
+        })
+      }
+    }
+    return list
+  }, [baseHeight, thickness, radius, quality])
+
+  const geometry = useMemo(() => {
+    const quad = new THREE.PlaneGeometry(1, 1)
+    const inst = new THREE.InstancedBufferGeometry()
+    inst.index = quad.index
+    inst.setAttribute('position', quad.getAttribute('position'))
+
+    const centers = new Float32Array(puffs.length * 3)
+    const sizes = new Float32Array(puffs.length * 2)
+    const seeds = new Float32Array(puffs.length)
+    puffs.forEach((p, i) => {
+      centers.set(p.center, i * 3)
+      sizes[i * 2] = p.radius
+      sizes[i * 2 + 1] = p.tone
+      seeds[i] = p.seed
+    })
+    inst.setAttribute('aCenter', new THREE.InstancedBufferAttribute(centers, 3))
+    inst.setAttribute('aSize', new THREE.InstancedBufferAttribute(sizes, 2))
+    inst.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1))
+    inst.instanceCount = puffs.length
+    quad.dispose()
+    return inst
+  }, [puffs])
+
+  useEffect(() => () => geometry.dispose(), [geometry])
+
+  const uniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uAmount: { value: amount },
+      uColor: { value: new THREE.Color(color) },
+      uShadowColor: { value: new THREE.Color(shadowColor) },
+      uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
+      uFogColor: { value: new THREE.Color('#cfdcea') },
+      uFogDensity: { value: 0.012 },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
+  uniforms.uAmount.value = amount
+  uniforms.uSunDir.value.set(...sunDir).normalize()
+  uniforms.uColor.value.set(color)
+  uniforms.uShadowColor.value.set(shadowColor)
+
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: CLOUD_VERTEX,
+        fragmentShader: CLOUD_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    [uniforms],
+  )
+
+  useFrame((_, delta) => {
+    timeRef.current += Math.min(delta, 0.06)
+    uniforms.uTime.value = timeRef.current
+  })
+
+  if (amount <= 0.001) return null
+
+  return (
+    <mesh
+      geometry={geometry}
+      material={material}
+      frustumCulled={false}
+      renderOrder={4}
+    />
+  )
+}
