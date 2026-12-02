@@ -121,23 +121,28 @@ export default function CloudVolumes({
     const rand = mulberry32(20240620)
     const list: Puff[] = []
     const budget = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1
-    const clusterCount = Math.round(11 * budget)
+    const clusterCount = Math.round(15 * budget)
     for (let c = 0; c < clusterCount; c += 1) {
-      // 云团**沿山脊方向铺在山顶两侧**：不是围着某个点转圈（那样会糊成一团白块），
-      // 而是沿 (±1,±1) 的脊线错开，读起来像「云挂在山脊上」。
-      const along = (rand() - 0.5) * radius * 0.62
-      const cx = focus[0] + along * 0.7071 + (rand() - 0.5) * radius * 0.16
-      const cz = focus[1] + along * 0.7071 + (rand() - 0.5) * radius * 0.16
-      const cy = baseHeight + rand() * thickness * 1.6
-      const perCluster = 5 + Math.floor(rand() * 5)
+      // 云团分两组：**围绕山顶**（更密、更低）与**围绕场景中心**（更散、略高），
+      // 两组叠在一起才不会只剩一团孤云，也不会在画面上方留出大片空天。
+      const aroundPeak = rand() < 0.62
+      const baseX = aroundPeak ? focus[0] : 0
+      const baseZ = aroundPeak ? focus[1] : 0
+      const spread = aroundPeak ? radius * 0.55 : radius * 0.88
+      const ang = rand() * Math.PI * 2
+      const rr = Math.pow(rand(), 0.6) * spread
+      const cx = baseX + Math.cos(ang) * rr
+      const cz = baseZ + Math.sin(ang) * rr
+      const cy = (aroundPeak ? baseHeight : baseHeight * 0.78) + rand() * thickness * 2.0
+      const perCluster = 4 + Math.floor(rand() * 4)
       for (let i = 0; i < perCluster; i += 1) {
         const a = rand() * Math.PI * 2
         const rr = Math.pow(rand(), 0.65) * 4.0 * thickness
         list.push({
           center: [
-            Math.max(-radius * 0.86, Math.min(radius * 0.86, cx + Math.cos(a) * rr)),
+            Math.max(-radius * 0.90, Math.min(radius * 0.90, cx + Math.cos(a) * rr)),
             cy + rand() * 2.4 * thickness,
-            Math.max(-radius * 0.86, Math.min(radius * 0.86, cz + Math.sin(a) * rr)),
+            Math.max(-radius * 0.90, Math.min(radius * 0.90, cz + Math.sin(a) * rr)),
           ],
           radius: 1.9 + rand() * 2.8,
           tone: rand(),

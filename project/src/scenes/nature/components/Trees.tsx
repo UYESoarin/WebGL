@@ -180,6 +180,9 @@ uniform float uWindSpeed;
         const x = cx + Math.cos(ang) * rr
         const z = cz + Math.sin(ang) * rr
         if (Math.abs(x) > half - 2.5 || Math.abs(z) > half - 2.5) continue
+        // 草场中心留空：平原侧靠近场景中心的位置不放树，保住「敞亮的草甸」
+        const mwHere = mountainWeight(x, z, riverQuery(x, z).d)
+        if (mwHere < 0.12 && Math.hypot(x, z) < half * 0.52) continue
         const slope = sampleSlope(x, z)
         if (slope > (zone === 'slope' ? 0.7 : 0.42)) continue
         if (riverQuery(x, z).shore < 1.2) continue

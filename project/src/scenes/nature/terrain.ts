@@ -647,10 +647,12 @@ export function createNatureTerrain(options: TerrainOptions = {}): THREE.BufferG
         g = lerp(g, C_SCREE[1], clamp01(scree))
         b = lerp(b, C_SCREE[2], clamp01(scree))
         // 高处积雪
-        const snow = smoothstep(24, 30, y) * (0.6 - slope * 0.5)
-        r = lerp(r, C_SNOW[0], clamp01(snow))
-        g = lerp(g, C_SNOW[1], clamp01(snow))
-        b = lerp(b, C_SNOW[2], clamp01(snow))
+        // 山顶积雪：雪线用噪声打碎（不是一条等高线），陡壁露岩不积雪
+        const snowNoise = (valueNoise(x * 0.33 + 4.1, z * 0.33 + 6.7) - 0.5) * 2.6
+        const snow = smoothstep(15.5, 23.5, y + snowNoise) * clamp01(0.92 - slope * 0.62)
+        r = lerp(r, C_SNOW[0], snow)
+        g = lerp(g, C_SNOW[1], snow)
+        b = lerp(b, C_SNOW[2], snow)
       } else {
         // 平原：起伏草甸（没有田块）。
         // 三层色：干湿大斑块（~12 单位）→ 中频草簇斑块（~3 单位）→ 细颗粒。
