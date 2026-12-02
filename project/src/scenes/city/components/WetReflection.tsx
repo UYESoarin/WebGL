@@ -167,5 +167,7 @@ export default function WetReflection({ wetness = 0.85, quality = 'high' }: WetR
   })
 
   if (!reflector) return null
-  return <primitive object={reflector} position={[0, 0.03, 0]} />
+  // 高度要**高于人行道面**（人行道在 0.05，比车行道高 3cm 做路缘）：
+  // 之前放在 0.03，结果人行道那半块几何被压在人行道网格下面，完全看不见。
+  return <primitive object={reflector} position={[0, 0.075, 0]} />
 }

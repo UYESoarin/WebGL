@@ -177,7 +177,7 @@ export default function WetLayer({ wetness = 0.85, intensity = 1 }: WetLayerProp
       ref={meshRef}
       geometry={geometry}
       material={material}
-      position={[0, 0.035, 0]}
+      position={[0, 0.085, 0]}
       renderOrder={2}
     />
   )
