@@ -165,24 +165,26 @@ vec3 sampleSky(vec3 dir) {
       float core = 1.0 - smoothstep(0.0, 0.20, d);
       float halo = (1.0 - smoothstep(0.0, 0.46, d)) * 0.22;
 
-      // 闪烁：频率放慢到「几秒～几十秒一次」，亮暗是缓慢起伏而不是高频闪动
-      // （用户 m09014：闪烁间隔增大）。速率 0.10–0.70 → 周期约 9–63 秒。
-      float twinkle = 0.62 + 0.38 * sin(uTime * (0.10 + h * 0.60) + h * 43.0);
+      // 闪烁：慢速（周期 9–63 秒）且**深度足够**——之前看不到变暗，是因为星点
+      // 峰值亮度远超 1，Reinhard 压缩后 0.62–1.0 的调制几乎不可见；
+      // 这里同时把深度拉到 0.45–1.0，并把星点峰值压到 tone map 的中段。
+      float twinkle = 0.45 + 0.55 * sin(uTime * (0.10 + h * 0.60) + h * 43.0);
       float mag = (1.0 - float(layer) * 0.26) * (0.45 + 2.2 * pow(fract(h * 97.3), 3.0));
       vec3 tint = mix(vec3(0.70, 0.80, 1.00), vec3(1.00, 0.84, 0.64), fract(h * 31.7));
 
-      col += tint * (core * 8.0 + halo * 2.4) * mag * twinkle;
+      // 峰值从 8.0 降到 1.7：让星星落在 tone map 的线性段，闪烁才看得见
+      col += tint * (core * 1.7 + halo * 0.70) * mag * twinkle;
 
       // S3：色差衍射——光晕外缘带一点互补色，避免每颗星都是同一种白点
       float chroma = fract(h * 17.3);
       vec3 fringe = mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.72, 0.78), chroma);
-      col += fringe * halo * 1.5 * mag * twinkle;
+      col += fringe * halo * 0.8 * mag * twinkle;
 
       if (layer == 0) {
         vec2 sp = abs(f.xy);
         float sx = (1.0 - smoothstep(0.0, 0.50, sp.x)) * (1.0 - smoothstep(0.0, 0.030, sp.y));
         float sy = (1.0 - smoothstep(0.0, 0.50, sp.y)) * (1.0 - smoothstep(0.0, 0.030, sp.x));
-        col += vec3(0.85, 0.92, 1.0) * (sx + sy) * 0.55 * mag * twinkle;
+        col += vec3(0.85, 0.92, 1.0) * (sx + sy) * 0.25 * mag * twinkle;
       }
     }
   }
