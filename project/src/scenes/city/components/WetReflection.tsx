@@ -59,7 +59,7 @@ const FRAGMENT = /* glsl */ `
     // 也就不存在碎纹理（用户 m08654：先不要噪声，要看到明显的水坑）。
     float v = vnoise(q * 0.09 + 3.1);
     float spread = mix(1.0, 0.60, vSurface);
-    return smoothstep(0.42 - wet * 0.06 * spread, 0.56 - wet * 0.06 * spread, v);
+    return smoothstep(0.52 - wet * 0.06 * spread, 0.66 - wet * 0.06 * spread, v);
     }
 
   void main() {
@@ -131,7 +131,7 @@ export default function WetReflection({ wetness = 0.85, quality = 'high' }: WetR
     mat.fragmentShader = FRAGMENT
     mat.uniforms.uTime = { value: 0 }
     mat.uniforms.uWetness = { value: wetness }
-    mat.uniforms.uStrength = { value: 1.45 }
+    mat.uniforms.uStrength = { value: 0.85 }
     mat.transparent = true
     mat.depthWrite = false
     mat.blending = THREE.AdditiveBlending

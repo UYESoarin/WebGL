@@ -128,7 +128,7 @@ float roadPuddle(vec2 q, float wet) {
   // 也就不存在碎纹理（用户 m08654：先不要噪声，要看到明显的水坑）。
   float v = roadNoise(q * 0.09 + 3.1);
   float spread = mix(1.0, 0.60, uSurface);
-  return smoothstep(0.42 - wet * 0.06 * spread, 0.56 - wet * 0.06 * spread, v);
+  return smoothstep(0.52 - wet * 0.06 * spread, 0.66 - wet * 0.06 * spread, v);
   }
 `
 
@@ -137,14 +137,14 @@ const ROAD_FRAGMENT_MAIN = /* glsl */ `
 // 于是场景环境贴图（SceneProbe 捕获的真实楼体霓虹）整块映出来。
 float pudRough = roadPuddle(vRoadLocal, uWetness);
 // 水洼内压到 0.10：不需要像玻璃一样锐，软一点反而更像湿沥青
-roughnessFactor = mix(roughnessFactor, 0.045, pudRough);
+roughnessFactor = mix(roughnessFactor, 0.075, pudRough);
 `
 
 const ROAD_FRAGMENT_METAL = /* glsl */ `
 float pudMetal = roadPuddle(vRoadLocal, uWetness);
 // 水洼把底色压暗成「映着夜空的深蓝灰」，倒影交给 WetReflection 那层真实反射，
 // 这里只负责让水洼本身比干路面暗、且有一点冷色倾向。
-metalnessFactor = mix(metalnessFactor, 0.35, pudMetal);
+metalnessFactor = mix(metalnessFactor, 0.20, pudMetal);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.065, 0.095), pudMetal * 0.85);
 // 极轻的霓虹染色（去掉逐像素花色，避免「脏」）
 diffuseColor.rgb += vec3(0.05, 0.11, 0.16) * pudMetal * 0.35 * uNeon;

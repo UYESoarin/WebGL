@@ -53,7 +53,7 @@ const FRAGMENT = /* glsl */ `
     // 也就不存在碎纹理（用户 m08654：先不要噪声，要看到明显的水坑）。
     float v = vnoise(q * 0.09 + 3.1);
     float spread = mix(1.0, 0.60, vSurface);
-    return smoothstep(0.42 - wet * 0.06 * spread, 0.56 - wet * 0.06 * spread, v);
+    return smoothstep(0.52 - wet * 0.06 * spread, 0.66 - wet * 0.06 * spread, v);
     }
 
   // 雨滴落水：每格随机中心/相位/速度的扩散环（沿用重构前的写法）
@@ -98,7 +98,7 @@ const FRAGMENT = /* glsl */ `
     float rings = clamp(r1 * 0.85 + r2 * 0.4, 0.0, 1.0);
     // 硬门控：只有真正积水的地方才允许出涟漪，干路面上一律为 0
     float wetGate = smoothstep(0.12, 0.45, water);
-    float ringAlpha = wetGate * rings * 0.17;
+    float ringAlpha = wetGate * rings * 0.12;
 
     vec3 sheenColor = vec3(0.46, 0.66, 0.86);
     vec3 ringColor = vec3(0.72, 0.88, 1.0);
