@@ -42,7 +42,6 @@ export default function CityScene({
 }: SceneRuntimeProps) {
   const fogDensity = num(params.fogDensity, 0.016)
   const neonIntensity = num(params.neonIntensity, 1.1)
-  const wetness = num(params.wetness, 0.85)
   const rainAmount = num(params.rainAmount, 0.3)
   const trafficSpeed = num(params.trafficSpeed, 1)
   const stageHalf = stage?.halfSize ?? AUTHORED_HALF
@@ -76,21 +75,21 @@ export default function CityScene({
       />
 
       <group scale={k}>
-        <CityGreybox wetness={wetness} neon={neonIntensity} quality={quality} />
+        <CityGreybox neon={neonIntensity} quality={quality} />
         <CitySkyTrack speed={trafficSpeed} quality={quality} />
         <CityTraffic speed={trafficSpeed} quality={quality} />
         <RoofDetails neon={neonIntensity} />
         {/* 水洼的真实平面反射（Reflector：镜像相机渲一张 RT，按遮罩贴回路面） */}
         {/* 平面反射暂时关闭（用户 m08768：倒影先不要了）。
             组件与 `reflectionExclusions` 排除表都保留，恢复时把下面这行注释放开即可。
-        <WetReflection wetness={wetness} quality={quality} />
+        <WetReflection wetness={0} quality={quality} />
         */}
         {/* 涟漪/水面微光层 */}
         {/* 水膜加法层也一并停用（用户 m08800：框中仍有明显分层）。
             它是一整块平面盖在「车行道 + 人行道」两种不同高度的面上，
             边缘必然露出一条浮空直边；湿面现在只靠路面材质里的暗水洼 +
             雨滴溅射，没有额外几何，也就不会出现分层。
-        <WetLayer wetness={wetness} intensity={1} />
+        <WetLayer wetness={0} intensity={1} />
         */}
         {/* 一次性立方体捕获：给幕墙与湿路面提供真实环境反射 */}
         <SceneProbe enabled={quality !== 'low'} />

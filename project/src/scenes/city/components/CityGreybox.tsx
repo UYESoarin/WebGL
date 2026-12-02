@@ -39,23 +39,23 @@ import {
 
 /** 城市灰盒 v9：地面修复（绕序）、阶梯科技楼、建筑群占地减半、全息路抬高。 */
 export interface CityGreyboxProps {
-  wetness?: number
   neon?: number
   quality?: Quality
 }
 
-export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'high' }: CityGreyboxProps) {
+export default function CityGreybox({ neon = 1.1, quality = 'high' }: CityGreyboxProps) {
   const lamps = useMemo(() => createLampPositions(), [])
   const trafficLight = useMemo(() => trafficLightPosition(), [])
   const glowTexture = useMemo(() => createGlowTexture(), [])
 
   const materials = useMemo(
     () => ({
-      road: createWetRoadMaterial({ color: '#3a4046', wetness, neon }),
+      // 积水已移除（用户 m08863）：uWetness 恒为 0，路面只剩哑光沥青
+      road: createWetRoadMaterial({ color: '#3a4046', wetness: 0, neon }),
       // 人行道同样会淋雨：用同一套积水着色器，但铺装面更干、更哑光
       sidewalk: createWetRoadMaterial({
         color: '#565f68',
-        wetness,
+        wetness: 0,
         neon,
         surface: 'sidewalk',
       }),
@@ -87,7 +87,7 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
       red: new THREE.MeshBasicMaterial({ color: '#ff4d4d' }),
       greenLight: new THREE.MeshBasicMaterial({ color: '#57e08a' }),
     }),
-    [neon, wetness, glowTexture],
+    [neon, glowTexture],
   )
 
   // 滑条改湿度/霓虹时只更新 uniform，不重建材质（重建会丢着色器缓存）
@@ -96,11 +96,9 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
       const uniforms = material.userData.uniforms as Record<string, THREE.IUniform> | undefined
       if (uniforms?.[key]) uniforms[key].value = value
     }
-    sync(materials.road, 'uWetness', wetness)
     sync(materials.road, 'uNeon', neon)
-    sync(materials.sidewalk, 'uWetness', wetness)
     sync(materials.sidewalk, 'uNeon', neon)
-  }, [materials, wetness, neon])
+  }, [materials, neon])
 
   const roadGeometry = useMemo(() => flatShapeToGeometry(buildRoadShape()), [])
   // 人行道用「有厚度的板」：多出 3 厘米路缘侧壁，不再是浮空平面

@@ -75,17 +75,6 @@ export const cityConfig: SceneConfig = {
       group: '天气',
     },
     {
-      key: 'wetness',
-      label: '积水范围',
-      type: 'slider',
-      default: 0.85,
-      min: 0,
-      max: 1,
-      step: 0.05,
-      description: '路面积水遮罩的覆盖范围与反光强度（0 = 干燥路面）',
-      group: '霓虹',
-    },
-    {
       key: 'fogDensity',
       label: '雾浓度',
       type: 'slider',

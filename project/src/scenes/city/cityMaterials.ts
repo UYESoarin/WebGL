@@ -130,7 +130,9 @@ float roadPuddle(vec2 q, float wet) {
   float spread = mix(1.0, 0.60, uSurface);
   // 阈值随 wetness 移动（与水膜层 / 反射层同参）：wet=0 时几乎没有水洼。
   float lo = 0.66 - wet * 0.24 * spread;
-  return smoothstep(lo, lo + 0.18, v);
+  // 湿滑度为 0 时**彻底没有水洼**：噪声分布尾部仍有几个百分点会越过阈值，
+  // 所以不再靠阈值兜底，直接门控掉（用户 m08863：要的是这片积水删掉）。
+  return smoothstep(lo, lo + 0.18, v) * step(0.005, wet);
   }
 `
 
