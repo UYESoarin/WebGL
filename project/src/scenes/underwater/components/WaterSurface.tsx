@@ -44,7 +44,9 @@ uniform float uWaveHeight;
 uniform float uWaveSpeed;
 uniform float uRippleDensity;
 uniform float uWaveDensity;
+uniform float uRadius;
 varying vec2 vUv;
+varying float vRadial;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vCrest;
@@ -70,6 +72,9 @@ vec3 gerstner(vec2 p, vec2 dir, float steep, float wavelength, float speed, floa
 
 void main() {
   vUv = uv;
+  // 径向距离（0 = 圆心，1 = 半径处）：方板几何 + 径向淡出 = 看上去是圆形海面，
+  // 但保留了方板的网格细分（CircleGeometry 只有中心+边缘两圈顶点，波浪会变成放射状条纹）。
+  vRadial = length(position.xz) / uRadius;
 
   // 局部坐标：几何已 rotateX(-90°)，所以 xz 是水平面
   vec2 p = position.xz;
@@ -162,6 +167,7 @@ uniform vec3 uDeepColor;
 uniform vec3 uSunDir;
 uniform float uRippleDensity;
 varying vec2 vUv;
+varying float vRadial;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vCrest;
@@ -195,7 +201,7 @@ void main() {
 
   // 径向软边：水面在到达展台边缘之前淡出，避免出现矩形硬边
   // 圆盘边缘在 r=1；从 0.86 开始淡出，配合 alpha 归零，边界不可见
-  float rimFade = smoothstep(1.0, 0.86, r);
+  float rimFade = smoothstep(1.0, 0.84, vRadial);
 
   bool eyeBelow = cameraPosition.y < uSurfaceY;
 
@@ -293,12 +299,13 @@ export default function WaterSurface({
     // 半径放大到内容范围的 1.4 倍：配合 rimFade，硬边落在画面之外；
     // 128×128 细分：本轮加入最短 3.3 波长的细节波，96 段会把它抹平。
     // 用圆盘而不是方板：方板的四条直边在水下仰视时会露出来（用户反馈「面片显现」）。
-    const geometry = new THREE.CircleGeometry(radius * 2.0, 192).rotateX(-Math.PI / 2)
+    const geometry = new THREE.PlaneGeometry(radius * 2.0, radius * 2.0, 160, 160).rotateX(-Math.PI / 2)
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
         uIntensity: { value: 1 },
         uSurfaceY: { value: 0 },
+        uRadius: { value: radius },
         uWaveHeight: { value: 1.3 },
         uWaveSpeed: { value: 1 },
         uRippleDensity: { value: 1 },
@@ -320,6 +327,10 @@ export default function WaterSurface({
   useEffect(() => {
     material.uniforms.uIntensity.value = intensity
   }, [material, intensity])
+
+  useEffect(() => {
+    material.uniforms.uRadius.value = radius
+  }, [material, radius])
 
   useEffect(() => {
     material.uniforms.uWaveHeight.value = waveHeight
