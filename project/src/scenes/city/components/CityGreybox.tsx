@@ -3,21 +3,18 @@ import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
 import {
   CITY_HALF,
-  ROAD_MAIN_FROM,
-  ROAD_MAIN_TO,
-  ROAD_MAIN_Z,
-  ROAD_SIDE_FROM,
-  ROAD_SIDE_TO,
-  ROAD_SIDE_X,
+  CROSSWALK_STRIPES,
+  CROSSWALK_X,
+  ROAD_INSET,
   ROAD_WIDTH,
+  ROAD_X,
+  ROAD_Z,
   SIDEWALK_WIDTH,
-  SKYWAY_FROM_X,
   SKYWAY_HEIGHT,
-  SKYWAY_TO_X,
   SKYWAY_WIDTH,
-  SKYWAY_Z,
   createCityBuildings,
-  roadCorner,
+  createLampPositions,
+  createTrafficLights,
 } from '../roadPlan'
 
 interface CityGreyboxProps {
@@ -26,131 +23,250 @@ interface CityGreyboxProps {
 }
 
 /**
- * 城市灰盒 v2：只定「位置与尺寸」。
+ * 城市灰盒 v3：严格按用户俯视图排布，只定位置与尺寸。
  *
- * 构图目标：未来城市的一个街角。
- *   - L 形单行道沿 -z 边、在 -x 角转弯后沿 -x 边向北（单行道不画中线，只画边线）；
- *   - 空中车道与地面 -z 边那段**同向**（都沿 x），平移到街角上空横跨；
- *   - 两栋高塔背面压在展台边界上（等于用楼体做画框），其余低层建筑把边缘填满。
+ * 颜色对应（灰盒里用材质区分，便于对照俯视图）：
+ *   灰 = 地面道路（L 形，贴 +z 与 +x 边）
+ *   黑 = 宽人行道（从路内缘向里 7 单位，转角圆弧过渡）
+ *   白 = 斑马线（横跨近侧道路，两端交通灯）
+ *   浅蓝 = 空中道路（与 +x 边那段地面路俯视重叠，抬高 9.6）
+ *   深蓝 = 最高塔（带塔尖）；浅绿 = 商业楼；深绿 = 办公楼
+ *   深灰 = 路灯
  */
 export default function CityGreybox({ halfSize, quality }: CityGreyboxProps) {
   const buildings = useMemo(() => createCityBuildings(), [])
-  const corner = useMemo(() => roadCorner(), [])
+  const lamps = useMemo(() => createLampPositions(), [])
+  const trafficLights = useMemo(() => createTrafficLights(), [])
 
   const materials = useMemo(
     () => ({
-      road: new THREE.MeshStandardMaterial({ color: '#31373f', roughness: 0.88, metalness: 0.04 }),
-      sidewalk: new THREE.MeshStandardMaterial({ color: '#454b54', roughness: 0.9, metalness: 0.03 }),
-      line: new THREE.MeshBasicMaterial({ color: '#b9c8d6' }),
-      skyway: new THREE.MeshStandardMaterial({ color: '#2b343f', roughness: 0.65, metalness: 0.25 }),
-      tower: new THREE.MeshStandardMaterial({ color: '#767c85', roughness: 0.8, metalness: 0.06 }),
-      low: new THREE.MeshStandardMaterial({ color: '#5d646d', roughness: 0.84, metalness: 0.05 }),
+      road: new THREE.MeshStandardMaterial({ color: '#3b4148', roughness: 0.9, metalness: 0.03 }),
+      // 人行道：铺地砖感（略暖一点，跟冷灰路面区分开）
+      sidewalk: new THREE.MeshStandardMaterial({ color: '#1b1e23', roughness: 0.82, metalness: 0.05 }),
+      crosswalk: new THREE.MeshStandardMaterial({ color: '#d8dee6', roughness: 0.7, metalness: 0.02 }),
+      skyway: new THREE.MeshStandardMaterial({ color: '#4f7fa3', roughness: 0.55, metalness: 0.25 }),
+      skywayGlow: new THREE.MeshBasicMaterial({ color: '#9fd8ff' }),
+      tower: new THREE.MeshStandardMaterial({ color: '#2f4f8f', roughness: 0.72, metalness: 0.12 }),
+      commercial: new THREE.MeshStandardMaterial({ color: '#9ccf45', roughness: 0.7, metalness: 0.08 }),
+      office: new THREE.MeshStandardMaterial({ color: '#2f7d52', roughness: 0.76, metalness: 0.06 }),
+      low: new THREE.MeshStandardMaterial({ color: '#55606c', roughness: 0.84, metalness: 0.05 }),
+      lamp: new THREE.MeshStandardMaterial({ color: '#3a3f46', roughness: 0.6, metalness: 0.35 }),
+      lampHead: new THREE.MeshBasicMaterial({ color: '#ffe6b8' }),
+      trafficBody: new THREE.MeshStandardMaterial({ color: '#2a2f36', roughness: 0.62, metalness: 0.4 }),
+      red: new THREE.MeshBasicMaterial({ color: '#ff4d4d' }),
+      green: new THREE.MeshBasicMaterial({ color: '#57e08a' }),
       car: new THREE.MeshStandardMaterial({ color: '#93a7bb', roughness: 0.6, metalness: 0.2 }),
       craft: new THREE.MeshStandardMaterial({ color: '#9dbad2', roughness: 0.55, metalness: 0.25 }),
     }),
     [],
   )
 
-  const mainLength = ROAD_MAIN_TO - ROAD_MAIN_FROM
-  const sideLength = ROAD_SIDE_TO - ROAD_SIDE_FROM
-  const mainCenterX = (ROAD_MAIN_FROM + ROAD_MAIN_TO) / 2
-  const sideCenterZ = (ROAD_SIDE_FROM + ROAD_SIDE_TO) / 2
-  const skyLength = SKYWAY_TO_X - SKYWAY_FROM_X
+  const nearRoadLength = CITY_HALF * 2
+  const rightRoadLength = CITY_HALF * 2
+
   void quality
   void halfSize
 
   return (
     <group>
-      {/* ---- L 形单行道：沿 -z 边一段 + 沿 -x 边一段 + 转角方形补块 ---- */}
+      {/* ── 地面道路（灰色）：近侧 + 右侧，L 形；转角用一块方形补上 ── */}
       <mesh
-        geometry={new THREE.PlaneGeometry(mainLength, ROAD_WIDTH)}
+        geometry={new THREE.PlaneGeometry(nearRoadLength, ROAD_WIDTH)}
         material={materials.road}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[mainCenterX, 0.02, ROAD_MAIN_Z]}
+        position={[0, 0.02, ROAD_Z]}
         receiveShadow
       />
       <mesh
-        geometry={new THREE.PlaneGeometry(ROAD_WIDTH, sideLength)}
+        geometry={new THREE.PlaneGeometry(ROAD_WIDTH, rightRoadLength)}
         material={materials.road}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[ROAD_SIDE_X, 0.02, sideCenterZ]}
+        position={[ROAD_X, 0.02, 0]}
         receiveShadow
       />
       <mesh
         geometry={new THREE.PlaneGeometry(ROAD_WIDTH, ROAD_WIDTH)}
         material={materials.road}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[corner.x, 0.02, corner.z]}
+        position={[ROAD_X, 0.02, ROAD_Z]}
         receiveShadow
       />
 
-      {/* 单行道边线（只画外侧一条实线，不画中线） */}
+      {/* ── 人行道（黑色）：从路内缘向里的宽铺装带 + 转角圆弧 ── */}
       <mesh
-        geometry={new THREE.PlaneGeometry(mainLength, 0.16)}
-        material={materials.line}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[mainCenterX, 0.045, ROAD_MAIN_Z + ROAD_WIDTH / 2 - 0.3]}
-      />
-      <mesh
-        geometry={new THREE.PlaneGeometry(0.16, sideLength)}
-        material={materials.line}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[ROAD_SIDE_X + ROAD_WIDTH / 2 - 0.3, 0.045, sideCenterZ]}
-      />
-
-      {/* 内侧人行道（转角处的两条） */}
-      <mesh
-        geometry={new THREE.PlaneGeometry(mainLength, SIDEWALK_WIDTH)}
+        geometry={new THREE.PlaneGeometry(nearRoadLength, SIDEWALK_WIDTH)}
         material={materials.sidewalk}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[mainCenterX, 0.03, ROAD_MAIN_Z - ROAD_WIDTH / 2 - SIDEWALK_WIDTH / 2]}
+        position={[0, 0.05, ROAD_Z - ROAD_WIDTH / 2 - SIDEWALK_WIDTH / 2]}
         receiveShadow
       />
       <mesh
-        geometry={new THREE.PlaneGeometry(SIDEWALK_WIDTH, sideLength)}
+        geometry={new THREE.PlaneGeometry(SIDEWALK_WIDTH, rightRoadLength)}
         material={materials.sidewalk}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[ROAD_SIDE_X - ROAD_WIDTH / 2 - SIDEWALK_WIDTH / 2, 0.03, sideCenterZ]}
+        position={[ROAD_X - ROAD_WIDTH / 2 - SIDEWALK_WIDTH / 2, 0.05, 0]}
+        receiveShadow
+      />
+      {/* 转角圆弧：用 RingGeometry 的 1/4 段，外径 = 宽人行道对角线一圈 */}
+      <mesh
+        geometry={new THREE.RingGeometry(
+          SIDEWALK_WIDTH - 0.01,
+          SIDEWALK_WIDTH * 1.42,
+          Math.PI / 2,
+          1,
+          0,
+          Math.PI / 2,
+        )}
+        material={materials.sidewalk}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[
+          ROAD_X - ROAD_WIDTH / 2 - SIDEWALK_WIDTH,
+          0.05,
+          ROAD_Z - ROAD_WIDTH / 2 - SIDEWALK_WIDTH,
+        ]}
         receiveShadow
       />
 
-      {/* ---- 空中车道：与地面 -z 段同向（沿 x），横跨街角上空 ---- */}
-      <mesh
-        geometry={new THREE.BoxGeometry(skyLength, 0.3, SKYWAY_WIDTH)}
-        material={materials.skyway}
-        position={[(SKYWAY_FROM_X + SKYWAY_TO_X) / 2, SKYWAY_HEIGHT, SKYWAY_Z]}
-        castShadow
-        receiveShadow
-      />
-      <mesh
-        geometry={new THREE.BoxGeometry(skyLength, 0.1, 0.18)}
-        material={materials.line}
-        position={[(SKYWAY_FROM_X + SKYWAY_TO_X) / 2, SKYWAY_HEIGHT + 0.22, SKYWAY_Z]}
-      />
-
-      {/* ---- 建筑：贴边高塔 + 低层 ---- */}
-      {buildings.map((b, i) => (
+      {/* ── 斑马线（白色）：横跨近侧道路 ── */}
+      {Array.from({ length: CROSSWALK_STRIPES }).map((_, i) => (
         <mesh
-          key={`b-${i}`}
-          geometry={new THREE.BoxGeometry(b.width, b.height, b.depth)}
-          material={b.tall ? materials.tower : materials.low}
-          position={[b.x, b.height / 2, b.z]}
-          castShadow
-          receiveShadow
+          key={`cw-${i}`}
+          geometry={new THREE.PlaneGeometry(0.85, ROAD_WIDTH - 0.6)}
+          material={materials.crosswalk}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[
+            CROSSWALK_X + (i - (CROSSWALK_STRIPES - 1) / 2) * 1.35,
+            0.04,
+            ROAD_Z,
+          ]}
         />
       ))}
 
-      {/* ---- 占位车与飞行器（只看尺度） ---- */}
+      {/* ── 交通灯（斑马线两端，行人灯 + 车灯） ── */}
+      {trafficLights.map(([x, z, facingCamera], i) => (
+        <group key={`tl-${i}`} position={[x, 0, z]}>
+          <mesh
+            geometry={new THREE.CylinderGeometry(0.09, 0.11, 3.4, 6)}
+            material={materials.trafficBody}
+            position={[0, 1.7, 0]}
+            castShadow
+          />
+          <mesh
+            geometry={new THREE.BoxGeometry(0.42, 0.9, 0.3)}
+            material={materials.trafficBody}
+            position={[0, 3.5, facingCamera ? 0.16 : -0.16]}
+          />
+          <mesh
+            geometry={new THREE.BoxGeometry(0.2, 0.2, 0.06)}
+            material={materials.red}
+            position={[0, 3.74, facingCamera ? 0.33 : -0.33]}
+          />
+          <mesh
+            geometry={new THREE.BoxGeometry(0.2, 0.2, 0.06)}
+            material={materials.green}
+            position={[0, 3.28, facingCamera ? 0.33 : -0.33]}
+          />
+        </group>
+      ))}
+
+      {/* ── 空中道路（浅蓝）：与右侧道路俯视重叠，抬高横跨 ── */}
+      <mesh
+        geometry={new THREE.BoxGeometry(SKYWAY_WIDTH, 0.32, CITY_HALF * 2 + 4)}
+        material={materials.skyway}
+        position={[ROAD_X, SKYWAY_HEIGHT, 0]}
+        castShadow
+        receiveShadow
+      />
+      <mesh
+        geometry={new THREE.BoxGeometry(0.24, 0.12, CITY_HALF * 2 + 4)}
+        material={materials.skywayGlow}
+        position={[ROAD_X - SKYWAY_WIDTH / 2 + 0.3, SKYWAY_HEIGHT + 0.22, 0]}
+      />
+      <mesh
+        geometry={new THREE.BoxGeometry(0.24, 0.12, CITY_HALF * 2 + 4)}
+        material={materials.skywayGlow}
+        position={[ROAD_X + SKYWAY_WIDTH / 2 - 0.3, SKYWAY_HEIGHT + 0.22, 0]}
+      />
+
+      {/* ── 建筑：最高塔（带塔尖）+ 商业楼 + 办公楼 + 低层 ── */}
+      {buildings.map((b, i) => (
+        <group key={`b-${i}`}>
+          <mesh
+            geometry={new THREE.BoxGeometry(b.width, b.height, b.depth)}
+            material={
+              b.role === 'tower'
+                ? materials.tower
+                : b.role === 'commercial'
+                  ? materials.commercial
+                  : b.role === 'office'
+                    ? materials.office
+                    : materials.low
+            }
+            position={[b.x, b.height / 2, b.z]}
+            castShadow
+            receiveShadow
+          />
+          {b.spire && (
+            <>
+              {/* 塔尖：收分的方锥 + 顶端发光线 */}
+              <mesh
+                geometry={new THREE.ConeGeometry(b.width * 0.34, b.height * 0.22, 4)}
+                material={materials.tower}
+                position={[b.x, b.height + b.height * 0.11, b.z]}
+                rotation={[0, Math.PI / 4, 0]}
+                castShadow
+              />
+              <mesh
+                geometry={new THREE.CylinderGeometry(0.06, 0.06, b.height * 0.1, 4)}
+                material={materials.skywayGlow}
+                position={[b.x, b.height + b.height * 0.26, b.z]}
+              />
+            </>
+          )}
+        </group>
+      ))}
+
+      {/* ── 路灯（深灰柱 + 暖色灯头） ── */}
+      {lamps.map(([x, z], i) => (
+        <group key={`lamp-${i}`} position={[x, 0, z]}>
+          <mesh
+            geometry={new THREE.CylinderGeometry(0.1, 0.14, 6, 6)}
+            material={materials.lamp}
+            position={[0, 3, 0]}
+            castShadow
+          />
+          <mesh
+            geometry={new THREE.SphereGeometry(0.26, 10, 8)}
+            material={materials.lampHead}
+            position={[0, 6.1, 0]}
+          />
+        </group>
+      ))}
+
+      {/* ── 占位车 / 飞行器（只看尺度） ── */}
       <mesh
         geometry={new THREE.BoxGeometry(1.1, 0.7, 2.6)}
         material={materials.car}
-        position={[CITY_HALF * 0.45, 0.35, ROAD_MAIN_Z]}
+        position={[6.5, 0.4, ROAD_Z - 1.6]}
+        rotation={[0, Math.PI / 2, 0]}
         castShadow
       />
-      <group position={[0, SKYWAY_HEIGHT + 0.85, SKYWAY_Z]}>
+      <group position={[ROAD_X, SKYWAY_HEIGHT + 0.9, 3.5]}>
         <mesh geometry={new THREE.BoxGeometry(1.4, 0.5, 3.2)} material={materials.craft} castShadow />
         <mesh geometry={new THREE.BoxGeometry(4.6, 0.14, 0.9)} material={materials.craft} />
       </group>
+
+      {/* 转角与道路标高的占位参考线（灰色细条，确认边线位置） */}
+      <mesh
+        geometry={new THREE.BoxGeometry(CITY_HALF * 2, 0.06, 0.12)}
+        material={materials.lamp}
+        position={[0, 0.08, ROAD_Z + ROAD_WIDTH / 2 + ROAD_INSET / 2]}
+      />
+      <mesh
+        geometry={new THREE.BoxGeometry(0.12, 0.06, CITY_HALF * 2)}
+        material={materials.lamp}
+        position={[ROAD_X + ROAD_WIDTH / 2 + ROAD_INSET / 2, 0.08, 0]}
+      />
     </group>
   )
 }
