@@ -9,6 +9,7 @@ import CityTraffic from './components/CityTraffic'
 import RoofDetails from './components/RoofDetails'
 import CityRain from './components/CityRain'
 import CitySkyTrack from './components/CitySkyTrack'
+import SceneProbe from './components/SceneProbe'
 import { CITY_HALF } from './roadPlan'
 
 /** 内容作者尺度：与 roadPlan 的规划半径一致 */
@@ -79,6 +80,8 @@ export default function CityScene({
         <CitySkyTrack speed={trafficSpeed} quality={quality} />
         <CityTraffic speed={trafficSpeed} quality={quality} />
         <RoofDetails neon={neonIntensity} />
+        {/* 一次性立方体捕获：给幕墙与湿路面提供真实环境反射 */}
+        <SceneProbe enabled={quality !== 'low'} />
       </group>
       {/* 雨在世界坐标里，不跟着展台缩放 */}
       <CityRain amount={rainAmount} quality={quality} />

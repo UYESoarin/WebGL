@@ -8,12 +8,10 @@
 <rect x="26" y="314" width="288" height="171" fill="#2f7d52"/>
 <rect x="314" y="26" width="171" height="459" fill="#9ccf45"/>
 <polygon points="420.2,485 485,485 485,420.2" fill="#2b3138"/>
-<rect x="481.40000000000003" y="600.92" width="82.8" height="11.16" fill="#dfe5ec"/>
-<rect x="481.40000000000003" y="624.32" width="82.8" height="11.16" fill="#dfe5ec"/>
-<rect x="481.40000000000003" y="647.72" width="82.8" height="11.16" fill="#dfe5ec"/>
-<rect x="481.40000000000003" y="671.1199999999999" width="82.8" height="11.16" fill="#dfe5ec"/>
-<rect x="481.40000000000003" y="694.52" width="82.8" height="11.16" fill="#dfe5ec"/>
-<rect x="481.40000000000003" y="717.92" width="82.8" height="11.16" fill="#dfe5ec"/>
+<rect x="481.40000000000003" y="606.77" width="82.8" height="11.16" fill="#dfe5ec"/>
+<rect x="481.40000000000003" y="641.8699999999999" width="82.8" height="11.16" fill="#dfe5ec"/>
+<rect x="481.40000000000003" y="676.9700000000001" width="82.8" height="11.16" fill="#dfe5ec"/>
+<rect x="481.40000000000003" y="712.07" width="82.8" height="11.16" fill="#dfe5ec"/>
 <rect x="598.4" y="26" width="144" height="720" fill="#6fd6ff" fill-opacity="0.35"/>
 <line x1="598.4" y1="26" x2="598.4" y2="746" stroke="#a8ecff" stroke-width="3"/>
 <line x1="742.4" y1="26" x2="742.4" y2="746" stroke="#a8ecff" stroke-width="3"/>

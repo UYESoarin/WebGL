@@ -13,7 +13,7 @@
   "crosswalk": {
     "x": 7.6,
     "depth": 4.6,
-    "stripes": 6,
+    "stripes": 4,
     "stripeW": 0.62
   },
   "holo": {
