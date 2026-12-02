@@ -82,8 +82,8 @@ export interface CityBuildingSpec {
   color: string
 }
 
-const X0 = -CITY_HALF
-const Z0 = -CITY_HALF
+export const X0 = -CITY_HALF
+export const Z0 = -CITY_HALF
 /** 科技楼平面边长（用户要求「拓宽深蓝」）：从 12 加到 16 */
 export const TOWER_SIZE = 16
 

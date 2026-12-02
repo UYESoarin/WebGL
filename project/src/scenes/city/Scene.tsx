@@ -5,6 +5,8 @@ import DioramaBase from '../../engine/diorama/DioramaBase'
 import StageLight from '../../engine/diorama/StageLight'
 import Backdrop from '../../engine/Backdrop'
 import CityGreybox from './components/CityGreybox'
+import CityTraffic from './components/CityTraffic'
+import CityRain from './components/CityRain'
 import { CITY_HALF } from './roadPlan'
 
 /** 内容作者尺度：与 roadPlan 的规划半径一致 */
@@ -33,6 +35,10 @@ export default function CityScene({
   onReady,
 }: SceneRuntimeProps) {
   const fogDensity = num(params.fogDensity, 0.011)
+  const neonIntensity = num(params.neonIntensity, 1.1)
+  const wetness = num(params.wetness, 0.85)
+  const rainAmount = num(params.rainAmount, 0.3)
+  const trafficSpeed = num(params.trafficSpeed, 1)
   const stageHalf = stage?.halfSize ?? AUTHORED_HALF
   const k = stageHalf / AUTHORED_HALF
 
@@ -64,8 +70,11 @@ export default function CityScene({
       />
 
       <group scale={k}>
-        <CityGreybox />
+        <CityGreybox wetness={wetness} neon={neonIntensity} quality={quality} />
+        <CityTraffic speed={trafficSpeed} quality={quality} />
       </group>
+      {/* 雨在世界坐标里，不跟着展台缩放 */}
+      <CityRain amount={rainAmount} quality={quality} />
     </group>
   )
 }

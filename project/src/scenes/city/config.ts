@@ -32,11 +32,13 @@ export const cityConfig: SceneConfig = {
     cutColor: '#1a2230',
     edgeSegments: 96,
   },
-  // greybox 阶段先把后处理关到最轻：只有淡淡暗角，避免泛光掩盖比例问题
+  // 效果层：雨夜霓虹需要 Bloom，但阈值抬高、强度压低，避免窗格过曝成白团
   postfx: {
-    vignette: 0.18,
-    saturation: 0.04,
-    clearColor: '#05070c',
+    bloom: { intensity: 0.46, luminanceThreshold: 1.0, luminanceSmoothing: 0.3, radius: 0.72 },
+    vignette: 0.26,
+    saturation: 0.08,
+    clearColor: '#04060b',
+    dof: { focusRange: 26, bokehScale: 2.4, targetY: 18 },
   },
   params: [
     {
@@ -122,7 +124,7 @@ export const cityConfig: SceneConfig = {
 export const cityMeta = {
   title: '未来科技城市',
   subtitle: 'City',
-  description: '雨夜近未来街区：一条贴边的曲线道路、空中车道与三栋楼。',
+  description: '雨夜近未来街区：贴边道路与全息车道、三栋幕墙高楼、霓虹招牌与湿地反光。',
   tags: ['曲线道路', '差异化车流', '全息屏', '积水反射'],
   accent: '#c084fc',
 } as const

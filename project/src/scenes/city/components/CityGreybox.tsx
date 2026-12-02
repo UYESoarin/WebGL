@@ -1,7 +1,15 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import type { Quality } from '../../../types/scene'
+import {
+  createFacadeMaterial,
+  createHoloScreenTexture,
+  createNeonSignTexture,
+  createWetRoadMaterial,
+} from '../cityMaterials'
 import type { TierMesh } from '../roadPlan'
 import {
+  BLOCK_EDGE,
   BLOCK_SIZE,
   buildBuildingTiers,
   CITY_BUILDINGS,
@@ -18,6 +26,9 @@ import {
   LAMP_HEAD,
   LAMP_HEIGHT,
   PODIUM_HEIGHT,
+  TOWER_SIZE,
+  X0,
+  Z0,
   ROAD_INNER,
   TRAFFIC_LIGHT_HEIGHT,
   TRAFFIC_LIGHT_HEAD,
@@ -30,13 +41,19 @@ import {
 } from '../roadPlan'
 
 /** 城市灰盒 v9：地面修复（绕序）、阶梯科技楼、建筑群占地减半、全息路抬高。 */
-export default function CityGreybox() {
+export interface CityGreyboxProps {
+  wetness?: number
+  neon?: number
+  quality?: Quality
+}
+
+export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'high' }: CityGreyboxProps) {
   const lamps = useMemo(() => createLampPositions(), [])
   const trafficLight = useMemo(() => trafficLightPosition(), [])
 
   const materials = useMemo(
     () => ({
-      road: new THREE.MeshStandardMaterial({ color: '#3a4046', roughness: 0.94, metalness: 0.02 }),
+      road: createWetRoadMaterial({ color: '#3a4046', wetness, neon }),
       sidewalk: new THREE.MeshStandardMaterial({ color: '#4b5259', roughness: 0.88, metalness: 0.03 }),
       podium: new THREE.MeshStandardMaterial({ color: '#2b3138', roughness: 0.82, metalness: 0.06 }),
       plaza: new THREE.MeshStandardMaterial({ color: '#39414a', roughness: 0.86, metalness: 0.05 }),
@@ -70,16 +87,29 @@ export default function CityGreybox() {
   const roadGeometry = useMemo(() => flatShapeToGeometry(buildRoadShape()), [])
   const sidewalkGeometry = useMemo(() => flatShapeToGeometry(buildSidewalkShape()), [])
 
+  // 窗格材质：亮灯比例按楼型区分（商业最亮、办公最暗），强度随霓虹参数联动
   const buildingMaterials = useMemo(
     () =>
       Object.fromEntries(
-        CITY_BUILDINGS.map((b) => [
+        CITY_BUILDINGS.map((b, index) => [
           b.id,
-          new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.72, metalness: 0.12 }),
+          createFacadeMaterial({
+            color: b.color,
+            litRatio: b.id === 'commercial' ? 0.20 : b.id === 'office' ? 0.12 : 0.16,
+            windowIntensity: 1.15 + neon * 0.85,
+            seed: 11.3 + index * 7.7,
+          }),
         ]),
       ) as Record<CityBuildingSpec['id'], THREE.MeshStandardMaterial>,
-    [],
+    [neon],
   )
+
+  // 全息广告屏与霓虹灯箱（程序化 CanvasTexture，加法混合）
+  const screens = useMemo(() => {
+    const holo = [0, 1].map((i) => createHoloScreenTexture(i + 1))
+    const neonSigns = [0, 1, 2].map((i) => createNeonSignTexture(i))
+    return { holo, neonSigns }
+  }, [])
 
   const tiersByBuilding = useMemo(() => {
     const out = {} as Record<CityBuildingSpec['id'], TierMesh[]>
@@ -192,6 +222,61 @@ export default function CityGreybox() {
           />
         ))}
       </group>
+
+      {/* ── 全息广告屏（贴在朝向道路的墙面上，加法混合）── */}
+      <mesh
+        position={[X0 + TOWER_SIZE + 0.05, 46, Z0 + TOWER_SIZE * 0.55]}
+        rotation={[0, Math.PI / 2, 0]}
+      >
+        <planeGeometry args={[16, 16]} />
+        <meshBasicMaterial
+          map={screens.holo[0]}
+          transparent
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+          opacity={Math.min(1, 0.55 + neon * 0.35)}
+        />
+      </mesh>
+      <mesh
+        position={[X0 + TOWER_SIZE * 0.55, 20, BLOCK_EDGE + 0.05]}
+        rotation={[0, 0, 0]}
+      >
+        <planeGeometry args={[11, 11]} />
+        <meshBasicMaterial
+          map={screens.holo[1]}
+          transparent
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+          opacity={Math.min(1, 0.45 + neon * 0.3)}
+        />
+      </mesh>
+      {/* ── 底层霓虹灯箱：贴在三栋楼朝路的立面上 ── */}
+      {[
+        { pos: [X0 + TOWER_SIZE + 0.05, 8.4, Z0 + TOWER_SIZE * 0.2] as const, rot: Math.PI / 2, tex: 0 },
+        { pos: [X0 + TOWER_SIZE * 0.72, 7.6, BLOCK_EDGE + 0.05] as const, rot: 0, tex: 1 },
+        { pos: [X0 + TOWER_SIZE + 0.05, 6.2, Z0 + TOWER_SIZE * 0.85] as const, rot: Math.PI / 2, tex: 2 },
+      ].map((item, i) => (
+        <mesh key={`sign-${i}`} position={item.pos} rotation={[0, item.rot, 0]}>
+          <planeGeometry args={[7.2, 1.8]} />
+          <meshBasicMaterial
+            map={screens.neonSigns[item.tex]}
+            transparent
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+            opacity={Math.min(1, 0.6 + neon * 0.3)}
+          />
+        </mesh>
+      ))}
+
+      {/* ── 霓虹点光：路口一盏冷光、楼脚一盏暖光，模拟招牌溢光 ── */}
+      <pointLight position={[ROAD_INNER - 3, 7.5, ROAD_INNER - 3]} intensity={18 * neon} distance={34} decay={2} color="#59d4ff" />
+      <pointLight position={[X0 + TOWER_SIZE * 0.6, 6, BLOCK_EDGE - 2]} intensity={12 * neon} distance={26} decay={2} color="#ff8a5c" />
+      {quality !== 'low' && (
+        <pointLight position={[HOLO_X, HOLO_HEIGHT + 2, -4]} intensity={10 * neon} distance={30} decay={2} color="#7cf0c0" />
+      )}
 
       {/* ── 路灯 ── */}
       {lamps.map((lamp, i) => (

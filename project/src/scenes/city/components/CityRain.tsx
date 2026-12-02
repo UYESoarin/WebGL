@@ -1,0 +1,218 @@
+import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
+import type { Quality } from '../../../types/scene'
+import { CITY_HALF, ROAD_INNER } from '../roadPlan'
+
+/**
+ * 雨：世界空间雨丝（不在屏幕空间，避免「雨永远平行屏幕」的假感）+ 路面溅射环。
+ *
+ * - 雨丝用 LineSegments：每滴两个端点，顶点着色器里按重力 + 风向平移；
+ *   容器在展台上方一个盒子里，落到地面高度即回绕；
+ * - 溅射环用地面上的一批小四边形，片元画扩散的圆环，只出现在车行道与人行道带上；
+ * - 全静态几何 + 每帧只更新 uniform，draw call 2。
+ */
+
+const DROP_COUNT_HIGH = 1400
+const DROP_COUNT_LOW = 500
+const SPLASH_COUNT_HIGH = 90
+const SPLASH_COUNT_LOW = 36
+
+const RAIN_VERTEX = /* glsl */ `
+attribute vec3 aOrigin;
+attribute float aSeed;
+uniform float uTime;
+uniform float uHeight;
+uniform float uAmount;
+varying float vFade;
+
+void main() {
+  float fallSpeed = 14.0 + aSeed * 10.0;
+  float y = mod(aOrigin.y - uTime * fallSpeed, uHeight);
+  // 轻微风向偏移：越高的雨滴偏移越大，形成斜雨
+  float wind = 0.16 + aSeed * 0.22;
+  vec3 pos = vec3(aOrigin.x + (uHeight - y) * wind, y, aOrigin.z + (uHeight - y) * wind * 0.55);
+  // 每滴是一条短竖线：端点由 aOrigin.y 的小数部分区分
+  float tail = step(0.5, fract(aSeed * 37.0));
+  pos.y += tail * 0.36;
+  vFade = (0.35 + aSeed * 0.65) * uAmount;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+}
+`
+
+const RAIN_FRAGMENT = /* glsl */ `
+uniform float uColor;
+varying float vFade;
+
+void main() {
+  gl_FragColor = vec4(vec3(0.62, 0.78, 0.95), vFade * 0.55);
+}
+`
+
+const SPLASH_VERTEX = /* glsl */ `
+attribute vec3 aSpot;
+attribute float aSeed;
+varying vec2 vQuad;
+varying float vSeed;
+
+void main() {
+  vQuad = position.xy;
+  vSeed = aSeed;
+  vec3 world = aSpot + vec3(position.x * 0.55, 0.0, position.y * 0.55);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.0);
+}
+`
+
+const SPLASH_FRAGMENT = /* glsl */ `
+uniform float uTime;
+uniform float uAmount;
+varying vec2 vQuad;
+varying float vSeed;
+
+void main() {
+  float r = length(vQuad) * 2.0;
+  float phase = fract(uTime * (0.7 + vSeed * 0.5) + vSeed * 3.7);
+  float radius = 0.18 + phase * 0.82;
+  float ring = smoothstep(0.10, 0.0, abs(r - radius));
+  float alpha = ring * (1.0 - phase) * uAmount * 0.55;
+  if (alpha < 0.004) discard;
+  gl_FragColor = vec4(vec3(0.72, 0.86, 1.0), alpha);
+}
+`
+
+export interface CityRainProps {
+  amount?: number
+  quality?: Quality
+}
+
+export default function CityRain({ amount = 0.3, quality = 'high' }: CityRainProps) {
+  const rainRef = useRef<THREE.LineSegments>(null)
+  const splashRef = useRef<THREE.Mesh>(null)
+  const dropCount = quality === 'low' ? DROP_COUNT_LOW : DROP_COUNT_HIGH
+  const splashCount = quality === 'low' ? SPLASH_COUNT_LOW : SPLASH_COUNT_HIGH
+
+  const rain = useMemo(() => {
+    const rng = (() => {
+      let s = 20241207
+      return () => {
+        s = (s * 1664525 + 1013904223) % 4294967296
+        return s / 4294967296
+      }
+    })()
+    const origins = new Float32Array(dropCount * 3)
+    const seeds = new Float32Array(dropCount)
+    const positions = new Float32Array(dropCount * 6)
+    const positionsSeeds = new Float32Array(dropCount * 2)
+    for (let i = 0; i < dropCount; i += 1) {
+      const x = (rng() * 2 - 1) * (CITY_HALF + 2)
+      const z = (rng() * 2 - 1) * (CITY_HALF + 2)
+      const y = rng() * 32
+      origins[i * 3] = x
+      origins[i * 3 + 1] = y
+      origins[i * 3 + 2] = z
+      seeds[i] = rng()
+      positionsSeeds[i * 2] = rng()
+      positionsSeeds[i * 2 + 1] = rng()
+      positions[i * 6] = x
+      positions[i * 6 + 1] = y
+      positions[i * 6 + 2] = z
+      positions[i * 6 + 3] = x
+      positions[i * 6 + 4] = y + 0.36
+      positions[i * 6 + 5] = z
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    geometry.setAttribute('aOrigin', new THREE.BufferAttribute(origins, 3))
+    geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1))
+    const uniforms = {
+      uTime: { value: 0 },
+      uHeight: { value: 32 },
+      uAmount: { value: amount },
+      uColor: { value: 0 },
+    }
+    const material = new THREE.ShaderMaterial({
+      vertexShader: RAIN_VERTEX,
+      fragmentShader: RAIN_FRAGMENT,
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+    return { geometry, material, uniforms }
+  }, [dropCount])
+
+  const splash = useMemo(() => {
+    const rng = (() => {
+      let s = 77113
+      return () => {
+        s = (s * 1103515245 + 12345) % 2147483648
+        return s / 2147483648
+      }
+    })()
+    const spots = new Float32Array(splashCount * 12)
+    const seeds = new Float32Array(splashCount * 4)
+    const positions = new Float32Array(splashCount * 12)
+    const indices: number[] = []
+    for (let i = 0; i < splashCount; i += 1) {
+      // 只落在车行道 / 人行道带（±z 与 ±x 两条带）
+      const onZ = rng() > 0.5
+      const lateral = (rng() * 2 - 1) * (CITY_HALF + 1)
+      const band = ROAD_INNER - 1.5 + rng() * (CITY_HALF - ROAD_INNER + 2.5)
+      const sx = onZ ? lateral : band
+      const sz = onZ ? band : lateral
+      const seed = rng()
+      const quad = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ] as const
+      for (let v = 0; v < 4; v += 1) {
+        const o = (i * 4 + v) * 3
+        spots[o] = sx
+        spots[o + 1] = 0.04
+        spots[o + 2] = sz
+        seeds[i * 4 + v] = seed
+        positions[o] = quad[v][0]
+        positions[o + 1] = quad[v][1]
+        positions[o + 2] = 0
+      }
+      indices.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3)
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    geometry.setAttribute('aSpot', new THREE.BufferAttribute(spots, 3))
+    geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1))
+    geometry.setIndex(indices)
+    const uniforms = {
+      uTime: { value: 0 },
+      uAmount: { value: amount },
+    }
+    const material = new THREE.ShaderMaterial({
+      vertexShader: SPLASH_VERTEX,
+      fragmentShader: SPLASH_FRAGMENT,
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+    return { geometry, material, uniforms }
+  }, [splashCount])
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime
+    rain.uniforms.uTime.value = t
+    rain.uniforms.uAmount.value = amount
+    splash.uniforms.uTime.value = t
+    splash.uniforms.uAmount.value = amount
+    if (rainRef.current) rainRef.current.visible = amount > 0.02
+    if (splashRef.current) splashRef.current.visible = amount > 0.02
+  })
+
+  return (
+    <group>
+      <lineSegments ref={rainRef} geometry={rain.geometry} material={rain.material} frustumCulled={false} />
+      <mesh ref={splashRef} geometry={splash.geometry} material={splash.material} frustumCulled={false} />
+    </group>
+  )
+}
