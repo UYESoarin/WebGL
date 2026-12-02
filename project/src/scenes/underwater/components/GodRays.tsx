@@ -71,8 +71,10 @@ const FRAGMENT = /* glsl */ `
 
     for (int i = 0; i < MARCH_STEPS; i++) {
       float t = (float(i) + jitter) / float(MARCH_STEPS);
-      // 朝光源方向采样（只走 88%，避免光源点本身的深度噪音）
-      vec2 p = mix(uv, uSunUv, t * 0.88);
+      // 采样方向固定为「竖直向上」：光束从水面向下打，屏幕上是竖条。
+      // 之前朝一个投影点累积，太阳一旦在画面外、收敛点被钳到边缘，
+      // 整屏就会变成一把扇子（用户截图指出的问题）。
+      vec2 p = vec2(uv.x + uSunUv.x * t * 0.10, mix(uv.y, 1.25, t * 0.88));
       float dp = viewDistance(p);
       // dp 明显大于 d0 说明该采样点更远（没被前景挡住）
       float visible = smoothstep(0.0, 2.5, dp - d0);

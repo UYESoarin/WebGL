@@ -191,7 +191,9 @@ export default function UnderwaterScene({
         <WaterSurface
           active={active}
           surfaceY={SURFACE_Y}
-          radius={AUTHORED_HALF * 0.95}
+          // 海面要一直铺到雾里，而不是刚好盖住展台：
+          // 半径按世界尺度给（120 单位），再除以展开台缩放 k 换回作者尺度。
+          radius={120 / k}
           intensity={values.beamIntensity}
           waveHeight={values.waveHeight}
           waveSpeed={values.waveSpeed}
