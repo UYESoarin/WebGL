@@ -111,12 +111,12 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
     const trailMat = new THREE.MeshBasicMaterial({
       color: '#59d4ff',
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.26,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     })
-    const trailGeom = new THREE.PlaneGeometry(1.6, 1)
+    const trailGeom = new THREE.PlaneGeometry(1.1, 1)
     trailGeom.rotateX(-Math.PI / 2)
     return {
       carGeoms,
@@ -213,8 +213,8 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
       node.position.set(HOLO_X + offset, HOLO_HEIGHT + 0.6, craft.z)
       if (trail) {
         trail.visible = true
-        trail.position.set(HOLO_X + offset, HOLO_HEIGHT + 0.55, craft.z - 3.4)
-        trail.scale.set(1, 1, 5.6)
+        trail.position.set(HOLO_X + offset, HOLO_HEIGHT + 0.52, craft.z - 3.6)
+        trail.scale.set(1, 1, 3.6)
       }
     })
   })

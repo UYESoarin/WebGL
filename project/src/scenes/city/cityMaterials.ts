@@ -43,6 +43,10 @@ if (facadeN.y > 0.5) {
 // 太小会在大屏上糊成噪点，太大又不像办公楼——3.0/4.6 是折中值。
 vec2 facadeCell = vec2(facadePlane.x / 3.0, vFacadePos.y / 4.6);
 vec2 facadeF = fract(facadeCell);
+// 抗摩尔纹：格子在一个像素内被压缩得太快（斜视/远看）时把窗格淡出，
+// 否则 step() 的硬边会采样成一片乱点——这就是用户看到的「窗格纹理像噪点」。
+vec2 facadeW = fwidth(facadeCell);
+float facadeDetail = 1.0 - smoothstep(0.30, 0.85, max(facadeW.x, facadeW.y));
 // 窗洞占格子的 46%×52%，留出明显的竖向壁柱与楼层线
 float facadeWin = step(0.27, facadeF.x) * step(facadeF.x, 0.73) * step(0.26, facadeF.y) * step(facadeF.y, 0.78);
 facadeWin *= step(0.5, 1.0 - facadeN.y);
@@ -54,11 +58,11 @@ facadeLit *= mix(0.18, 1.0, step(0.45, facadeBand));
 vec3 facadeWarm = vec3(1.00, 0.74, 0.44);
 vec3 facadeCool = vec3(0.56, 0.82, 1.00);
 vec3 facadeLight = mix(facadeCool, facadeWarm, step(0.52, fract(facadeHashV * 7.31)));
-totalEmissiveRadiance += facadeWin * facadeLit * facadeLight * uWindowIntensity;
-diffuseColor.rgb *= mix(vec3(0.86), vec3(1.02), facadeWin);
+totalEmissiveRadiance += facadeWin * facadeLit * facadeLight * uWindowIntensity * facadeDetail;
+diffuseColor.rgb *= mix(vec3(0.86), vec3(1.02), facadeWin * facadeDetail);
 // 底层商业灯带：只有朝外的面、贴近台基的一段
 float shopBand = (1.0 - smoothstep(0.6, 3.4, vFacadePos.y)) * step(0.5, 1.0 - facadeN.y);
-totalEmissiveRadiance += shopBand * vec3(0.45, 0.85, 1.0) * uWindowIntensity * 0.22;
+totalEmissiveRadiance += shopBand * vec3(0.45, 0.85, 1.0) * uWindowIntensity * 0.22 * facadeDetail;
 `
 
 export interface FacadeOptions {
