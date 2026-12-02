@@ -20,13 +20,19 @@ import { CITY_HALF, ROAD_CENTER } from '../roadPlan'
  * 空中飞行器与其拖尾已移除，改由 `CitySkyTrack` 的螺旋轨道与列车承担空中动效。
  */
 
+/** 靠内侧行驶的车道偏移：单行道宽 9，车占 6，再让出 1.9 的贴边余量 */
+// 车宽 6、车道 9：偏移 1.2 时车身内缘正好压在 11.3，不会压到路缘石
+const LANE_OFFSET = 1.2
 const TURN_R = 4
+const ARC_R = TURN_R - LANE_OFFSET
 const ARC_CX = ROAD_CENTER - TURN_R
 const ARC_CZ = ROAD_CENTER - TURN_R
 const PATH_X_START = -CITY_HALF
 const PATH_Z_END = -CITY_HALF
+const LANE_Z = ROAD_CENTER - LANE_OFFSET
+const LANE_X = ROAD_CENTER - LANE_OFFSET
 const L1 = ARC_CX - PATH_X_START
-const L2 = (Math.PI / 2) * TURN_R
+const L2 = (Math.PI / 2) * ARC_R
 const L3 = ARC_CZ - PATH_Z_END
 const PATH_LEN = L1 + L2 + L3
 
@@ -49,18 +55,20 @@ interface CarPathSample {
 function sampleCarPath(s: number): CarPathSample {
   const d = ((s % PATH_LEN) + PATH_LEN) % PATH_LEN
   if (d < L1) {
-    return { x: PATH_X_START + d, z: ROAD_CENTER, heading: Math.PI }
+    // 沿 +z 边行驶：靠内侧（街区一侧），右舵通行
+    return { x: PATH_X_START + d, z: LANE_Z, heading: Math.PI }
   }
   if (d < L1 + L2) {
-    const theta = Math.PI / 2 - (d - L1) / TURN_R
-    const x = ARC_CX + TURN_R * Math.cos(theta)
-    const z = ARC_CZ + TURN_R * Math.sin(theta)
+    // 内转角圆弧收窄到 ARC_R（与车道偏移同心），切线仍然落在两条车道线上
+    const theta = Math.PI / 2 - (d - L1) / ARC_R
+    const x = ARC_CX + ARC_R * Math.cos(theta)
+    const z = ARC_CZ + ARC_R * Math.sin(theta)
     const dx = Math.sin(theta)
     const dz = -Math.cos(theta)
     return { x, z, heading: Math.atan2(dz, -dx) }
   }
   const t = d - L1 - L2
-  return { x: ROAD_CENTER, z: ARC_CZ - t, heading: -Math.PI / 2 }
+  return { x: LANE_X, z: ARC_CZ - t, heading: -Math.PI / 2 }
 }
 
 interface CarSlot {
@@ -68,7 +76,19 @@ interface CarSlot {
   distance: number
   speed: number
   cooldown: number
+  /** 0..1：在弯道里减速时变亮，模拟踩刹车 */
+  brake: number
 }
+
+/** 车灯材质放模块级：多辆车共享，逐帧只改 emissive/opacity */
+const brakeGlowMat = new THREE.MeshBasicMaterial({
+  color: '#ff3b30',
+  transparent: true,
+  opacity: 0.35,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  toneMapped: false,
+})
 
 function buildCarGeometry(): { body: THREE.BufferGeometry; cabin: THREE.BufferGeometry } {
   const body = new THREE.BoxGeometry(CAR_LENGTH, CAR_HEIGHT, CAR_WIDTH)
@@ -94,6 +114,17 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
       carGlassMat: new THREE.MeshStandardMaterial({ color: '#0d1a28', roughness: 0.12, metalness: 0.9 }),
       headLightMat: new THREE.MeshBasicMaterial({ color: '#e4f4ff', toneMapped: false }),
       tailLightMat: new THREE.MeshBasicMaterial({ color: '#ff5a5a', toneMapped: false }),
+      // 前照灯光锥：开口圆锥 + 加法混合，夜雨里能看出「车在照路」
+      headConeMat: new THREE.MeshBasicMaterial({
+        color: '#bfe6ff',
+        transparent: true,
+        opacity: 0.085,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+      headCone: new THREE.ConeGeometry(2.0, 9.0, 14, 1, true),
     }
   }, [])
 
@@ -102,7 +133,13 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
   speedRef.current = speed
 
   const cars = useRef<CarSlot[]>(
-    Array.from({ length: MAX_CARS }, (_, i) => ({ active: false, distance: 0, speed: 0, cooldown: 0.4 + i * 1.6 })),
+    Array.from({ length: MAX_CARS }, (_, i) => ({
+      active: false,
+      distance: 0,
+      speed: 0,
+      cooldown: 0.4 + i * 1.6,
+      brake: 0,
+    })),
   )
 
   useFrame((_, rawDelta) => {
@@ -134,6 +171,12 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
       node.visible = true
       node.position.set(sample.x, CAR_BASE_Y, sample.z)
       node.rotation.y = sample.heading
+
+      // 刹车：进入转角（L1..L1+L2）时尾灯变亮，出弯后回落
+      const inTurn = car.distance > L1 - 2 && car.distance < L1 + L2 + 1
+      const target = inTurn ? 1 : 0
+      car.brake += (target - car.brake) * Math.min(1, delta * 6)
+      brakeGlowMat.opacity = 0.25 + car.brake * 0.65
     })
   })
 
@@ -153,6 +196,17 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
           <mesh position={[halfLength + 0.03, -0.12, 0]} material={resources.tailLightMat}>
             <boxGeometry args={[0.1, 0.26, halfWidth * 1.5]} />
           </mesh>
+          {/* 刹车辉光：进弯时透明度上抬（材质共享，逐帧改 opacity） */}
+          <mesh position={[halfLength + 0.08, -0.1, 0]} material={brakeGlowMat}>
+            <boxGeometry args={[0.14, 0.34, halfWidth * 1.7]} />
+          </mesh>
+          {/* 前照灯锥：尖端朝车头，向 -x 铺开 */}
+          <mesh
+            geometry={resources.headCone}
+            material={resources.headConeMat}
+            position={[-halfLength - 4.4, -0.18, 0]}
+            rotation={[0, 0, -Math.PI / 2]}
+          />
         </group>
       ))}
     </group>

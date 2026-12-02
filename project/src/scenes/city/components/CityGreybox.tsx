@@ -257,6 +257,32 @@ export default function CityGreybox({ wetness = 0.85, neon = 1.1, quality = 'hig
         </mesh>
       ))}
 
+      {/* ── 底层店招雨棚 + 门头灯带：贴着街区两条临街面（x=7 / z=7），把街道「收边」 ── */}
+      {[
+        { pos: [BLOCK_EDGE + 0.66, 3.95, -6.5] as const, size: [1.32, 0.16, 26] as const },
+        { pos: [-6.5, 3.95, BLOCK_EDGE + 0.66] as const, size: [26, 0.16, 1.32] as const },
+      ].map((canopy, i) => (
+        <mesh key={`canopy-${i}`} position={canopy.pos} material={materials.podium}>
+          <boxGeometry args={canopy.size} />
+        </mesh>
+      ))}
+      {[
+        { pos: [BLOCK_EDGE + 0.02, 3.35, -6.5] as const, rot: Math.PI / 2, len: 26 },
+        { pos: [-6.5, 3.35, BLOCK_EDGE + 0.02] as const, rot: 0, len: 26 },
+      ].map((strip, i) => (
+        <mesh key={`shopstrip-${i}`} position={strip.pos} rotation={[0, strip.rot, 0]}>
+          <planeGeometry args={[strip.len, 0.5]} />
+          <meshBasicMaterial
+            color="#ffd9a3"
+            transparent
+            opacity={Math.min(0.95, 0.35 + neon * 0.28)}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      ))}
+
       {/* ── 竖直霓虹灯条：贴着三栋楼的临街立面，从裙房一直拉到楼身中段 ── */}
       {[
         { pos: [X0 + TOWER_SIZE + 0.06, 18, Z0 + TOWER_SIZE * 0.82] as const, rot: Math.PI / 2, color: '#6fe8ff', h: 26 },

@@ -64,16 +64,19 @@ const HOLO_FRAGMENT = /* glsl */ `
     // 边缘线
     float edge = smoothstep(0.44, 0.5, abs(across - 0.5) * 2.0);
 
-    // 沿轨道流动的扫描条
+    // 沿轨道流动的扫描条（快）：车辆推进的主要速度线索
     float scan = smoothstep(0.86, 1.0, fract(along * 0.06 - uTime * 0.22));
+    // 刻度线（每 2 单位一条）+ 慢速宽脉冲：前者给「结构」，后者给「呼吸」
+    float tick = lanes(along, 2.0);
+    float pulse = smoothstep(0.70, 1.0, fract(along * 0.018 - uTime * 0.07));
     // 网格：纵向分格 + 横向中线
-    float grid = lanes(along, 3.6) * 0.35 + lanes(across, 1.0) * 0.5;
+    float grid = lanes(along, 3.6) * 0.28 + lanes(across, 1.0) * 0.5;
 
     // 全息闪烁（低频，避免噪点）
     float flicker = 0.92 + 0.08 * sin(uTime * 6.0 + along * 0.7);
 
-    float glow = (0.10 + core * 0.24 + grid * 0.16 + scan * 0.55) * flicker;
-    vec3 col = uColor * (0.55 + edge * 1.5 + scan * 1.2);
+    float glow = (0.09 + core * 0.22 + grid * 0.12 + tick * 0.16 + scan * 0.52 + pulse * 0.22) * flicker;
+    vec3 col = uColor * (0.55 + edge * 1.5 + scan * 1.2 + pulse * 0.5);
     float alpha = clamp(glow * 0.85 + edge * 0.35, 0.0, 0.9) * uOpacity;
 
     gl_FragColor = vec4(col, alpha);
