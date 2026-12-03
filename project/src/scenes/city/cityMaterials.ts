@@ -333,7 +333,10 @@ export function createWetRoadMaterial(options: {
   }
   // 改动下面的片元补丁时必须 bump 这个 key：three 会按 key 复用已编译的程序，
   // key 不变时页面不刷新就会继续跑旧着色器（积水删了但画面还有水洼就是这个原因）。
-  material.customProgramCacheKey = () => 'view-city-wetroad-v5'
+  // 把 uniform 暴露给外部（CityGreybox 每帧写 uTime、滑条写 uWetness）。
+  // 少了这一行，外部读不到 uniforms.uTime，涟漪的相位永远停在 0 —— 就是「涟漪不会动」。
+  material.userData.uniforms = uniforms
+  material.customProgramCacheKey = () => 'view-city-wetroad-v6'
   return material
 }
 
