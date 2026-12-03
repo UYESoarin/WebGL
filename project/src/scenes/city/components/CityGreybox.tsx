@@ -109,6 +109,33 @@ export default function CityGreybox({
   const trafficLight = useMemo(() => trafficLightPosition(), [])
   const glowTexture = useMemo(() => createGlowTexture(), [])
 
+  // B 阶段「局部假泛光」：不用全屏 Bloom（它在这套自发光材质上会整屏发白），
+  // 改成在光源位置放加法混合的光晕 sprite。袋子只有两层（暖灯 / 冷屏），
+  // opacity 分别封在 0.34 / 0.24，所以再多也不会把画面推爆。
+  const halos = useMemo(
+    () => ({
+      warm: new THREE.SpriteMaterial({
+        map: glowTexture,
+        color: '#ffe2b0',
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+        opacity: 0.34,
+      }),
+      cool: new THREE.SpriteMaterial({
+        map: glowTexture,
+        color: '#9fe8ff',
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+        opacity: 0.24,
+      }),
+    }),
+    [glowTexture],
+  )
+
   const materials = useMemo(
     () => ({
       // 湿面与反射层共用同一个 wetness（C3 复活时恢复）：
@@ -288,6 +315,7 @@ export default function CityGreybox({
           material={materials.pole}
           position={[0, TRAFFIC_LIGHT_HEIGHT - 0.55, 0]}
         />
+        <sprite material={halos.warm} position={[0, TRAFFIC_LIGHT_HEIGHT - 0.1, 0.22]} scale={[1.1, 1.1, 1]} />
         <mesh
           geometry={new THREE.BoxGeometry(0.18, 0.18, 0.06)}
           material={materials.red}
@@ -309,6 +337,7 @@ export default function CityGreybox({
         rotation={[0, Math.PI / 2, 0]}
       >
         <planeGeometry args={[16, 16]} />
+        <sprite material={halos.cool} position={[0, 0, 0.3]} scale={[22, 22, 1]} />
         <meshBasicMaterial
           map={screens.holo[0]}
           color="#9fc6d8"
@@ -344,6 +373,7 @@ export default function CityGreybox({
       ].map((item, i) => (
         <mesh key={`sign-${i}`} position={item.pos} rotation={[0, item.rot, 0]}>
           <planeGeometry args={[7.2, 1.8]} />
+          <sprite material={halos.cool} position={[0, 0, 0.25]} scale={[11, 4.6, 1]} />
           <meshBasicMaterial
             map={screens.neonSigns[item.tex]}
             transparent
@@ -407,6 +437,8 @@ export default function CityGreybox({
             material={materials.lampCone}
             position={[0, LAMP_HEIGHT * 0.47, 0]}
           />
+          {/* 灯头光晕（假泛光） */}
+          <sprite material={halos.warm} position={[0, LAMP_HEIGHT + LAMP_HEAD * 0.6, 0]} scale={[3.4, 3.4, 1]} />
           {/* 落地光斑：径向渐变圆片，让灯下有湿地面反光的感觉 */}
           <mesh
             geometry={new THREE.CircleGeometry(3.6, 24)}
