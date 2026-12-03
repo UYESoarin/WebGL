@@ -66,20 +66,29 @@ const CLOUD_FRAGMENT = /* glsl */ `
     float r = length(vQuad);
     if (r > 1.0) discard;
 
-    // 团块轮廓：径向衰减 + 域扭曲 fbm 侵蚀边缘（避免一眼就是圆形 sprite）
-    vec2 p = vQuad * 1.35 + vSeed * 7.3;
-    float warp = view_fbm(p * 0.9 + vec2(uTime * 0.010, -uTime * 0.006), 3);
-    float edge = 1.0 - smoothstep(0.42, 1.0, r + (warp - 0.5) * 0.55);
+    // 团块轮廓：径向衰减 + 两层域扭曲侵蚀边缘（避免一眼就是圆形 sprite）
+    // 过渡带 0.28→1.02 比旧版更宽，边缘才有「气体慢慢散开」的柔度
+    vec2 p = vQuad * 1.30 + vSeed * 7.3;
+    float warp = view_fbm(p * 0.75 + vec2(uTime * 0.010, -uTime * 0.006), 3);
+    float warp2 = view_fbm(p * 2.10 - vec2(uTime * 0.016, 0.0), 3);
+    float eroded = r + (warp - 0.5) * 0.62 + (warp2 - 0.5) * 0.22;
+    float edge = 1.0 - smoothstep(0.28, 1.02, eroded);
+
+    // 平坦云底：积云底部是被「水面/逆温层」切平的，不做这一步就是一团棉花
+    float baseCut = smoothstep(-0.98, -0.52, vQuad.y);
+    edge *= baseCut;
     if (edge <= 0.001) discard;
 
     // 密度：中心厚、边缘薄；再叠一层大尺度噪声让云有「团」的结构
     float density = edge * (0.65 + 0.55 * view_fbm(p * 1.8 + vec2(0.0, -uTime * 0.014), 4));
 
-    // 光照：法线近似为球面 + 噪声扰动，向阳面亮、背阳面暗
-    vec3 nrm = normalize(vec3(vQuad.x, sqrt(max(0.0, 1.0 - r * r)), vQuad.y));
+    // 光照：球面法线 + 噪声扰动。积云的读法靠对比——顶面接近纯白，底面偏冷蓝灰
+    vec3 nrm = normalize(vec3(vQuad.x * 0.85, sqrt(max(0.0, 1.0 - r * r)), vQuad.y));
     float ndl = clamp(dot(nrm, normalize(uSunDir)) * 0.5 + 0.5, 0.0, 1.0);
-    vec3 lit = mix(uShadowColor, uColor, pow(ndl, 0.85));
-    lit *= 0.92 + vTone * 0.22;
+    vec3 lit = mix(uShadowColor, uColor, pow(ndl, 1.05));
+    // 受光顶：额外加一层白，让「银色亮边」出来
+    lit += uColor * 0.42 * smoothstep(0.58, 1.0, ndl);
+    lit *= 0.94 + vTone * 0.18;
 
     // 距离雾：远处云融进天空，避免漂在天上的一块白斑
     float dist = length(cameraPosition - vWorld);
@@ -125,7 +134,7 @@ export default function CloudVolumes({
     const rand = mulberry32(20240620)
     const list: Puff[] = []
     const budget = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1
-    const clusterCount = Math.round(12 * budget)
+    const clusterCount = Math.round(16 * budget)
     // 云从**山顶**向**场景中心**扩散：沿「山心 → 原点」这条轴排布，
     // t=0 在山顶最密、t=1 接近中心最稀；横向按扇形张开，读作云从山顶淌下来。
     const axisX = 0 - focus[0]
@@ -147,16 +156,19 @@ export default function CloudVolumes({
       // （悬空云在俯视时会因透视视差跑到展台外面，读起来就是「偏移」）
       const groundY = Math.max(0, sampleHeight(cx, cz))
       const cy = groundY + baseHeight * (1 - t * 0.45) + rand() * thickness * 1.0
-      const perCluster = 5 + Math.floor(rand() * 4)
+      const perCluster = 7 + Math.floor(rand() * 6)
       for (let i = 0; i < perCluster; i += 1) {
         const a = rand() * Math.PI * 2
         const clusterR = Math.pow(rand(), 0.65) * (2.2 + 2.6 * t) * thickness
-        const puffR = (3.1 + rand() * 3.6) * (1.10 - 0.30 * t)
-        const aspectX = 1.25 + rand() * 0.5
-        const aspectY = 0.5 + rand() * 0.2
+        const aspectX = 1.35 + rand() * 0.6
+        const aspectY = 0.42 + rand() * 0.16
+        // 团块半径要跟展台大小挂钩：横向半宽最多占展台半径的 55%，
+        // 否则 limit 会被压到 0，所有大团块挤到原点变成一朵白蘑菇。
+        const maxPuffR = (radius * 0.55) / aspectX
+        const puffR = Math.min(maxPuffR, (4.2 + rand() * 4.6) * (1.15 - 0.28 * t))
         // 正方形边界：按「团块横向半宽」留边，避免云伸出展台上空
         const halfW = puffR * aspectX
-        const limit = Math.max(0, radius * 0.66 - halfW)
+        const limit = Math.max(radius * 0.18, radius * 0.66 - halfW)
         const px = Math.max(-limit, Math.min(limit, cx + Math.cos(a) * clusterR))
         const pz = Math.max(-limit, Math.min(limit, cz + Math.sin(a) * clusterR))
         // 贴地：云底至少离地形 groundY + 0.6，避免插进山体
