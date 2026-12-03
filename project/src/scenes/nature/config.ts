@@ -19,9 +19,11 @@ export const natureConfig: SceneConfig = {
     groundThickness: 2.4,
     pedestalHeight: 3.4,
     edgeSegments: 170,
-    pedestalColor: '#171a1f',
-    groundColor: '#2b3a22',
-    cutColor: '#3a3327',
+    // R3.3 统一风格：剖面不是「灰岩块」，而是土——座是暖深褐、切开的地层是土壤棕、
+    // 顶圈是被草覆盖的暗绿
+    pedestalColor: '#2a2118',
+    groundColor: '#3d5230',
+    cutColor: '#5a4530',
   },
   postfx: {
     bloom: { intensity: 0.24, luminanceThreshold: 0.92, luminanceSmoothing: 0.22, radius: 0.6 },
