@@ -41,7 +41,15 @@ const FRAGMENT = /* glsl */ `
     col.b = texture2D(inputBuffer, uv - shift).b;
 
     // 2) 清洗：NaN / Inf / 过曝值
-    if (any(isnan(col)) || any(isinf(col))) col = vec3(0.0);
+    // NaN 不直接压成 0（那会在画面上留纯黑点），改用左右邻居插值补上。
+    // 真正的源头通常是某个着色器里的 0/0（反射矩阵退化、法线长度为零），
+    // 这里只负责不让它变成可见噪声。
+    if (any(isnan(col)) || any(isinf(col))) {
+      vec3 n1 = texture2D(inputBuffer, uv + vec2(1.5, 0.0) / resolution).rgb;
+      vec3 n2 = texture2D(inputBuffer, uv - vec2(1.5, 0.0) / resolution).rgb;
+      vec3 ns = (n1 + n2) * 0.5;
+      col = (any(isnan(ns)) || any(isinf(ns))) ? vec3(0.015) : ns;
+    }
     col = clamp(col, 0.0, uClampMax);
 
     // 3) 颗粒：按屏幕坐标 + 时间抖动（不用 sin，避免条带）

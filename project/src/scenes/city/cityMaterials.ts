@@ -176,13 +176,13 @@ if (shopIn > 0.001) {
   float doorInner = 0.12 + 0.5 * (1.0 - smoothstep(0.0, facadeShopH * 0.55, facadeLocalY));
   vec3 shopCol = mix(shopLight * shelf, shopLight * 0.35 + vec3(0.02), door);
   shopCol = shopCol * 0.85;
-  totalEmissiveRadiance += shopCol * shopIn * uWindowIntensity * 0.85 * (1.0 - facadeFar);
+  totalEmissiveRadiance += shopCol * shopIn * uWindowIntensity * 0.50 * (1.0 - facadeFar);
   totalEmissiveRadiance += vec3(0.9, 0.75, 0.55) * doorFrame * shopIn * 0.25 * uWindowIntensity;
   totalEmissiveRadiance += vec3(1.0, 0.72, 0.45) * door * doorInner * shopIn * 0.22 * uWindowIntensity;
   // 立面自发光上限：夜景里玻璃/店铺叠起来很容易超过 Bloom 阈值，
   // 一旦整面墙越过阈值就会糊成一片白（m11250）。钳到 1.6 以内，
   // 只有真正的霓虹/全息屏才允许爆亮。
-  totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(1.6));
+  totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(1.1));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.048, 0.056), shopIn * 0.55);
 }
 
@@ -243,7 +243,7 @@ export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandard
       .replace('#include <common>', `#include <common>\n${FACADE_FRAGMENT_PATCH}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FACADE_FRAGMENT_MAIN}`)
   }
-  material.customProgramCacheKey = () => 'view-city-facade-v15'
+  material.customProgramCacheKey = () => 'view-city-facade-v16'
   return material
 }
 
