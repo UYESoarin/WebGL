@@ -11,6 +11,7 @@ import CityRain from './components/CityRain'
 import CitySkyTrack from './components/CitySkyTrack'
 import SceneProbe from './components/SceneProbe'
 import WetReflection from './components/WetReflection'
+import WetLayer from './components/WetLayer'
 import { CITY_HALF } from './roadPlan'
 
 /** 内容作者尺度：与 roadPlan 的规划半径一致 */
@@ -108,6 +109,7 @@ export default function CityScene({
           <CityGreybox
             neon={neonIntensity}
             quality={quality}
+            wetness={reflection}
             hideGround={hide.has('ground')}
           />
         )}
@@ -118,13 +120,10 @@ export default function CityScene({
         {/* C3 湿面平面反射：Reflector 渲一张镜像 RT，按水洼遮罩贴回路面。
             镜像 pass 里会隐藏地面自身与贴地加法层（reflectionExclusions）。 */}
         {reflection > 0.01 && <WetReflection wetness={reflection} quality={quality} />}
-        {/* 涟漪/水面微光层 */}
-        {/* 水膜加法层也一并停用（用户 m08800：框中仍有明显分层）。
-            它是一整块平面盖在「车行道 + 人行道」两种不同高度的面上，
-            边缘必然露出一条浮空直边；湿面现在只靠路面材质里的暗水洼 +
-            雨滴溅射，没有额外几何，也就不会出现分层。
-        <WetLayer wetness={0} intensity={1} />
-        */}
+        {/* 涟漪层：只在水洼遮罩内出现（片元里按同一套噪声门控），
+            负责「雨点打在水面上」的那一层细碎扩散环。
+            它贴在 0.085 高度，比人行道面（0.05）高，不会再出现浮空直边。 */}
+        {reflection > 0.01 && <WetLayer wetness={reflection} intensity={1} />}
         {/* 一次性立方体捕获：给幕墙与湿路面提供真实环境反射 */}
         {show('probe') && <SceneProbe enabled={quality !== 'low'} />}
       </group>

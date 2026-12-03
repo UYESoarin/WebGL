@@ -42,6 +42,8 @@ import {
 export interface CityGreyboxProps {
   neon?: number
   quality?: Quality
+  /** 湿面强度 0–1（与反射层同参）：0 = 纯哑光沥青；越大水洼越黑越亮 */
+  wetness?: number
   /** 排查开关：`?hide=ground` 时只留建筑、不画路面与人行道 */
   hideGround?: boolean
 }
@@ -49,6 +51,7 @@ export interface CityGreyboxProps {
 export default function CityGreybox({
   neon = 1.1,
   quality = 'high',
+  wetness = 0.6,
   hideGround = false,
 }: CityGreyboxProps) {
   const lamps = useMemo(() => createLampPositions(), [])
@@ -57,12 +60,13 @@ export default function CityGreybox({
 
   const materials = useMemo(
     () => ({
-      // 积水已移除（用户 m08863）：uWetness 恒为 0，路面只剩哑光沥青
-      road: createWetRoadMaterial({ color: '#3a4046', wetness: 0, neon }),
+      // 湿面与反射层共用同一个 wetness（C3 复活时恢复）：
+      // 水洼在材质里会被压暗 + 降粗糙度，反射层再把霓虹贴上去，两者缺一不可。
+      road: createWetRoadMaterial({ color: '#3a4046', wetness, neon }),
       // 人行道同样会淋雨：用同一套积水着色器，但铺装面更干、更哑光
       sidewalk: createWetRoadMaterial({
         color: '#565f68',
-        wetness: 0,
+        wetness,
         neon,
         surface: 'sidewalk',
       }),
@@ -105,7 +109,9 @@ export default function CityGreybox({
     }
     sync(materials.road, 'uNeon', neon)
     sync(materials.sidewalk, 'uNeon', neon)
-  }, [materials, neon])
+    sync(materials.road, 'uWetness', wetness)
+    sync(materials.sidewalk, 'uWetness', wetness)
+  }, [materials, neon, wetness])
 
   // 平面反射的镜像 pass 里要藏掉地面自身（否则路面映自己会出条纹/自遮挡噪点）
   const roadRef = useRef<THREE.Mesh>(null)
