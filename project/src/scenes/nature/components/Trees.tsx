@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import ContactShadows, { type ContactSpot } from '../../../engine/diorama/ContactShadows'
+import { buildCrownGeometry, createCrownMaterial } from '../vegetation/crown'
 import {
   TERRAIN_SIZE,
   mulberry32,
@@ -43,62 +44,19 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     trunkGeometry.translate(0, 1.3, 0)
     const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#4b3a2c', roughness: 0.95 })
 
-    // 树冠：三层锥体堆叠（base 在 y=0，便于风动按高度加权）
-    const canopyGeometry = new THREE.ConeGeometry(1.35, 3.4, 12, 4)
-    canopyGeometry.translate(0, 1.7, 0)
-    // R2-N2：把规则圆锥改造成「有剪影变化」的树冠——
-    // 按环绕角与高度做两层正弦扰动，径向缩放 + 轻微纵向起伏，
-    // 轮廓不再是一圈完美圆，远看能读出针叶树的锯齿感。
-    {
-      const pos = canopyGeometry.attributes.position as THREE.BufferAttribute
-      for (let vi = 0; vi < pos.count; vi += 1) {
-        const x = pos.getX(vi)
-        const y = pos.getY(vi)
-        const z = pos.getZ(vi)
-        const ang = Math.atan2(z, x)
-        // 越靠近树冠中部扰动越强，尖端与底部收敛
-        const band = Math.max(0, 1 - Math.abs(y - 1.7) / 1.9)
-        const n = Math.sin(ang * 3.1 + y * 1.7) * 0.5 + Math.sin(ang * 5.7 - y * 2.3) * 0.3
-        const r = Math.hypot(x, z)
-        if (r > 1e-3) {
-          const k = 1 + n * 0.18 * band
-          pos.setX(vi, x * k)
-          pos.setZ(vi, z * k)
-        }
-        pos.setY(vi, y + Math.sin(ang * 4.3 + 1.7) * 0.14 * band)
-      }
-      pos.needsUpdate = true
-      canopyGeometry.computeVertexNormals()
-    }
-    const canopyMaterial = new THREE.MeshStandardMaterial({
-      color: '#3f6b35',
-      roughness: 0.85,
-      flatShading: true,
+    // 树冠（P1）：不再是「一个锥体」，而是叶卡团簇——每张卡片带一个团簇球法线
+    // （aBall），整团按一个球被太阳照亮；见 docs/REFS_PAINTED_VALLEY.md 3.1。
+    const canopyGeometry = buildCrownGeometry({
+      crown: 1.55,
+      rise: 2.9,
+      clumps: 6,
+      cards: 34,
+      spray: 0.78,
+      seed: 20240521,
     })
-    canopyMaterial.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = windUniforms.uTime
-      shader.uniforms.uWindStrength = windUniforms.uWindStrength
-      shader.uniforms.uWindSpeed = windUniforms.uWindSpeed
-      shader.vertexShader =
-        /* glsl */ `
-uniform float uTime;
-uniform float uWindStrength;
-uniform float uWindSpeed;
-` + shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          /* glsl */ `#include <begin_vertex>
-  #ifdef USE_INSTANCING
-    vec2 instXZ = instanceMatrix[3].xz;
-  #else
-    vec2 instXZ = vec2(0.0);
-  #endif
-  float canopyW = smoothstep(0.0, 3.2, position.y);
-  float phase = dot(instXZ, vec2(0.2, 0.16)) - uTime * uWindSpeed * 1.15;
-  float sway = sin(phase) * 0.7 + sin(phase * 1.9 + 0.7) * 0.3;
-  transformed.x += sway * canopyW * uWindStrength * 0.16;
-  transformed.z += sway * canopyW * uWindStrength * 0.11;`,
-        )
-    }
+    // 高饱和四段色阶 + 逆光透射 + 风，全部在材质里完成（不再走 StandardMaterial）
+    const canopyMaterial = createCrownMaterial()
+    canopyMaterial.uniforms.uWind.value.set(0.7, 0.25, 1)
 
     const trunkMesh = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, Math.max(count, 1))
     const canopyMesh = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, Math.max(count, 1))
@@ -108,11 +66,10 @@ uniform float uWindSpeed;
     canopyMesh.frustumCulled = false
     trunkMesh.castShadow = true
     trunkMesh.receiveShadow = true
-    canopyMesh.castShadow = true
-    canopyMesh.receiveShadow = true
+    canopyMesh.castShadow = false
+    canopyMesh.receiveShadow = false
 
     const dummy = new THREE.Object3D()
-    const color = new THREE.Color()
     const spots: ContactSpot[] = []
     let written = 0
     const half = TERRAIN_SIZE / 2
@@ -198,11 +155,9 @@ uniform float uWindSpeed;
         dummy.updateMatrix()
         trunkMesh.setMatrixAt(written, dummy.matrix)
 
-        dummy.position.y = y + 2.55 * s
+        dummy.position.y = y + 1.55 * s
         dummy.updateMatrix()
         canopyMesh.setMatrixAt(written, dummy.matrix)
-        color.setHSL(0.27 + rand() * 0.05, 0.34 + rand() * 0.14, 0.24 + rand() * 0.09)
-        canopyMesh.setColorAt(written, color)
         spots.push({ x, z, y: y + 0.04, radius: 1.05 * s, strength: 0.3 })
         written += 1
       }
@@ -212,7 +167,6 @@ uniform float uWindSpeed;
     canopyMesh.count = written
     trunkMesh.instanceMatrix.needsUpdate = true
     canopyMesh.instanceMatrix.needsUpdate = true
-    if (canopyMesh.instanceColor) canopyMesh.instanceColor.needsUpdate = true
     return { trunks: trunkMesh, canopies: canopyMesh, spots }
   }, [density, windUniforms])
 
@@ -236,6 +190,11 @@ uniform float uWindSpeed;
   )
 
   useFrame((_, delta) => {
+    const crownMaterial = canopies.material as THREE.ShaderMaterial
+    const crownTime = crownMaterial.uniforms.uTime
+    if (crownTime) crownTime.value += Math.min(delta, 0.05)
+    const crownWind = crownMaterial.uniforms.uWind
+    if (crownWind) crownWind.value.set(windStrength * 0.9, windStrength * 0.35, windSpeed)
     if (!active) return
     windUniforms.uTime.value += Math.min(delta, 0.05)
   })
