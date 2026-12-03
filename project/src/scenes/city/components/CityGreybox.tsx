@@ -49,6 +49,53 @@ export interface CityGreyboxProps {
   hideGround?: boolean
 }
 
+/**
+ * 路灯体积光锥材质。
+ * 片元：body = |dot(n, V)|^1.6 —— 圆锥侧面法线垂直于视线时最亮，
+ * 正对着看则变薄，于是轮廓是「软」的而不是一条硬边；
+ * 高度按 vH^1.7 衰减，靠近灯头亮、落地暗。
+ * 加法混合，不写深度；输出乘雾因子，远处不会被雾吃掉突兀的一块。
+ */
+function createLightConeMaterial(color: string, intensity: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uIntensity: { value: intensity },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vN;
+      varying vec3 vW;
+      varying float vH;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        vH = uv.y;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uIntensity;
+      varying vec3 vN;
+      varying vec3 vW;
+      varying float vH;
+      void main() {
+        vec3 V = normalize(cameraPosition - vW);
+        float body = pow(abs(dot(normalize(vN), V)), 1.6);
+        float a = body * pow(vH, 1.7) * 0.16 * uIntensity;
+        if (a < 0.002) discard;
+        gl_FragColor = vec4(uColor * a, a);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  })
+}
+
 export default function CityGreybox({
   neon = 1.1,
   quality = 'high',
@@ -76,15 +123,9 @@ export default function CityGreybox({
       lamp: new THREE.MeshStandardMaterial({ color: '#3a3f46', roughness: 0.6, metalness: 0.35 }),
       lampHead: new THREE.MeshBasicMaterial({ color: '#ffe6b8' }),
       // 路灯体积光锥：开口圆锥 + 加法混合，越往下越淡（片元里按 uv.y 衰减太重，这里靠两层叠）
-      lampCone: new THREE.MeshBasicMaterial({
-        color: '#ffd9a0',
-        transparent: true,
-        opacity: 0.055,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      }),
+      // 体积光锥：按视线的正切削薄轮廓（MOTHLIGHT 的 |dot(n,V)|^1.6），
+      // 平面法线的 MeshBasicMaterial 从侧面看会出现一条硬边。
+      lampCone: createLightConeMaterial('#ffd9a0', 0.75),
       // 落地光斑 / 招牌溢光：共用一张径向渐变贴图
       groundGlow: new THREE.MeshBasicMaterial({
         map: glowTexture,

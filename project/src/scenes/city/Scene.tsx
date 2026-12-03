@@ -89,7 +89,7 @@ export default function CityScene({
   return (
     <group>
       {show('backdrop') && (
-        <Backdrop top="#070a12" horizon="#1d3350" bottom="#04060b" exponent={1.8} />
+        <Backdrop top="#070a12" horizon="#1d3350" bottom="#04060b" exponent={1.8} cloud={0.35} />
       )}
       {stage && show('stage') && <DioramaBase {...stage} />}
 

@@ -28,6 +28,21 @@ uniform float uSunIntensity;
 uniform float uHorizonY;
 uniform float uRadius;
 uniform vec2 uDeepFade;
+uniform float uCloud;
+
+float hash2(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash2(i);
+  float b = hash2(i + vec2(1.0, 0.0));
+  float c = hash2(i + vec2(0.0, 1.0));
+  float d = hash2(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
 
 void main() {
   vec3 dir = normalize(vDir);
@@ -38,6 +53,19 @@ void main() {
   // 深色带（地面/深水）：默认只出现在地平线以下；uDeepFade.y 抬高后
   // 深色会向上吃掉一部分渐变，用来表达「水很深」或「地面沉下去」。
   col = mix(uBottom, col, smoothstep(uDeepFade.x, uDeepFade.y, h));
+
+  // 云层：把视线方向投影到水平面再采样（MOTHLIGHT 的 cp = d.xz/(|h|+0.2)），
+  // 这样天顶不会被压缩成一点，云能自然铺开；uCloud = 0 时完全关闭。
+  if (uCloud > 0.001) {
+    vec2 cp = dir.xz / (abs(dir.y) + 0.2);
+    float cl = 0.5;
+    vec2 q = cp * 1.5 + 11.0;
+    cl = 0.55 * noise2(q) + 0.30 * noise2(q * 2.1 + 3.7) + 0.15 * noise2(q * 4.3 + 9.1);
+    float band = smoothstep(0.02, 0.30, h);
+    float cover = smoothstep(0.44, 0.72, cl) * band;
+    vec3 cloudCol = mix(uHorizon * 1.15, uTop * 1.6 + vec3(0.02), smoothstep(0.5, 0.9, cl));
+    col = mix(col, cloudCol, cover * uCloud * 0.8);
+  }
 
   // 太阳盘 + 两级光晕：给画面一个「日光从哪来」的明确线索（也解释了阴影方向）
   float sd = max(dot(dir, normalize(uSunDir)), 0.0);
@@ -74,6 +102,11 @@ interface BackdropProps {
    * 有水面/地面的场景应传真实高度，让天空渐变的过渡带与水面对齐。
    */
   horizonY?: number
+  /**
+   * 云量 0–1：按方向投影采样 fbm 画云（默认 0 = 关闭，其他场景不受影响）。
+   * 城市夜景用它做「低空云层」，让天空不再是一块纯渐变。
+   */
+  cloud?: number
 }
 
 /**
@@ -94,6 +127,7 @@ export default function Backdrop({
   sunIntensity = 1,
   horizonY = 0,
   deepFade = [-0.18, 0.02],
+  cloud = 0,
 }: BackdropProps) {
   const material = useMemo(
     () =>
@@ -111,6 +145,7 @@ export default function Backdrop({
           uHorizonY: { value: horizonY },
           uRadius: { value: radius },
           uDeepFade: { value: new THREE.Vector2(deepFade[0], deepFade[1]) },
+          uCloud: { value: cloud },
         },
         side: THREE.BackSide,
         depthWrite: false,
