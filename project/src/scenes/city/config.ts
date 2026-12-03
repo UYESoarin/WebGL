@@ -32,11 +32,16 @@ export const cityConfig: SceneConfig = {
     cutColor: '#1a2230',
     edgeSegments: 96,
   },
-  // 后处理整条关掉（用户 m11517「把后处理关了」）：
-  // Bloom 会把任何越过阈值的亮片在屏幕上摊开，是这一轮反复「全白」的放大器。
-  // 关掉后画面由 renderer 自身的 ACES 色调映射 + 抗锯齿输出，先要「不白」，
-  // 再按需把 Bloom 以更保守的阈值（>=2.2）单独接回来。
-  postfx: undefined,
+  // 后处理：只接 Bloom，参数按「保守」定（用户 m11557「bloom 先加」）。
+  // 阈值 2.2 远高于所有大面积发光面（立面 ≤1.0、路面灯池 ≤0.8、轨道光带 ≤1.15），
+  // 因此只有霓虹灯箱/全息屏/车灯这类小面积、真正该爆亮的东西会晕开，
+  // 亮面不会整片泛光摊成白幕（这是这一轮反复白屏的教训）。
+  postfx: {
+    bloom: { intensity: 0.22, luminanceThreshold: 2.2, luminanceSmoothing: 0.3, radius: 0.6 },
+    vignette: 0.18,
+    saturation: 0.05,
+    clearColor: '#04060b',
+  },
   params: [
     {
       key: 'neonIntensity',
