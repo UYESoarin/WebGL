@@ -71,6 +71,11 @@ export interface ScenePostFxConfig {
   }
   /** 暗角强度 0–1 */
   vignette?: number
+  /** 电影调色：色散 / 胶片颗粒（MOTHLIGHT 的 Grade 简化版） */
+  grade?: {
+    dispersion?: number
+    grain?: number
+  }
   brightness?: number
   contrast?: number
   saturation?: number

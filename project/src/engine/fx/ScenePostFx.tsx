@@ -13,6 +13,7 @@ import type { ReactElement } from 'react'
 import * as THREE from 'three'
 import { cameraHandle } from '../camera'
 import type { DepthOfFieldEffect } from 'postprocessing'
+import { GradeEffect } from './gradeEffect'
 import { PainterlyEffect } from './painterlyEffect'
 import type { Quality, ScenePostFxConfig } from '../../types/scene'
 
@@ -146,6 +147,32 @@ export default function ScenePostFx({
         object={painterlyRef.current ?? (painterlyRef.current = new PainterlyEffect({
           strength: painterlyStrength,
           brush: painterlyBrush,
+        }))}
+        dispose={null}
+      />,
+    )
+  }
+
+  // 电影调色（C8）：色散 + 颗粒 + NaN 清洗，放在 Bloom 之后、色彩调整之前。
+  // 放在 Bloom 之后是因为 Bloom 需要干净 HDR 输入；放在调色之前是为了让
+  // 颗粒不被饱和度放大成彩色噪点。
+  const gradeConfig = config.grade
+  const gradeRef = useRef<GradeEffect | null>(null)
+  const gradeTime = useRef(0)
+  const gradeEnabled = Boolean(gradeConfig)
+  useFrame((_, delta) => {
+    const effect = gradeRef.current
+    if (!effect) return
+    gradeTime.current += delta
+    effect.time = gradeTime.current
+  })
+  if (gradeEnabled) {
+    effects.push(
+      <primitive
+        key="grade"
+        object={gradeRef.current ?? (gradeRef.current = new GradeEffect({
+          dispersion: gradeConfig?.dispersion ?? 0.008,
+          grain: gradeConfig?.grain ?? 0.012,
         }))}
         dispose={null}
       />,
