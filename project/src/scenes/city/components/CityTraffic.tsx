@@ -228,21 +228,21 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
             />
           ))}
           {/* 前大灯 / 尾灯：横贯车头车尾的灯条 */}
-          <mesh position={[-halfLength - 0.03, -0.12, 0]} material={resources.headLightMat}>
+          <mesh position={[-halfLength - 0.03, CAR_HEIGHT * 0.44, 0]} material={resources.headLightMat}>
             <boxGeometry args={[0.1, 0.3, halfWidth * 1.6]} />
           </mesh>
-          <mesh position={[halfLength + 0.1, -0.5, 0]} material={resources.tailLightMat}>
+          <mesh position={[halfLength + 0.1, CAR_HEIGHT * 0.52, 0]} material={resources.tailLightMat}>
             <boxGeometry args={[0.34, 0.7, halfWidth * 1.5]} />
           </mesh>
           {/* 刹车辉光：进弯时透明度上抬（材质共享，逐帧改 opacity） */}
-          <mesh position={[halfLength + 0.26, -0.4, 0]} material={brakeGlowMat}>
+          <mesh position={[halfLength + 0.26, CAR_HEIGHT * 0.54, 0]} material={brakeGlowMat}>
             <boxGeometry args={[0.46, 0.9, halfWidth * 1.7]} />
           </mesh>
           {/* 前照灯锥：尖端朝车头，向 -x 铺开 */}
           <mesh
             geometry={resources.headCone}
             material={resources.headConeMat}
-            position={[-halfLength - 3.1, -0.6, 0]}
+            position={[-halfLength - 3.1, CAR_HEIGHT * 0.28, 0]}
             rotation={[0, 0, -Math.PI / 2]}
           />
         </group>
