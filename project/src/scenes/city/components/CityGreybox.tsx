@@ -307,11 +307,12 @@ export default function CityGreybox({
         <planeGeometry args={[16, 16]} />
         <meshBasicMaterial
           map={screens.holo[0]}
+          color="#9fc6d8"
           transparent
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
-          opacity={Math.min(1, 0.55 + neon * 0.35)}
+          opacity={Math.min(0.5, 0.3 + neon * 0.18)}
         />
       </mesh>
       <mesh
@@ -321,11 +322,12 @@ export default function CityGreybox({
         <planeGeometry args={[11, 11]} />
         <meshBasicMaterial
           map={screens.holo[1]}
+          color="#9fc6d8"
           transparent
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
-          opacity={Math.min(1, 0.45 + neon * 0.3)}
+          opacity={Math.min(0.5, 0.26 + neon * 0.16)}
         />
       </mesh>
       {/* ── 底层霓虹灯箱：贴在三栋楼朝路的立面上 ── */}
@@ -342,7 +344,7 @@ export default function CityGreybox({
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             toneMapped={false}
-            opacity={Math.min(1, 0.6 + neon * 0.3)}
+            opacity={Math.min(0.42, 0.24 + neon * 0.12)}
           />
         </mesh>
       ))}
@@ -363,7 +365,7 @@ export default function CityGreybox({
           <meshBasicMaterial
             color={bar.color}
             transparent
-            opacity={Math.min(1, 0.5 + neon * 0.3)}
+            opacity={Math.min(0.42, 0.22 + neon * 0.12)}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             toneMapped={false}

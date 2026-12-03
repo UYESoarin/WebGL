@@ -76,7 +76,11 @@ const HOLO_FRAGMENT = /* glsl */ `
     float flicker = 0.92 + 0.08 * sin(uTime * 6.0 + along * 0.7);
 
     float glow = (0.09 + core * 0.22 + grid * 0.12 + tick * 0.16 + scan * 0.52 + pulse * 0.22) * flicker;
-    vec3 col = uColor * (0.55 + edge * 1.5 + scan * 1.2 + pulse * 0.5);
+    // 亮度预算：光带是「大面积表面」，必须整条压在 Bloom 阈值（1.7）以下，
+    // 否则视线沿着轨道看时，扫描带扫过的整段会一起泛光、摊成白幕。
+    // 只有小面积发光体（灯珠、车窗、灯条）才允许越过阈值。
+    float bandGain = 0.55 + edge * 1.5 + scan * 1.2 + pulse * 0.5;
+    vec3 col = uColor * min(bandGain, 1.15);
     float alpha = clamp(glow * 0.85 + edge * 0.35, 0.0, 0.9) * uOpacity;
 
     gl_FragColor = vec4(col, alpha);

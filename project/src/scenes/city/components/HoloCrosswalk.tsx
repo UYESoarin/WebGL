@@ -46,7 +46,10 @@ const FRAGMENT = /* glsl */ `
     float breathe = 0.86 + 0.14 * sin(uTime * 2.2);
 
     float alpha = (stripe * 0.78 + scan * 0.45) * edge * breathe;
-    vec3 col = uColor * (1.0 + scan * 1.8) * (0.75 + stripe * 0.45) * uIntensity;
+    // 大面积加法面同样要算总亮度：1.0 + 1.8*scan 峰值 2.8 会直接越过
+    // Bloom 阈值（1.7）把整条斑马线泛成白。压到 1.25 以内。
+    float gain = min((1.0 + scan * 1.8) * (0.75 + stripe * 0.45), 1.25);
+    vec3 col = uColor * gain * uIntensity;
     gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
   }
 `
@@ -61,9 +64,9 @@ export default function HoloCrosswalk({ intensity = 1 }: HoloCrosswalkProps) {
       new THREE.ShaderMaterial({
         uniforms: {
           uTime: { value: 0 },
-          uColor: { value: new THREE.Color('#a9f2ff') },
+          uColor: { value: new THREE.Color('#7fd8ec') },
           uStripeCount: { value: CROSSWALK_STRIPES },
-          uIntensity: { value: 1 },
+          uIntensity: { value: 0.9 },
         },
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
