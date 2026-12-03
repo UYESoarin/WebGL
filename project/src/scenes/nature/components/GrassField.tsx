@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { NATURE_STYLE_GLSL } from '../style'
 import { TERRAIN_SIZE, mulberry32, riverDistance, sampleHeight, sampleSlope } from '../terrain'
 
 interface GrassFieldProps {
@@ -26,9 +27,10 @@ const SPREAD = (TERRAIN_SIZE / 2) * 0.99
  */
 function createBladeGeometry(): THREE.BufferGeometry {
   const rows = 3
-  const heights = [0, 0.5, 1.02]
-  const widths = [0.115, 0.072, 0.014]
-  const bends = [0, 0.07, 0.20]
+  // R3.3 统一风格：叶片放大、弯曲加大——远看是一道道笔触，不是一层噪点
+  const heights = [0, 0.62, 1.28]
+  const widths = [0.20, 0.135, 0.026]
+  const bends = [0, 0.10, 0.26]
 
   const positions: number[] = []
   const uvs: number[] = []
@@ -84,37 +86,97 @@ export default function GrassField({ active, density, windStrength, windSpeed }:
   const mesh = useMemo(() => {
     const count = Math.max(0, Math.round(BASE_COUNT * density))
     const geometry = createBladeGeometry()
-    const material = new THREE.MeshStandardMaterial({
-      color: '#5d8a45',
-      roughness: 0.88,
-      metalness: 0,
-      side: THREE.DoubleSide,
-    })
-
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = windUniforms.uTime
-      shader.uniforms.uWindStrength = windUniforms.uWindStrength
-      shader.uniforms.uWindSpeed = windUniforms.uWindSpeed
-      shader.vertexShader =
-        /* glsl */ `
+    // R3.3 统一风格：草叶自己走 nsGrass 四段色阶，颜色由「每株哈希 + 叶片高度 +
+    // 朝向太阳」决定；叶尖偏黄绿、根部偏深青。不再用 StandardMaterial + 噪声补丁，
+    // 因为那套的观感是「均匀噪点」，与树/石的手绘语言不一致。
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        ...windUniforms,
+        uSunDir: { value: new THREE.Vector3(0.42, 0.78, 0.34).normalize() },
+        uSunColor: { value: new THREE.Color('#fff1cf') },
+        uSkyColor: { value: new THREE.Color('#bfe0ff') },
+        uFogColor: { value: new THREE.Color('#cfe8f2') },
+        uFogDensity: { value: 0.0075 },
+      },
+      vertexShader: /* glsl */ `
 uniform float uTime;
 uniform float uWindStrength;
 uniform float uWindSpeed;
-` + shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          /* glsl */ `#include <begin_vertex>
-  #ifdef USE_INSTANCING
-    vec2 instXZ = instanceMatrix[3].xz;
-  #else
-    vec2 instXZ = vec2(0.0);
-  #endif
+varying vec2 vUv;
+varying vec3 vWorld;
+varying vec3 vNormalW;
+varying float vHash;
+varying float vHeight;
+
+float hash12(vec2 p) {
+  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void main() {
+  mat4 m = modelMatrix * instanceMatrix;
+  vec4 world = m * vec4(position, 1.0);
+  vec2 instXZ = instanceMatrix[3].xz;
+  vHash = hash12(instXZ * 3.7);
+
+  float hNorm = clamp(position.y / 1.28, 0.0, 1.0);
   float windW = smoothstep(0.0, 0.95, position.y);
   float phase = dot(instXZ, vec2(0.32, 0.24)) - uTime * uWindSpeed * 1.6;
   float sway = sin(phase) * 0.62 + sin(phase * 1.7 + 1.3) * 0.38;
-  transformed.x += sway * windW * uWindStrength * 0.22;
-  transformed.z += sway * windW * uWindStrength * 0.14;`,
-        )
-    }
+  world.x += sway * windW * uWindStrength * 0.26;
+  world.z += sway * windW * uWindStrength * 0.17;
+
+  vUv = uv;
+  vHeight = hNorm;
+  vWorld = world.xyz;
+  vNormalW = normalize(mat3(m) * normal);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`,
+      fragmentShader: /* glsl */ `
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyColor;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+varying vec2 vUv;
+varying vec3 vWorld;
+varying vec3 vNormalW;
+varying float vHash;
+varying float vHeight;
+${NATURE_STYLE_GLSL}
+void main() {
+  // 叶片朝向：双面渲染时翻转法线，让背光面也按「正对自己」计算
+  vec3 N = normalize(vNormalW);
+  if (!gl_FrontFacing) N = -N;
+  vec3 sunDir = normalize(uSunDir);
+  float ndl = dot(N, sunDir) * 0.5 + 0.5;
+
+  // 色调：每株哈希决定基础深浅（整片地因此有斑块感），叶尖再提亮
+  float base = 0.18 + vHash * 0.52;
+  float tip = smoothstep(0.55, 1.0, vHeight) * mix(0.22, 0.42, vHash);
+  float tone = clamp(base + tip * 0.9 + ndl * 0.22 - 0.10, 0.0, 1.0);
+
+  vec3 col = nsGrass(tone);
+
+  // 光照：天光给底、太阳给侧；逆光时叶尖透出黄绿（PV 的透射感）
+  vec3 V = normalize(cameraPosition - vWorld);
+  float through = pow(max(dot(-V, sunDir), 0.0), 2.0) * smoothstep(0.35, 1.0, vHeight);
+  vec3 light = uSkyColor * 0.85 + uSunColor * (0.28 + 0.42 * ndl);
+  col = col * light + vec3(0.55, 0.85, 0.22) * uSunColor * through * 0.30;
+
+  // 远处融进地面色（避免「一层同样的草铺到天边」）
+  float dist = distance(vWorld, cameraPosition);
+  float far = smoothstep(24.0, 68.0, dist);
+  col = mix(col, vec3(0.16, 0.42, 0.13) * light, far * 0.75);
+
+  float fog = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+  col = mix(col, uFogColor, clamp(fog, 0.0, 1.0));
+
+  gl_FragColor = vec4(col, 1.0);
+}
+`,
+      side: THREE.DoubleSide,
+    })
 
     const instanced = new THREE.InstancedMesh(geometry, material, Math.max(count, 1))
     instanced.instanceMatrix.setUsage(THREE.StaticDrawUsage)
