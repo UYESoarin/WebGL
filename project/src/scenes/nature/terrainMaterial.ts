@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { NOISE_GLSL } from '../../engine/shaders/noise'
+import { NATURE_STYLE_GLSL } from './style'
 
 export interface TerrainMaterialHandle {
   material: THREE.MeshStandardMaterial
@@ -63,6 +64,7 @@ uniform float uPaintOn;
 varying vec3 vTerrainWorld;
 varying vec3 vTerrainNormal;
 ${NOISE_GLSL}
+${NATURE_STYLE_GLSL}
 ` + shader.fragmentShader.replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
@@ -86,10 +88,14 @@ ${NOISE_GLSL}
     // 陡壁一律露岩
     float rockW = clamp(steep * 1.1 + (1.0 - grassW - screeW - snowW) * 0.35, 0.0, 1.0);
 
-    vec3 grass = mix(vec3(0.22, 0.33, 0.14), vec3(0.38, 0.47, 0.2), patchy);
-    vec3 scree = mix(vec3(0.34, 0.31, 0.26), vec3(0.46, 0.42, 0.36), nMid);
-    vec3 rock = mix(vec3(0.27, 0.25, 0.23), vec3(0.4, 0.37, 0.34), nHigh);
-    vec3 snow = mix(vec3(0.86, 0.9, 0.95), vec3(0.96, 0.97, 1.0), nHigh);
+    // R3.3 统一风格：所有地面元素都从 style.ts 的色板取色
+    // 草地按「地块噪声 + 高度」走四段 ramp（低处深青、坡顶黄绿）
+    float grassTone = clamp(patchy * 0.72 + smoothstep(1.0, 7.0, h) * 0.34 + nHigh * 0.10, 0.0, 1.0);
+    vec3 grass = nsGrass(grassTone);
+    // 碎石坡：草与岩的中间态，保留一点暖褐
+    vec3 scree = mix(nsRock(0.18 + nMid * 0.30, 0.25), vec3(0.42, 0.34, 0.24), 0.45);
+    vec3 rock = nsRock(0.30 + nHigh * 0.55, clamp(0.65 - flatness * 0.8, 0.0, 1.0));
+    vec3 snow = nsSnow(0.35 + nHigh * 0.65);
 
     float totalW = grassW + screeW + snowW + rockW + 1e-4;
     vec3 splat = (grass * grassW + scree * screeW + snow * snowW + rock * rockW) / totalW;
@@ -116,6 +122,15 @@ ${NOISE_GLSL}
     // R2-N3：云影。低频噪声缓慢漂移，乘到反照率上（不影响自发光/法线）
     float cloud = smoothstep(0.52, 0.86, view_fbm(wp * 0.016 + vec2(uCloudTime * 0.004, uCloudTime * 0.0025), 3));
     diffuseColor.rgb *= 1.0 - cloud * 0.42 * smoothstep(0.0, 4.0, h) * 0.6 - cloud * 0.42 * 0.4;
+
+    // R3.3 统一风格：整个地面一起推饱和度与对比，避免「树很艳、地面很灰」。
+    // 注意这不改变明暗结构，只改色相与彩度，所以农田格网、雪线层次都还在。
+    vec3 c = diffuseColor.rgb;
+    float luma = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(luma), c, 1.34);                     // 饱和度 +34%
+    c = clamp((c - 0.5) * 1.10 + 0.5, 0.0, 1.0);      // 对比 +10%（PV 的宽色阶）
+    c *= mix(vec3(0.93, 1.0, 1.05), vec3(1.05, 1.0, 0.88), smoothstep(0.12, 0.55, luma)); // 暗部偏青、亮部偏黄
+    diffuseColor.rgb = c;
   }`,
       )
 
