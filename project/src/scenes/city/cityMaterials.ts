@@ -179,6 +179,10 @@ if (shopIn > 0.001) {
   totalEmissiveRadiance += shopCol * shopIn * uWindowIntensity * 0.85 * (1.0 - facadeFar);
   totalEmissiveRadiance += vec3(0.9, 0.75, 0.55) * doorFrame * shopIn * 0.25 * uWindowIntensity;
   totalEmissiveRadiance += vec3(1.0, 0.72, 0.45) * door * doorInner * shopIn * 0.22 * uWindowIntensity;
+  // 立面自发光上限：夜景里玻璃/店铺叠起来很容易超过 Bloom 阈值，
+  // 一旦整面墙越过阈值就会糊成一片白（m11250）。钳到 1.6 以内，
+  // 只有真正的霓虹/全息屏才允许爆亮。
+  totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(1.6));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.048, 0.056), shopIn * 0.55);
 }
 
@@ -188,8 +192,9 @@ if (shopIn > 0.001) {
 float facadeStreak = smoothstep(0.52, 0.94, facadeNoise(vec2(facadeU * 1.9, facadeLocalY * 0.07 + uSeed * 3.1)));
 diffuseColor.rgb *= 1.0 - facadeStreak * 0.30 * (1.0 - facadeFar) * (1.0 - shopIn);
 
-// 街光洗墙：地面霓虹/路灯打在楼体下部，按高度指数衰减（单位换算 1 unit ≈ 1.78 m）
-float streetWash = exp(-facadeLocalY * 0.42) * 0.16;
+// 街光洗墙：只让楼体最下面 ~2 个单位被暖光扫到（原 0.42 的衰减太慢、
+// 0.16 的强度叠上 Bloom 会把整栋楼下部烧成白片——用户 m11250 的反馈）。
+float streetWash = exp(-facadeLocalY * 1.2) * 0.055;
 totalEmissiveRadiance += vec3(1.0, 0.66, 0.38) * streetWash * uWindowIntensity * (1.0 - facadeFar);
 `
 
@@ -238,7 +243,7 @@ export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandard
       .replace('#include <common>', `#include <common>\n${FACADE_FRAGMENT_PATCH}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FACADE_FRAGMENT_MAIN}`)
   }
-  material.customProgramCacheKey = () => 'view-city-facade-v14'
+  material.customProgramCacheKey = () => 'view-city-facade-v15'
   return material
 }
 
