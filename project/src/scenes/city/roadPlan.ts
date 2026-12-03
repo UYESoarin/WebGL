@@ -45,9 +45,9 @@ export const SIDEWALK_CORNER_RADIUS = ROAD_CORNER_RADIUS - SIDEWALK_WIDTH
 
 // ── 斑马线 / 交通灯 ────────────────────────────────────────────────────
 export const CROSSWALK_X = 7.6
-export const CROSSWALK_DEPTH = 5.4
+export const CROSSWALK_DEPTH = 2.3
 export const CROSSWALK_STRIPES = 4
-export const CROSSWALK_STRIPE_WIDTH = 0.40
+export const CROSSWALK_STRIPE_WIDTH = 0.26
 
 // ── 全息空中道路（贴 +x 边、通长；v9 抬高） ─────────────────────────────
 export const HOLO_WIDTH = 8
@@ -57,10 +57,10 @@ export const HOLO_Z_FROM = -CITY_HALF
 export const HOLO_Z_TO = CITY_HALF
 
 // ── 以路宽为基准的竖向尺寸 ──────────────────────────────────────────────
-export const LAMP_HEIGHT = 11
-export const LAMP_HEAD = 0.42
-export const TRAFFIC_LIGHT_HEIGHT = 7.4
-export const TRAFFIC_LIGHT_HEAD = 1.15
+export const LAMP_HEIGHT = 3.4
+export const LAMP_HEAD = 0.16
+export const TRAFFIC_LIGHT_HEIGHT = 2.2
+export const TRAFFIC_LIGHT_HEAD = 0.42
 
 // ── 建筑 ───────────────────────────────────────────────────────────────
 export interface CityTier {
@@ -100,7 +100,7 @@ export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
     zMax: Z0 + TOWER_SIZE,
     height: 90,
     tiers: [{ inset: 0, top: 90 }],
-    color: '#2f4f8f',
+    color: '#2a3a63',
   },
   // 办公楼（深绿）：12×13.5，贴 -x 边铺到人行道边界，单一体量，总高 52（用户要求抬高）
   {
@@ -111,7 +111,7 @@ export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
     zMax: BLOCK_EDGE,
     height: 52,
     tiers: [{ inset: 0, top: 52 }],
-    color: '#2f7d52',
+    color: '#22403a',
   },
   // 商业楼（浅绿）：13.5×25.5 把余下街区铺满（贴 -z 边与人行道边界），切角正对道路转角，总高 26（用户要求降低）
   {
@@ -124,7 +124,7 @@ export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
     tiers: [{ inset: 0, top: 26 }],
     crown: 'chamfer',
     chamfer: 3.6,
-    color: '#9ccf45',
+    color: '#5b6b33',
   },
 ] as const
 
@@ -280,6 +280,13 @@ export function outlineOf(shape: THREE.Shape, divisions = 24): Array<[number, nu
 export interface TierMesh {
   geometry: THREE.BufferGeometry
   y: number
+  /** 该段的平面尺寸（单位）——立面着色器要用它算「米制窗格」 */
+  width: number
+  depth: number
+  /** 该段的高度（单位） */
+  height: number
+  /** 该段在对象空间里的底边 y（盒子是 -h/2，挤出体是 0） */
+  baseY: number
 }
 
 /** 每栋楼按 tiers 生成若干段盒体；最底段若声明了 chamfer 则用挤出几何切角 */
@@ -308,13 +315,13 @@ export function buildBuildingTiers(spec: CityBuildingSpec): TierMesh[] {
       })
       geometry.rotateX(-Math.PI / 2)
       geometry.translate(xMin, previousTop, zMax)
-      out.push({ geometry, y: 0 })
+      out.push({ geometry, y: 0, width, depth, height, baseY: 0 })
     } else {
       // 关键：BoxGeometry 以原点为中心，必须平移到该段的平面中心，
       // 否则所有楼段都会叠在场景中心（v9 渲染成「一摞盒子」的真因）。
       const geometry = new THREE.BoxGeometry(width, height, depth)
       geometry.translate((xMin + xMax) / 2, 0, (zMin + zMax) / 2)
-      out.push({ geometry, y: previousTop + height / 2 })
+      out.push({ geometry, y: previousTop + height / 2, width, depth, height, baseY: -height / 2 })
     }
     previousTop = tier.top
     const nextInset = spec.tiers[i + 1]?.inset ?? 0

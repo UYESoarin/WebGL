@@ -116,12 +116,14 @@ assert(HOLO_HEIGHT >= 12, `全息路高度 ${HOLO_HEIGHT} 应 ≥ 12（用户要
 assert(HOLO_HEIGHT < byId.tower.height, '全息路应低于最高塔')
 
 // ── 4. 以路宽为基准的比例 ──
-assert(LAMP_HEIGHT / ROAD_WIDTH >= 1.05 && LAMP_HEIGHT / ROAD_WIDTH <= 1.45, `路灯高/路宽=${(LAMP_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 1.2`)
+// 尺度基准（用户 m10472）：单行道 9 单位 = 16 m → 1 单位 ≈ 1.78 m。
+// 真值：路灯杆 6 m / 路 16 m = 0.375；交通灯 4 m / 16 = 0.25；灯罩 0.32 m / 16 = 0.02。
+assert(LAMP_HEIGHT / ROAD_WIDTH >= 0.32 && LAMP_HEIGHT / ROAD_WIDTH <= 0.44, `路灯高/路宽=${(LAMP_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 0.38（6 m 杆 / 16 m 路）`)
 assert(
-  TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH >= 0.6 && TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH <= 1.0,
-  `交通灯高/路宽=${(TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 0.8`,
+  TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH >= 0.2 && TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH <= 0.32,
+  `交通灯高/路宽=${(TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 0.25（4 m 灯 / 16 m 路）`,
 )
-assert(LAMP_HEAD / ROAD_WIDTH >= 0.03 && LAMP_HEAD / ROAD_WIDTH <= 0.08, '灯头直径应与路宽成比例')
+assert(LAMP_HEAD / ROAD_WIDTH >= 0.012 && LAMP_HEAD / ROAD_WIDTH <= 0.03, `灯头直径/路宽=${(LAMP_HEAD / ROAD_WIDTH).toFixed(3)} 应约 0.02（0.32 m 灯罩 / 16 m 路）`)
 
 // ── 5. 斑马线 / 灯位 ──
 const usable = ROAD_WIDTH - 1.2

@@ -133,18 +133,23 @@ export default function CityGreybox({
       Object.fromEntries(
         CITY_BUILDINGS.map((b, index) => [
           b.id,
+          // 每段一个材质：段宽/段高/底边偏移都不同，共用一份材质会让
+        // 「距底高度」算错（下面一半被当成店面 → 楼体发空）。
+        buildBuildingTiers(b).map((tier, i) =>
           createFacadeMaterial({
             color: b.color,
-            litRatio: b.id === 'commercial' ? 0.34 : b.id === 'office' ? 0.30 : 0.28,
-            windowIntensity: 0.92 + neon * 0.38,
-            seed: 11.3 + index * 7.7,
+            litRatio: b.id === 'commercial' ? 0.42 : b.id === 'office' ? 0.36 : 0.32,
+            windowIntensity: 1.05 + neon * 0.45,
+            seed: 11.3 + index * 7.7 + i * 3.1,
             // 0 = 塔（窄窗 + 高层高）、1 = 办公、2 = 商业（宽窗 + 货架店面）
             style: b.id === 'tower' ? 0 : b.id === 'office' ? 1 : 2,
-            size: [b.xMax - b.xMin, b.zMax - b.zMin],
-            height: b.height,
+            size: [tier.width, tier.depth],
+            height: tier.height,
+            baseY: tier.baseY,
           }),
+        ),
         ]),
-      ) as Record<CityBuildingSpec['id'], THREE.MeshStandardMaterial>,
+      ) as Record<CityBuildingSpec['id'], THREE.MeshStandardMaterial[]>,
     [neon],
   )
 
@@ -201,7 +206,7 @@ export default function CityGreybox({
               <mesh
                 key={`${b.id}-tier-${i}`}
                 geometry={tier.geometry}
-                material={buildingMaterials[b.id]}
+                material={buildingMaterials[b.id][i]}
                 position={[0, PODIUM_HEIGHT + tier.y, 0]}
                 castShadow
                 receiveShadow
@@ -223,19 +228,19 @@ export default function CityGreybox({
           castShadow
         />
         <mesh
-          geometry={new THREE.BoxGeometry(0.62, TRAFFIC_LIGHT_HEAD * 2.1, 0.42)}
+          geometry={new THREE.BoxGeometry(0.24, TRAFFIC_LIGHT_HEAD * 2.1, 0.16)}
           material={materials.pole}
-          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.6, 0]}
+          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.26, 0]}
         />
         <mesh
-          geometry={new THREE.BoxGeometry(0.3, 0.3, 0.1)}
+          geometry={new THREE.BoxGeometry(0.11, 0.11, 0.04)}
           material={materials.red}
-          position={[0, TRAFFIC_LIGHT_HEIGHT + 0.15, 0.24]}
+          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.05, 0.1]}
         />
         <mesh
-          geometry={new THREE.BoxGeometry(0.3, 0.3, 0.1)}
+          geometry={new THREE.BoxGeometry(0.11, 0.11, 0.04)}
           material={materials.greenLight}
-          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.55, 0.24]}
+          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.3, 0.1]}
         />
       </group>
 
@@ -346,7 +351,7 @@ export default function CityGreybox({
       {lamps.map((lamp, i) => (
         <group key={`lamp-${i}`} position={[lamp.x, 0, lamp.z]}>
           <mesh
-            geometry={new THREE.CylinderGeometry(0.13, 0.17, LAMP_HEIGHT, 8)}
+            geometry={new THREE.CylinderGeometry(0.05, 0.062, LAMP_HEIGHT, 8)}
             material={materials.lamp}
             position={[0, LAMP_HEIGHT / 2, 0]}
             castShadow
@@ -358,7 +363,7 @@ export default function CityGreybox({
           />
           {/* 体积光锥：圆锥底面贴地、顶点在灯头，配合加法混合形成「光柱」 */}
           <mesh
-            geometry={new THREE.ConeGeometry(2.6, LAMP_HEIGHT * 0.94, 14, 1, true)}
+            geometry={new THREE.ConeGeometry(1.05, LAMP_HEIGHT * 0.94, 14, 1, true)}
             material={materials.lampCone}
             position={[0, LAMP_HEIGHT * 0.47, 0]}
           />

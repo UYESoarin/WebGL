@@ -41,6 +41,7 @@ uniform float uSeed;
 uniform float uStyle;
 uniform vec2 uSizeXZ;
 uniform float uHeight;
+uniform float uTierBase;
 
 float facadeHash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -55,19 +56,24 @@ if (facadeN.y > 0.5) {
 }
 
 // === 米制窗格 + 室内映射 + 远景均值 ===
-// 配方移植自 MOTHLIGHT（docs/REFS_MOTHLIGHT.md 第 2 节），尺度换成本项目单位：1 单位 ≈ 3.75 m。
-// uStyle 0 = 塔（窄窗 1.5 m × 层高 3.6 m）、1 = 办公（2.4 × 3.2）、2 = 商业（4.2 × 2.9）
-vec2 facadeCell = uStyle < 0.5 ? vec2(0.40, 0.96) : uStyle < 1.5 ? vec2(0.64, 0.85) : vec2(1.12, 0.78);
+// 配方移植自 MOTHLIGHT（docs/REFS_MOTHLIGHT.md 第 2 节）。
+// 尺度基准：单行道宽 9 单位 = 16 m → 1 单位 ≈ 1.78 m（用户 m10472 指定以路宽为参考尺度）。
+// uStyle 0 = 塔（窄窗 1.5 m × 层高 3.6 m = 0.84 × 2.02 单位）
+//        1 = 办公（2.4 × 3.2 m = 1.35 × 1.80）、2 = 商业（4.2 × 2.9 m = 2.36 × 1.63）
+vec2 facadeCell = uStyle < 0.5 ? vec2(0.84, 2.02) : uStyle < 1.5 ? vec2(1.35, 1.80) : vec2(2.36, 1.63);
 float facadeWallW = facadeN.x > facadeN.z ? uSizeXZ.y : uSizeXZ.x;
-float facadeCols = max(1.0, floor((facadeWallW - 0.27) / facadeCell.x));
+float facadeCols = max(1.0, floor((facadeWallW - 0.56) / facadeCell.x));
 float facadeMargin = (facadeWallW - facadeCols * facadeCell.x) * 0.5;
 // 局部坐标是「以盒子中心为原点」，先平移成 0..W（MOTHLIGHT 的 vFace.x 也是这个约定）
 float facadeU = facadePlane.x + facadeWallW * 0.5;
-vec2 facadeGrid = vec2((facadeU - facadeMargin) / facadeCell.x, vFacadePos.y / facadeCell.y);
+// 竖向必须用「距本段底边的高度」：盒子几何的原点在中心，直接拿 vFacadePos.y
+// 会让整栋楼的下面一半全被当成「底层店面」而空掉（v12 楼房发空的真因）。
+float facadeLocalY = vFacadePos.y - uTierBase;
+vec2 facadeGrid = vec2((facadeU - facadeMargin) / facadeCell.x, facadeLocalY / facadeCell.y);
 vec2 facadeId = floor(facadeGrid);
 vec2 facadeF = fract(facadeGrid);
-// 底层 4.2 m 留给店面，顶部 1.2 m 女儿墙
-float facadeInb = step(1.12, vFacadePos.y) * step(vFacadePos.y, uHeight - 0.32)
+// 底层 4.2 m 留给店面（2.36 单位），顶部 1.2 m 女儿墙（0.67 单位）
+float facadeInb = step(2.36, facadeLocalY) * step(facadeLocalY, uHeight - 0.67)
   * step(facadeMargin, facadeU) * step(facadeU, facadeWallW - facadeMargin);
 vec2 facadePad = uStyle < 1.5 ? vec2(0.14, 0.20) : vec2(0.04, 0.24);
 vec2 facadeWf = (facadeF - facadePad) / (1.0 - 2.0 * facadePad);
@@ -83,10 +89,10 @@ vec3 facadeRay = vec3(abs(facadeNrmV.x) > 0.5 ? facadeVd.z : facadeVd.x, facadeV
 vec2 facadeRs = facadeCell * (1.0 - 2.0 * facadePad);
 vec3 facadeO = vec3(facadeWf * facadeRs, 0.0);
 vec3 facadeDir = vec3(abs(facadeRay.x) < 1e-4 ? 1e-4 : facadeRay.x, abs(facadeRay.y) < 1e-4 ? 1e-4 : facadeRay.y, facadeRay.z);
-vec3 facadeT3 = (vec3(facadeDir.x > 0.0 ? facadeRs.x : 0.0, facadeDir.y > 0.0 ? facadeRs.y : 0.0, 0.9) - facadeO) / facadeDir;
+vec3 facadeT3 = (vec3(facadeDir.x > 0.0 ? facadeRs.x : 0.0, facadeDir.y > 0.0 ? facadeRs.y : 0.0, 1.9) - facadeO) / facadeDir;
 float facadeT = min(facadeT3.x, min(facadeT3.y, facadeT3.z));
 vec3 facadeHit = facadeO + facadeDir * facadeT;
-float facadeFade = 1.0 - 0.5 * facadeHit.z / 0.9;
+float facadeFade = 1.0 - 0.5 * facadeHit.z / 1.9;
 vec3 facadeRoom = vec3(0.72) * facadeFade;
 if (facadeT3.z <= facadeT + 1e-4) {
   vec2 facadeQ = facadeHit.xy / facadeRs;
@@ -141,6 +147,8 @@ export interface FacadeOptions {
   size?: readonly [number, number]
   /** 楼体高度（单位） */
   height?: number
+  /** 该段在对象空间里的底边 y（盒子是 -h/2，挤出体是 0） */
+  baseY?: number
 }
 
 export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandardMaterial {
@@ -349,7 +357,7 @@ export function createNeonSignTexture(seed = 0): THREE.CanvasTexture {
   canvas.height = h
   const ctx = canvas.getContext('2d')
   if (!ctx) return new THREE.CanvasTexture(canvas)
-  const palette = ['#ff5f7e', '#59d4ff', '#ffd166', '#8b5cf6', '#7cf0c0']
+  const palette = ['#ff2d95', '#00e5ff', '#ffb300', '#b14cff', '#7cf0c0']
   const color = palette[seed % palette.length]
   ctx.fillStyle = '#05070d'
   ctx.fillRect(0, 0, w, h)
