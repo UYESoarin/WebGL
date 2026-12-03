@@ -176,13 +176,9 @@ if (shopIn > 0.001) {
   float doorInner = 0.12 + 0.5 * (1.0 - smoothstep(0.0, facadeShopH * 0.55, facadeLocalY));
   vec3 shopCol = mix(shopLight * shelf, shopLight * 0.35 + vec3(0.02), door);
   shopCol = shopCol * 0.85;
-  totalEmissiveRadiance += shopCol * shopIn * uWindowIntensity * 0.50 * (1.0 - facadeFar);
-  totalEmissiveRadiance += vec3(0.9, 0.75, 0.55) * doorFrame * shopIn * 0.25 * uWindowIntensity;
-  totalEmissiveRadiance += vec3(1.0, 0.72, 0.45) * door * doorInner * shopIn * 0.22 * uWindowIntensity;
-  // 立面自发光上限：夜景里玻璃/店铺叠起来很容易超过 Bloom 阈值，
-  // 一旦整面墙越过阈值就会糊成一片白（m11250）。钳到 1.6 以内，
-  // 只有真正的霓虹/全息屏才允许爆亮。
-  totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(1.1));
+  totalEmissiveRadiance += shopCol * shopIn * uWindowIntensity * 0.18 * (1.0 - facadeFar);
+  totalEmissiveRadiance += vec3(0.9, 0.75, 0.55) * doorFrame * shopIn * 0.12 * uWindowIntensity;
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.45) * door * doorInner * shopIn * 0.12 * uWindowIntensity;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.048, 0.056), shopIn * 0.55);
 }
 
@@ -196,6 +192,12 @@ diffuseColor.rgb *= 1.0 - facadeStreak * 0.30 * (1.0 - facadeFar) * (1.0 - shopI
 // 0.16 的强度叠上 Bloom 会把整栋楼下部烧成白片——用户 m11250 的反馈）。
 float streetWash = exp(-facadeLocalY * 1.2) * 0.055;
 totalEmissiveRadiance += vec3(1.0, 0.66, 0.38) * streetWash * uWindowIntensity * (1.0 - facadeFar);
+
+// 立面自发光总上限（全立面生效，不只是店铺分支）：
+// Bloom 阈值是 1.25，立面一旦大片越过它，泛光会在屏幕上摊成一整片白幕
+// ——用户 m11400「直视楼房下半就白屏」正是这个。钳到 1.0 之后，
+// 只有霓虹灯箱与全息屏（独立材质）允许爆亮。
+totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(1.0));
 `
 
 export interface FacadeOptions {
@@ -253,7 +255,7 @@ export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandard
       .replace('#include <common>', `#include <common>\n${FACADE_FRAGMENT_PATCH}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FACADE_FRAGMENT_MAIN}`)
   }
-  material.customProgramCacheKey = () => 'view-city-facade-v16'
+  material.customProgramCacheKey = () => 'view-city-facade-v17'
   return material
 }
 
