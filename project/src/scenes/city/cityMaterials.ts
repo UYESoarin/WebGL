@@ -14,16 +14,27 @@ import * as THREE from 'three'
 const FACADE_VERTEX_PATCH = /* glsl */ `
 varying vec3 vFacadePos;
 varying vec3 vFacadeNormal;
+varying vec3 vFacadeNormalW;
+varying vec3 vFacadeWorld;
 `
 
 const FACADE_VERTEX_MAIN = /* glsl */ `
 vFacadePos = position;
 vFacadeNormal = normal;
+#ifdef USE_INSTANCING
+  mat4 facadeModel = modelMatrix * instanceMatrix;
+#else
+  mat4 facadeModel = modelMatrix;
+#endif
+vFacadeWorld = (facadeModel * vec4(position, 1.0)).xyz;
+vFacadeNormalW = normalize(mat3(facadeModel) * normal);
 `
 
 const FACADE_FRAGMENT_PATCH = /* glsl */ `
 varying vec3 vFacadePos;
 varying vec3 vFacadeNormal;
+varying vec3 vFacadeNormalW;
+varying vec3 vFacadeWorld;
 uniform float uLitRatio;
 uniform float uWindowIntensity;
 uniform float uSeed;
@@ -59,7 +70,32 @@ float facadeFace = step(0.5, 1.0 - facadeN.y);
 vec3 facadeWarm = vec3(1.00, 0.74, 0.44);
 vec3 facadeCool = vec3(0.56, 0.82, 1.00);
 vec3 facadeLight = mix(facadeCool, facadeWarm, segRand);
-totalEmissiveRadiance += bandWin * bandLevel * facadeLight * uWindowIntensity * facadeDetail * facadeFace;
+
+// C1 interior mapping（内景视差）：
+// 亮带不是一块平贴的荧光片，而是「窗洞后面的房间」。做法是用视线方向的切向分量
+// 去平移房间内的采样坐标——绕着楼走动时，亮带里的明暗分块会跟着滑，读作纵深；
+// 再用楼层内的竖直渐变（天花暗、桌面亮）和百叶条纹把房间「填」起来。
+vec3 facadeNrmW = normalize(vFacadeNormalW);
+vec3 facadeView = normalize(cameraPosition - vFacadeWorld);
+vec3 facadeUp = abs(facadeNrmW.y) > 0.95 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+vec3 facadeTang = normalize(cross(facadeUp, facadeNrmW));
+vec3 facadeBit = cross(facadeNrmW, facadeTang);
+float facadeFacing = max(0.28, dot(facadeView, -facadeNrmW));
+vec2 facadePar = vec2(dot(facadeView, facadeTang), dot(facadeView, facadeBit)) / facadeFacing;
+float roomShift = facadePar.x * 2.4 + facadePar.y * 0.9;
+
+// 房间内的横向分块（窗列宽 5.4，比 6.0 的幕墙分段略窄，形成「窗洞」而不是整片墙）
+float roomStrip = fract((facadePlane.x + roomShift) / 5.4);
+float roomMask = smoothstep(0.05, 0.26, roomStrip) * (1.0 - smoothstep(0.66, 0.90, roomStrip));
+// 竖直：靠天花更暗、中间（桌面高度）最亮
+float roomVertical = mix(0.55, 1.05, smoothstep(0.24, 0.62, fy));
+// 百叶：细横条纹，随房间随机相位
+float roomBlinds = 1.0 - 0.28 * step(0.55, fract(fy * 8.0 + segRand * 3.1));
+float roomInterior = roomVertical * mix(0.72, 1.0, roomMask) * roomBlinds;
+
+totalEmissiveRadiance += bandWin * bandLevel * facadeLight * uWindowIntensity * facadeDetail * facadeFace * roomInterior;
+// 内景外溢的一点点冷光（玻璃后面不是纯黑）
+diffuseColor.rgb += vec3(0.020, 0.028, 0.042) * bandWin * facadeDetail * facadeFace * uWindowIntensity;
 diffuseColor.rgb *= mix(vec3(0.82), vec3(1.0), bandWin * facadeDetail * facadeFace * 0.55);
 // 底层商业灯带：只有朝外的面、贴近台基的一段
 float shopBand = (1.0 - smoothstep(0.6, 3.4, vFacadePos.y)) * facadeFace;
@@ -97,7 +133,7 @@ export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandard
       .replace('#include <common>', `#include <common>\n${FACADE_FRAGMENT_PATCH}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FACADE_FRAGMENT_MAIN}`)
   }
-  material.customProgramCacheKey = () => 'view-city-facade-v10'
+  material.customProgramCacheKey = () => 'view-city-facade-v11'
   return material
 }
 
