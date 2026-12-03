@@ -240,10 +240,70 @@ uniform float uWindSpeed;
     windUniforms.uTime.value += Math.min(delta, 0.05)
   })
 
+  /**
+   * N6 林带（treeline）：山脚的一条**连续深色带**。
+   *
+   * 单棵散布的树做不出参照图里那种「山脚一片黑压压的林子」——那需要
+   * 数量级更高的树。这里的做法是另一套更便宜的资产：单锥体（无树干、
+   * 无阴影、无风动），用抖动网格铺在山脚带（mountainWeight 0.10–0.38），
+   * 所有树合成 1 个 InstancedMesh、1 次 draw call。
+   * 远看是林带剪影，近看仍是一棵棵锥形树，和主树林不打架。
+   */
+  const treeline = useMemo(() => {
+    const half = TERRAIN_SIZE / 2
+    const geometry = new THREE.ConeGeometry(0.62, 2.4, 6, 1)
+    geometry.translate(0, 1.2, 0)
+    const material = new THREE.MeshStandardMaterial({
+      color: '#2f5230',
+      roughness: 0.92,
+      flatShading: true,
+    })
+
+    const items: { x: number; y: number; z: number; s: number; r: number }[] = []
+    const rand = mulberry32(20251204)
+    const step = 1.0
+    for (let gx = -half + 2; gx <= half - 2; gx += step) {
+      for (let gz = -half + 2; gz <= half - 2; gz += step) {
+        const x = gx + (rand() - 0.5) * step * 0.9
+        const z = gz + (rand() - 0.5) * step * 0.9
+        if (Math.abs(x) > half - 1.6 || Math.abs(z) > half - 1.6) continue
+        const q = riverQuery(x, z)
+        if (q.shore < 2.4) continue
+        // 山脚林带：mountainWeight 0.10–0.55 覆盖「坡刚起势 → 山腰」这一段
+        // （实测垂直分布：这一段的地面高度从 0.4 一路到 18，太窄的窗口几乎选不到点）
+        const mw = mountainWeight(x, z, q.d)
+        if (mw < 0.10 || mw > 0.55) continue
+        const slope = sampleSlope(x, z)
+        if (slope > 0.72) continue
+        const y = sampleHeight(x, z)
+        if (y < 0.4 || y > 18) continue
+        // 随机疏密：留出几处缺口，避免变成一圈整齐的绿墙
+        if (rand() < 0.18) continue
+        items.push({ x, y, z, s: 0.55 + rand() * 0.45, r: rand() * Math.PI * 2 })
+      }
+    }
+
+    const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, items.length))
+    mesh.count = items.length
+    const dummy = new THREE.Object3D()
+    items.forEach((it, i) => {
+      dummy.position.set(it.x, it.y - 0.15, it.z)
+      dummy.rotation.set(0, it.r, 0)
+      dummy.scale.setScalar(it.s)
+      dummy.updateMatrix()
+      mesh.setMatrixAt(i, dummy.matrix)
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.castShadow = false
+    mesh.receiveShadow = true
+    return { mesh, count: items.length }
+  }, [density])
+
   return (
     <group>
       <primitive object={trunks} />
       <primitive object={canopies} />
+      <primitive object={treeline.mesh} />
       <ContactShadows spots={spots} />
     </group>
   )
