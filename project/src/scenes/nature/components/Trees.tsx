@@ -19,7 +19,7 @@ interface TreesProps {
   windSpeed: number
 }
 
-const BASE_COUNT = 78
+const BASE_COUNT = 104
 
 /**
  * 树（instruction/03 §2 的分布规则 + §3 风动）。
@@ -47,11 +47,11 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     // 树冠（P1）：不再是「一个锥体」，而是叶卡团簇——每张卡片带一个团簇球法线
     // （aBall），整团按一个球被太阳照亮；见 docs/REFS_PAINTED_VALLEY.md 3.1。
     const canopyGeometry = buildCrownGeometry({
-      crown: 1.55,
-      rise: 2.9,
-      clumps: 6,
-      cards: 34,
-      spray: 0.78,
+      crown: 2.05,
+      rise: 3.5,
+      clumps: 7,
+      cards: 40,
+      spray: 0.92,
       seed: 20240521,
     })
     // 高饱和四段色阶 + 逆光透射 + 风，全部在材质里完成（不再走 StandardMaterial）
@@ -81,7 +81,8 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     //   3. slope  山坡点缀：中高坡的稀疏针叶（小尺寸、低密度）
     //   4. riparian 河岸林：贴河的两岸
     type Zone = 'foot' | 'rim' | 'slope' | 'riparian'
-    const ZONE_ORDER: readonly Zone[] = ['foot', 'foot', 'foot', 'rim', 'rim', 'slope', 'slope', 'riparian']
+    // 平原边缘最容易显得空，所以 rim 占三成
+    const ZONE_ORDER: readonly Zone[] = ['foot', 'foot', 'foot', 'rim', 'rim', 'rim', 'slope', 'slope', 'riparian']
 
     const pickCenter = (zone: Zone): { cx: number; cz: number } | null => {
       for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -104,7 +105,9 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
         }
         if (zone === 'rim') {
           // 草场边缘：平原侧靠近切片边界的一圈（避免贴到切面，留 2 单位）
-          if (rimDist > 6 || rimDist < 1.8) continue
+          // 平原边缘：从切片边界内 1.2 到 9 单位的一整圈都算（原来只 1.8–6，
+          // 于是最外沿留出一条光秃秃的带状区域）
+          if (rimDist > 9 || rimDist < 1.2) continue
           if (mw > 0.14) continue
           if (slope > 0.34) continue
           return { cx, cz }
@@ -146,8 +149,11 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
         const y = sampleHeight(x, z)
         if (y < 0.2 || y > 25) continue
 
-        // 山坡上的树更小（高海拔/风大），山脚与边缘的是正常尺寸
-        const baseScale = zone === 'slope' ? 0.5 + rand() * 0.35 : 0.72 + rand() * 0.75
+        // 山坡上的树更小（高海拔/风大）；平原与边缘的整体放大一档
+        // （用户反馈：平原树木偏小）
+        let baseScale = 1.05 + rand() * 0.85
+        if (zone === 'slope') baseScale = 0.55 + rand() * 0.40
+        else if (zone === 'rim') baseScale = 1.15 + rand() * 0.75
         const s = baseScale
         dummy.position.set(x, y - 0.1, z)
         dummy.rotation.set(0, rand() * Math.PI * 2, 0)
@@ -155,7 +161,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
         dummy.updateMatrix()
         trunkMesh.setMatrixAt(written, dummy.matrix)
 
-        dummy.position.y = y + 1.55 * s
+        dummy.position.y = y + 1.85 * s
         dummy.updateMatrix()
         canopyMesh.setMatrixAt(written, dummy.matrix)
         spots.push({ x, z, y: y + 0.04, radius: 1.05 * s, strength: 0.3 })
