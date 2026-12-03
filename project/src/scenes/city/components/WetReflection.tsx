@@ -92,12 +92,20 @@ const FRAGMENT = /* glsl */ `
     vec4 projected = vUv;
     projected.xy += wobble * 0.010 * projected.w;
 
-    // 湿面柔化：4 次极小偏移采样（约 1.5 texel），只做去锐利，不做模糊
-    vec3 refl = texture2DProj(tDiffuse, projected).rgb * 0.4;
-    refl += texture2DProj(tDiffuse, projected + vec4(0.0012, 0.0, 0.0, 0.0)).rgb * 0.15;
-    refl += texture2DProj(tDiffuse, projected - vec4(0.0012, 0.0, 0.0, 0.0)).rgb * 0.15;
-    refl += texture2DProj(tDiffuse, projected + vec4(0.0, 0.0012, 0.0, 0.0)).rgb * 0.15;
-    refl += texture2DProj(tDiffuse, projected - vec4(0.0, 0.0012, 0.0, 0.0)).rgb * 0.15;
+    // ── C-B：反射模糊分级 ──
+    // 水面越"深"（水洼中心）越像镜面 → 采样偏移小、清晰；水洼边缘/湿沥青
+    // 越像被水膜糊住 → 偏移大、倒影拉长。同时按屏幕纵向拉长（湿路面倒影
+    // 都是竖着拖开的），这是「湿地面」和「镜子」的关键区别。
+    float blur = mix(0.0042, 0.0011, water);
+    // 雨越大，水面被雨点打得越碎 → 基础模糊随 uWetness 略增
+    blur *= 1.0 + 0.35 * wet;
+    vec2 stretch = vec2(blur * 0.45, blur * 1.6);
+
+    vec3 refl = texture2DProj(tDiffuse, projected).rgb * 0.36;
+    refl += texture2DProj(tDiffuse, projected + vec4(stretch, 0.0, 0.0)).rgb * 0.16;
+    refl += texture2DProj(tDiffuse, projected - vec4(stretch, 0.0, 0.0)).rgb * 0.16;
+    refl += texture2DProj(tDiffuse, projected + vec4(0.0, stretch.y, 0.0, 0.0)).rgb * 0.16;
+    refl += texture2DProj(tDiffuse, projected - vec4(0.0, stretch.y, 0.0, 0.0)).rgb * 0.16;
 
     // 菲涅尔：掠射角（视线几乎平行地面）反射最强，俯视时最弱——
     // 这是「湿沥青」与「一面镜子」的区别所在。
