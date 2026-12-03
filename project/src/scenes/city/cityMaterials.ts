@@ -356,12 +356,8 @@ float edgeZ = smoothstep(0.26, 0.10, abs(lp.y - (uPlan.x - 0.5)));
 float curb = max(edgeX, edgeZ) * step(uPlan.x - 1.6, max(lp.x, lp.y));
 totalEmissiveRadiance += vec3(0.30, 0.82, 1.0) * curb * (0.55 + uNeon * 0.55);
 
-// 车道线：中心虚线（+z 直路按 x 判、+x 直路按 y 判）
-float dashA = step(0.52, fract(lp.y * 0.42));
-float dashB = step(0.52, fract(lp.x * 0.42));
-float laneA = smoothstep(0.10, 0.04, abs(lp.x - uPlan.y)) * dashA * step(uPlan.z, lp.x);
-float laneB = smoothstep(0.10, 0.04, abs(lp.y - uPlan.y)) * dashB * step(uPlan.z, lp.y);
-totalEmissiveRadiance += vec3(0.72, 0.80, 0.86) * max(laneA, laneB) * 0.32;
+// 中心虚线已按用户要求去掉（m11227：把虚线去了）。
+// 保留变量占位说明：路面现在只有灯池 + LED 路缘两条自发光。
 `
 
 const ROAD_VERTEX_PATCH = /* glsl */ `
@@ -422,7 +418,7 @@ export function createWetRoadMaterial(options: {
   // 把 uniform 暴露给外部（CityGreybox 每帧写 uTime、滑条写 uWetness）。
   // 少了这一行，外部读不到 uniforms.uTime，涟漪的相位永远停在 0 —— 就是「涟漪不会动」。
   material.userData.uniforms = uniforms
-  material.customProgramCacheKey = () => 'view-city-wetroad-v8'
+  material.customProgramCacheKey = () => 'view-city-wetroad-v9'
   return material
 }
 
