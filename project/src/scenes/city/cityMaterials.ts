@@ -1,4 +1,13 @@
 import * as THREE from 'three'
+import { CITY_HALF, ROAD_CENTER, ROAD_INNER, createLampPositions } from './roadPlan'
+
+/** 路网常量与灯位：地面 shader 解析光照用（模块级算一次） */
+const PLAN = {
+  cityHalf: CITY_HALF,
+  roadCenter: ROAD_CENTER,
+  roadInner: ROAD_INNER,
+  lamps: createLampPositions(),
+}
 
 /**
  * 城市材质层：把灰盒的纯色面升级成「玻璃幕墙 + 窗格灯光 + 湿地面」。
@@ -218,6 +227,11 @@ uniform float uWetness;
 uniform float uNeon;
 uniform float uSurface;
 uniform float uTime;
+// C5：解析光照所需的路网常量与灯位（x=CITY_HALF, y=ROAD_CENTER, z=ROAD_INNER）
+uniform vec4 uPlan;
+uniform vec2 uLamp0;
+uniform vec2 uLamp1;
+uniform vec2 uLamp2;
 
 float roadHash(vec2 p) {
   return fract(sin(dot(p, vec2(269.5, 183.3))) * 43758.5453);
@@ -303,6 +317,31 @@ rip += ripple.yz * 2.4;
 normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.45 * pudNormal);
 `
 
+const ROAD_FRAGMENT_LIGHT = /* glsl */ `
+// ── C5：解析灯池 + LED 路缘 + 车道线 ──
+// 全部在 shader 里按世界坐标算，零额外 draw call、零额外材质。
+vec2 lp = vRoadLocal;
+float pool = exp(-dot(lp - uLamp0, lp - uLamp0) * 0.083)
+  + exp(-dot(lp - uLamp1, lp - uLamp1) * 0.083)
+  + exp(-dot(lp - uLamp2, lp - uLamp2) * 0.083);
+pool *= 0.5 * (0.6 + uNeon * 0.4);
+// 灯池用 emissive 假装「地面被照亮」：干路上更像沥青被灯打亮
+totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * pool;
+
+// LED 路缘：贴着两条外缘的细亮线
+float edgeX = smoothstep(0.26, 0.10, abs(lp.x - (uPlan.x - 0.5)));
+float edgeZ = smoothstep(0.26, 0.10, abs(lp.y - (uPlan.x - 0.5)));
+float curb = max(edgeX, edgeZ) * step(uPlan.x - 1.6, max(lp.x, lp.y));
+totalEmissiveRadiance += vec3(0.30, 0.82, 1.0) * curb * (0.55 + uNeon * 0.55);
+
+// 车道线：中心虚线（+z 直路按 x 判、+x 直路按 y 判）
+float dashA = step(0.52, fract(lp.y * 0.42));
+float dashB = step(0.52, fract(lp.x * 0.42));
+float laneA = smoothstep(0.10, 0.04, abs(lp.x - uPlan.y)) * dashA * step(uPlan.z, lp.x);
+float laneB = smoothstep(0.10, 0.04, abs(lp.y - uPlan.y)) * dashB * step(uPlan.z, lp.y);
+totalEmissiveRadiance += vec3(0.72, 0.80, 0.86) * max(laneA, laneB) * 0.32;
+`
+
 const ROAD_VERTEX_PATCH = /* glsl */ `
 varying vec3 vRoadWorld;
 varying vec2 vRoadLocal;
@@ -332,12 +371,20 @@ export function createWetRoadMaterial(options: {
     uNeon: { value: options.neon },
     uSurface: { value: isWalk ? 1 : 0 },
     uTime: { value: 0 },
+    uPlan: { value: new THREE.Vector4(PLAN.cityHalf, PLAN.roadCenter, PLAN.roadInner, 0) },
+    uLamp0: { value: new THREE.Vector2(PLAN.lamps[0].x, PLAN.lamps[0].z) },
+    uLamp1: { value: new THREE.Vector2(PLAN.lamps[1].x, PLAN.lamps[1].z) },
+    uLamp2: { value: new THREE.Vector2(PLAN.lamps[2].x, PLAN.lamps[2].z) },
   }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWetness = uniforms.uWetness
     shader.uniforms.uNeon = uniforms.uNeon
     shader.uniforms.uSurface = uniforms.uSurface
     shader.uniforms.uTime = uniforms.uTime
+    shader.uniforms.uPlan = uniforms.uPlan
+    shader.uniforms.uLamp0 = uniforms.uLamp0
+    shader.uniforms.uLamp1 = uniforms.uLamp1
+    shader.uniforms.uLamp2 = uniforms.uLamp2
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${ROAD_VERTEX_PATCH}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${ROAD_VERTEX_MAIN}`)
@@ -346,13 +393,14 @@ export function createWetRoadMaterial(options: {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${ROAD_FRAGMENT_MAIN}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${ROAD_FRAGMENT_METAL}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${ROAD_FRAGMENT_NORMAL}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ROAD_FRAGMENT_LIGHT}`)
   }
   // 改动下面的片元补丁时必须 bump 这个 key：three 会按 key 复用已编译的程序，
   // key 不变时页面不刷新就会继续跑旧着色器（积水删了但画面还有水洼就是这个原因）。
   // 把 uniform 暴露给外部（CityGreybox 每帧写 uTime、滑条写 uWetness）。
   // 少了这一行，外部读不到 uniforms.uTime，涟漪的相位永远停在 0 —— 就是「涟漪不会动」。
   material.userData.uniforms = uniforms
-  material.customProgramCacheKey = () => 'view-city-wetroad-v7'
+  material.customProgramCacheKey = () => 'view-city-wetroad-v8'
   return material
 }
 
