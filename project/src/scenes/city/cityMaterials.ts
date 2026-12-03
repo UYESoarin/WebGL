@@ -60,7 +60,7 @@ if (facadeN.y > 0.5) {
 // 尺度基准：单行道宽 9 单位 = 16 m → 1 单位 ≈ 1.78 m（用户 m10472 指定以路宽为参考尺度）。
 // uStyle 0 = 塔（窄窗 1.5 m × 层高 3.6 m = 0.84 × 2.02 单位）
 //        1 = 办公（2.4 × 3.2 m = 1.35 × 1.80）、2 = 商业（4.2 × 2.9 m = 2.36 × 1.63）
-vec2 facadeCell = uStyle < 0.5 ? vec2(0.84, 2.02) : uStyle < 1.5 ? vec2(1.35, 1.80) : vec2(2.36, 1.63);
+vec2 facadeCell = uStyle < 0.5 ? vec2(1.02, 1.72) : uStyle < 1.5 ? vec2(1.40, 1.68) : vec2(2.36, 1.63);
 float facadeWallW = facadeN.x > facadeN.z ? uSizeXZ.y : uSizeXZ.x;
 float facadeCols = max(1.0, floor((facadeWallW - 0.56) / facadeCell.x));
 float facadeMargin = (facadeWallW - facadeCols * facadeCell.x) * 0.5;

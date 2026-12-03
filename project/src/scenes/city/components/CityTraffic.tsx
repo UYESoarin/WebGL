@@ -37,9 +37,9 @@ const L3 = ARC_CZ - PATH_Z_END
 const PATH_LEN = L1 + L2 + L3
 
 /** 车宽 = 单行道宽 × 2/3；车长/车高按同一比例放大 */
-const CAR_WIDTH = 7.2
-const CAR_LENGTH = 14.4
-const CAR_HEIGHT = 4.0
+const CAR_WIDTH = 6.2
+const CAR_LENGTH = 12.4
+const CAR_HEIGHT = 3.4
 const CAR_BASE_Y = 0.62
 
 /** 基准时速（展台单位/秒），实际速度 = BASE_SPEED × 面板倍率 */
@@ -124,7 +124,7 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
         side: THREE.DoubleSide,
         toneMapped: false,
       }),
-      headCone: new THREE.ConeGeometry(1.5, 7.2, 14, 1, true),
+      headCone: new THREE.ConeGeometry(1.3, 6.2, 14, 1, true),
     }
   }, [])
 
@@ -204,7 +204,7 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
           <mesh
             geometry={resources.headCone}
             material={resources.headConeMat}
-            position={[-halfLength - 3.6, -0.7, 0]}
+            position={[-halfLength - 3.1, -0.6, 0]}
             rotation={[0, 0, -Math.PI / 2]}
           />
         </group>
