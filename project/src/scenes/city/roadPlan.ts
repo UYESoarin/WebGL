@@ -327,9 +327,21 @@ export function buildBuildingTiers(spec: CityBuildingSpec): TierMesh[] {
     } else {
       // 关键：BoxGeometry 以原点为中心，必须平移到该段的平面中心，
       // 否则所有楼段都会叠在场景中心（v9 渲染成「一摞盒子」的真因）。
+      // 盒子顶点本身以原点为中心；这里**不再**把顶点平移到楼位，
+      // 而是让网格 position 承担平面位置（centerX/centerZ）。
+      // 立面着色器按「以自身中心为原点」算 facadeU = pos.x + W/2，
+      // 顶点一旦带上绝对坐标，整面墙就会判在窗格外 -> 一面窗都不画（塔/办公发空）。
       const geometry = new THREE.BoxGeometry(width, height, depth)
-      geometry.translate((xMin + xMax) / 2, 0, (zMin + zMax) / 2)
-      out.push({ geometry, y: previousTop + height / 2, width, depth, height, baseY: -height / 2, centerX: 0, centerZ: 0 })
+      out.push({
+        geometry,
+        y: previousTop + height / 2,
+        width,
+        depth,
+        height,
+        baseY: -height / 2,
+        centerX: (xMin + xMax) / 2,
+        centerZ: (zMin + zMax) / 2,
+      })
     }
     previousTop = tier.top
     const nextInset = spec.tiers[i + 1]?.inset ?? 0
