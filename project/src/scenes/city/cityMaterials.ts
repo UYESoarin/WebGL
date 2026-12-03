@@ -60,7 +60,7 @@ if (facadeN.y > 0.5) {
 // 尺度基准：单行道宽 9 单位 = 16 m → 1 单位 ≈ 1.78 m（用户 m10472 指定以路宽为参考尺度）。
 // uStyle 0 = 塔（窄窗 1.5 m × 层高 3.6 m = 0.84 × 2.02 单位）
 //        1 = 办公（2.4 × 3.2 m = 1.35 × 1.80）、2 = 商业（4.2 × 2.9 m = 2.36 × 1.63）
-vec2 facadeCell = uStyle < 0.5 ? vec2(2.55, 4.30) : uStyle < 1.5 ? vec2(3.50, 4.20) : vec2(5.90, 4.10);
+vec2 facadeCell = uStyle < 0.5 ? vec2(3.20, 5.10) : uStyle < 1.5 ? vec2(4.40, 5.00) : vec2(6.60, 4.60);
 float facadeWallW = facadeN.x > facadeN.z ? uSizeXZ.y : uSizeXZ.x;
 float facadeCols = max(1.0, floor((facadeWallW - 0.56) / facadeCell.x));
 float facadeMargin = (facadeWallW - facadeCols * facadeCell.x) * 0.5;
@@ -95,12 +95,16 @@ float facadeT = min(facadeT3.x, min(facadeT3.y, facadeT3.z));
 vec3 facadeHit = facadeO + facadeDir * facadeT;
 float facadeFade = 1.0 - 0.5 * facadeHit.z / 1.9;
 vec3 facadeRoom = vec3(0.72) * facadeFade;
-if (facadeT3.z <= facadeT + 1e-4) {
+// 室内家具/挂画只在「窗格还认得出」时画；远了就退回纯色房间，
+// 否则小格子里的细节会变成一片噪点。
+float facadeNear = 1.0 - smoothstep(0.10, 0.28, max(fwidth(facadeGrid.x), fwidth(facadeGrid.y)));
+if (facadeNear > 0.001 && facadeT3.z <= facadeT + 1e-4) {
   vec2 facadeQ = facadeHit.xy / facadeRs;
   float furn = smoothstep(0.38, 0.34, facadeQ.y) * step(0.3, facadeHash(facadeKey + 5.0));
   float pic = step(abs(facadeQ.x - 0.3 - 0.4 * facadeHash(facadeKey + 6.0)), 0.13)
     * step(abs(facadeQ.y - 0.62), 0.14) * step(0.55, facadeHash(facadeKey + 8.0));
-  facadeRoom = vec3(0.62 - 0.42 * furn) * facadeFade + vec3(0.25, 0.55, 0.9) * pic * 0.5;
+  vec3 roomDetail = vec3(0.62 - 0.42 * furn) * facadeFade + vec3(0.25, 0.55, 0.9) * pic * 0.5;
+  facadeRoom = mix(facadeRoom, roomDetail, facadeNear);
 } else if (facadeT3.y <= facadeT + 1e-4) {
   facadeRoom = (facadeDir.y > 0.0 ? vec3(0.95) : vec3(0.36)) * facadeFade;
 }
@@ -110,9 +114,8 @@ vec3 facadeWc = facadePick < 0.55 ? vec3(1.0, 0.70, 0.40)
   : facadePick < 0.85 ? vec3(0.55, 0.80, 1.0) : mix(diffuseColor.rgb, vec3(1.0), 0.25);
 float facadeBright = 0.30 + 0.85 * facadeHash(facadeKey + 7.7);
 vec3 facadeWin = mix(vec3(0.010, 0.014, 0.024) * (0.5 + facadeRoom), facadeWc * facadeBright * facadeRoom * 0.82, facadeLit);
-// 半拉百叶 + 窗框 + 掠射玻璃反光
-float facadeCut = 0.25 + 0.6 * facadeHash(facadeKey + 4.4);
-facadeWin *= mix(1.0, 0.45 + 0.3 * step(0.5, fract(facadeWf.y * 16.0)), step(0.6, facadeHash(facadeKey + 1.3)) * step(facadeCut, facadeWf.y));
+// 窗框 + 掠射玻璃反光（原先每扇窗里还有 16 道百叶细线，
+// 远看就是一片密密麻麻的格子——用户 m11032 指的就是它，已删除）
 float facadeEdge = min(min(facadeWf.x, 1.0 - facadeWf.x), min(facadeWf.y, 1.0 - facadeWf.y));
 facadeWin *= 0.2 + 0.8 * smoothstep(0.0, 0.05, facadeEdge);
 facadeWin += vec3(0.02, 0.03, 0.055) * pow(clamp(1.0 - facadeRay.z, 0.0, 1.0), 3.0);
@@ -204,7 +207,7 @@ export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandard
       .replace('#include <common>', `#include <common>\n${FACADE_FRAGMENT_PATCH}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FACADE_FRAGMENT_MAIN}`)
   }
-  material.customProgramCacheKey = () => 'view-city-facade-v12'
+  material.customProgramCacheKey = () => 'view-city-facade-v13'
   return material
 }
 
