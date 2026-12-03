@@ -22,7 +22,7 @@ import { CITY_HALF, ROAD_CENTER } from '../roadPlan'
 
 /** 靠内侧行驶的车道偏移：单行道宽 9，车占 6，再让出 1.9 的贴边余量 */
 // 车宽 6、车道 9：偏移 1.2 时车身内缘正好压在 11.3，不会压到路缘石
-const LANE_OFFSET = 0.32
+const LANE_OFFSET = 0
 const TURN_R = 4
 const ARC_R = TURN_R - LANE_OFFSET
 const ARC_CX = ROAD_CENTER - TURN_R
@@ -37,9 +37,9 @@ const L3 = ARC_CZ - PATH_Z_END
 const PATH_LEN = L1 + L2 + L3
 
 /** 车宽 = 单行道宽 × 2/3；车长/车高按同一比例放大 */
-const CAR_WIDTH = 1.12
-const CAR_LENGTH = 2.53
-const CAR_HEIGHT = 0.84
+const CAR_WIDTH = 7.2
+const CAR_LENGTH = 14.4
+const CAR_HEIGHT = 4.0
 const CAR_BASE_Y = 0.62
 
 /** 基准时速（展台单位/秒），实际速度 = BASE_SPEED × 面板倍率 */
@@ -124,7 +124,7 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
         side: THREE.DoubleSide,
         toneMapped: false,
       }),
-      headCone: new THREE.ConeGeometry(0.42, 2.6, 14, 1, true),
+      headCone: new THREE.ConeGeometry(1.5, 7.2, 14, 1, true),
     }
   }, [])
 
@@ -193,18 +193,18 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
           <mesh position={[-halfLength - 0.03, -0.12, 0]} material={resources.headLightMat}>
             <boxGeometry args={[0.1, 0.3, halfWidth * 1.6]} />
           </mesh>
-          <mesh position={[halfLength + 0.02, -0.1, 0]} material={resources.tailLightMat}>
-            <boxGeometry args={[0.06, 0.12, halfWidth * 1.5]} />
+          <mesh position={[halfLength + 0.1, -0.5, 0]} material={resources.tailLightMat}>
+            <boxGeometry args={[0.34, 0.7, halfWidth * 1.5]} />
           </mesh>
           {/* 刹车辉光：进弯时透明度上抬（材质共享，逐帧改 opacity） */}
-          <mesh position={[halfLength + 0.05, -0.08, 0]} material={brakeGlowMat}>
-            <boxGeometry args={[0.08, 0.16, halfWidth * 1.7]} />
+          <mesh position={[halfLength + 0.26, -0.4, 0]} material={brakeGlowMat}>
+            <boxGeometry args={[0.46, 0.9, halfWidth * 1.7]} />
           </mesh>
           {/* 前照灯锥：尖端朝车头，向 -x 铺开 */}
           <mesh
             geometry={resources.headCone}
             material={resources.headConeMat}
-            position={[-halfLength - 1.3, -0.14, 0]}
+            position={[-halfLength - 3.6, -0.7, 0]}
             rotation={[0, 0, -Math.PI / 2]}
           />
         </group>
