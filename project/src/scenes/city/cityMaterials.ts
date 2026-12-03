@@ -230,6 +230,25 @@ float roadNoise(vec2 p) {
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+/**
+ * 雨点涟漪：稀疏格子里一圈圈扩散环。
+ * 返回 vec3(环带强度, 径向 x, 径向 y) —— 法线用它求扰动方向，
+ * 高光用它挑亮波峰，两处共用同一个函数，环的位置才能对上。
+ */
+vec3 roadRipple(vec2 q) {
+  vec2 rp = q * 0.30;
+  vec2 cell = floor(rp);
+  float hh = roadHash(cell);
+  if (hh < 0.40) return vec3(0.0);
+  vec2 ctr = cell + 0.5 + (vec2(roadHash(cell + 13.3), roadHash(cell + 7.7)) - 0.5) * 0.75;
+  vec2 dv = rp - ctr;
+  float dd = length(dv) + 1e-4;
+  float phase = fract(uTime * (0.70 + 0.80 * hh) + hh);
+  // 波速 24/单位、衰减 exp(-3.6d)：一格里能看清 2–3 圈往外推
+  float ring = sin(dd * 24.0 - phase * 6.2831) * exp(-dd * 3.6);
+  return vec3(ring, dv / dd * ring);
+}
+
 /** 积水遮罩：三层不同频率的噪声叠加，湿滑程度越高覆盖越广。0 = 干路面，1 = 积水。 */
 float roadPuddle(vec2 q, float wet) {
   // 两级结构：低频决定「哪一片是湿的」，中频把这片切成几块碎水面。
@@ -262,29 +281,23 @@ metalnessFactor = mix(metalnessFactor, 0.14, pudMetal);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.030, 0.042, 0.062), pudMetal * 0.9);
 // 极轻的霓虹染色（去掉逐像素花色，避免「脏」）
 diffuseColor.rgb += vec3(0.05, 0.11, 0.16) * pudMetal * 0.35 * uNeon;
+// 涟漪波峰挑亮：环带正相位处提一点冷白，让「一圈圈往外推」看得见
+// （夜景环境光弱，只靠法线扰动高光太不明显）
+float rippleCrest = max(roadRipple(vRoadLocal).x, 0.0);
+diffuseColor.rgb += vec3(0.42, 0.58, 0.70) * rippleCrest * 0.22 * pudMetal * (0.5 + uNeon * 0.5);
 `
 
 const ROAD_FRAGMENT_NORMAL = /* glsl */ `
 float pudNormal = roadPuddle(vRoadLocal, uWetness);
-// 雨点涟漪：稀疏格子里一圈圈扩散环，**只扰动水洼内的法线**。
-// 法线一动，路灯/霓虹的高光就跟着晃，这才是「看得到涟漪」的关键；
-// 上一版只扰动倒影采样几个 texel，肉眼几乎看不出。
+// 底噪（极低频）：让水面不是绝对平的镜子
 vec2 rip = vec2(
   roadNoise(vRoadLocal * 0.85 + 1.3),
   roadNoise(vRoadLocal * 0.95 + 7.9)
 ) - 0.5;
-vec2 rp = vRoadLocal * 0.30;
-vec2 cell = floor(rp);
-float hh = roadHash(cell);
-if (hh > 0.45) {
-  vec2 ctr = cell + 0.5 + (vec2(roadHash(cell + 13.3), roadHash(cell + 7.7)) - 0.5) * 0.75;
-  vec2 dv = rp - ctr;
-  float dd = length(dv) + 1e-4;
-  float phase = fract(uTime * (0.55 + 0.6 * hh) + hh);
-  float ring = sin(dd * 26.0 - phase * 6.2831) * exp(-dd * 4.5);
-  rip += (dv / dd) * ring * 1.1;
-}
-normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.10 * pudNormal);
+// 雨点涟漪：法线偏转幅度 0.10 -> 0.45，肉眼能看出水面在动
+vec3 ripple = roadRipple(vRoadLocal);
+rip += ripple.yz * 2.4;
+normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.45 * pudNormal);
 `
 
 const ROAD_VERTEX_PATCH = /* glsl */ `
@@ -336,7 +349,7 @@ export function createWetRoadMaterial(options: {
   // 把 uniform 暴露给外部（CityGreybox 每帧写 uTime、滑条写 uWetness）。
   // 少了这一行，外部读不到 uniforms.uTime，涟漪的相位永远停在 0 —— 就是「涟漪不会动」。
   material.userData.uniforms = uniforms
-  material.customProgramCacheKey = () => 'view-city-wetroad-v6'
+  material.customProgramCacheKey = () => 'view-city-wetroad-v7'
   return material
 }
 
