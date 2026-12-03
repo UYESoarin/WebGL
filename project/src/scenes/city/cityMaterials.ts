@@ -38,6 +38,9 @@ varying vec3 vFacadeWorld;
 uniform float uLitRatio;
 uniform float uWindowIntensity;
 uniform float uSeed;
+uniform float uStyle;
+uniform vec2 uSizeXZ;
+uniform float uHeight;
 
 float facadeHash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -51,55 +54,78 @@ if (facadeN.y > 0.5) {
   facadePlane = vec2(0.0);
 }
 
-// 夜景立面改用**楼层亮带**而不是逐窗格子：
-// 逐窗格子在本项目的视距下每扇窗只有几个像素，加上 Bloom 就糊成一片噪点（用户反复提的问题）。
-// 亮带是连续的，远看是「楼里有灯」，近看仍有楼层分隔与水平分段差异。
-float floorH = 4.2;
-float floorIdx = floor(vFacadePos.y / floorH);
-float fy = fract(vFacadePos.y / floorH);
-float bandWin = smoothstep(0.24, 0.32, fy) * (1.0 - smoothstep(0.66, 0.74, fy));
-float segIdx = floor(facadePlane.x / 6.0);
-float segRand = facadeHash(vec2(segIdx + uSeed, floorIdx * 1.7 + uSeed));
-float floorRand = facadeHash(vec2(floorIdx + uSeed * 2.3, uSeed));
-float floorLit = step(1.0 - uLitRatio * 2.2, floorRand);
-float bandLevel = floorLit * mix(0.22, 1.0, segRand);
-// 抗摩尔纹：楼层带在屏幕上一像素跨太多时淡出，避免斜视时的细密条纹
-vec2 facadeW = fwidth(vec2(facadePlane.x / 6.0, vFacadePos.y / floorH));
-float facadeDetail = 1.0 - smoothstep(0.30, 0.85, max(facadeW.x, facadeW.y));
+// === 米制窗格 + 室内映射 + 远景均值 ===
+// 配方移植自 MOTHLIGHT（docs/REFS_MOTHLIGHT.md 第 2 节），尺度换成本项目单位：1 单位 ≈ 3.75 m。
+// uStyle 0 = 塔（窄窗 1.5 m × 层高 3.6 m）、1 = 办公（2.4 × 3.2）、2 = 商业（4.2 × 2.9）
+vec2 facadeCell = uStyle < 0.5 ? vec2(0.40, 0.96) : uStyle < 1.5 ? vec2(0.64, 0.85) : vec2(1.12, 0.78);
+float facadeWallW = facadeN.x > facadeN.z ? uSizeXZ.y : uSizeXZ.x;
+float facadeCols = max(1.0, floor((facadeWallW - 0.27) / facadeCell.x));
+float facadeMargin = (facadeWallW - facadeCols * facadeCell.x) * 0.5;
+// 局部坐标是「以盒子中心为原点」，先平移成 0..W（MOTHLIGHT 的 vFace.x 也是这个约定）
+float facadeU = facadePlane.x + facadeWallW * 0.5;
+vec2 facadeGrid = vec2((facadeU - facadeMargin) / facadeCell.x, vFacadePos.y / facadeCell.y);
+vec2 facadeId = floor(facadeGrid);
+vec2 facadeF = fract(facadeGrid);
+// 底层 4.2 m 留给店面，顶部 1.2 m 女儿墙
+float facadeInb = step(1.12, vFacadePos.y) * step(vFacadePos.y, uHeight - 0.32)
+  * step(facadeMargin, facadeU) * step(facadeU, facadeWallW - facadeMargin);
+vec2 facadePad = uStyle < 1.5 ? vec2(0.14, 0.20) : vec2(0.04, 0.24);
+vec2 facadeWf = (facadeF - facadePad) / (1.0 - 2.0 * facadePad);
+vec2 facadeKey = facadeId + vec2(uSeed * 71.3, uSeed * 13.7);
+// 亮灯：逐窗 + 6% 整层成组 + 10% 楼层全暗（MOTHLIGHT 的 lit 公式）
+float facadeFloorR = facadeHash(vec2(facadeId.y * 1.7 + uSeed * 91.0, uSeed));
+float facadeLit = max(step(1.0 - uLitRatio, facadeHash(facadeKey)), step(0.94, facadeFloorR)) * step(0.1, facadeFloorR);
+
+// 室内映射：视线与窗后 0.9 单位（≈3.4 m）深的盒子求交，命中哪面画什么
+vec3 facadeVd = normalize(vFacadeWorld - cameraPosition);
+vec3 facadeNrmV = normalize(vFacadeNormalW);
+vec3 facadeRay = vec3(abs(facadeNrmV.x) > 0.5 ? facadeVd.z : facadeVd.x, facadeVd.y, max(-dot(facadeVd, facadeNrmV), 0.03));
+vec2 facadeRs = facadeCell * (1.0 - 2.0 * facadePad);
+vec3 facadeO = vec3(facadeWf * facadeRs, 0.0);
+vec3 facadeDir = vec3(abs(facadeRay.x) < 1e-4 ? 1e-4 : facadeRay.x, abs(facadeRay.y) < 1e-4 ? 1e-4 : facadeRay.y, facadeRay.z);
+vec3 facadeT3 = (vec3(facadeDir.x > 0.0 ? facadeRs.x : 0.0, facadeDir.y > 0.0 ? facadeRs.y : 0.0, 0.9) - facadeO) / facadeDir;
+float facadeT = min(facadeT3.x, min(facadeT3.y, facadeT3.z));
+vec3 facadeHit = facadeO + facadeDir * facadeT;
+float facadeFade = 1.0 - 0.5 * facadeHit.z / 0.9;
+vec3 facadeRoom = vec3(0.72) * facadeFade;
+if (facadeT3.z <= facadeT + 1e-4) {
+  vec2 facadeQ = facadeHit.xy / facadeRs;
+  float furn = smoothstep(0.38, 0.34, facadeQ.y) * step(0.3, facadeHash(facadeKey + 5.0));
+  float pic = step(abs(facadeQ.x - 0.3 - 0.4 * facadeHash(facadeKey + 6.0)), 0.13)
+    * step(abs(facadeQ.y - 0.62), 0.14) * step(0.55, facadeHash(facadeKey + 8.0));
+  facadeRoom = vec3(0.62 - 0.42 * furn) * facadeFade + vec3(0.25, 0.55, 0.9) * pic * 0.5;
+} else if (facadeT3.y <= facadeT + 1e-4) {
+  facadeRoom = (facadeDir.y > 0.0 ? vec3(0.95) : vec3(0.36)) * facadeFade;
+}
+// 窗色与亮度：55% 暖 / 30% 冷 / 15% 楼体色
+float facadePick = facadeHash(facadeKey + 3.1);
+vec3 facadeWc = facadePick < 0.55 ? vec3(1.0, 0.70, 0.40)
+  : facadePick < 0.85 ? vec3(0.55, 0.80, 1.0) : mix(diffuseColor.rgb, vec3(1.0), 0.25);
+float facadeBright = 0.30 + 0.85 * facadeHash(facadeKey + 7.7);
+vec3 facadeWin = mix(vec3(0.010, 0.014, 0.024) * (0.5 + facadeRoom), facadeWc * facadeBright * facadeRoom * 0.82, facadeLit);
+// 半拉百叶 + 窗框 + 掠射玻璃反光
+float facadeCut = 0.25 + 0.6 * facadeHash(facadeKey + 4.4);
+facadeWin *= mix(1.0, 0.45 + 0.3 * step(0.5, fract(facadeWf.y * 16.0)), step(0.6, facadeHash(facadeKey + 1.3)) * step(facadeCut, facadeWf.y));
+float facadeEdge = min(min(facadeWf.x, 1.0 - facadeWf.x), min(facadeWf.y, 1.0 - facadeWf.y));
+facadeWin *= 0.2 + 0.8 * smoothstep(0.0, 0.05, facadeEdge);
+facadeWin += vec3(0.02, 0.03, 0.055) * pow(clamp(1.0 - facadeRay.z, 0.0, 1.0), 3.0);
+float facadeInside = step(0.0, facadeWf.x) * step(facadeWf.x, 1.0) * step(0.0, facadeWf.y) * step(facadeWf.y, 1.0);
 float facadeFace = step(0.5, 1.0 - facadeN.y);
-vec3 facadeWarm = vec3(1.00, 0.74, 0.44);
-vec3 facadeCool = vec3(0.56, 0.82, 1.00);
-vec3 facadeLight = mix(facadeCool, facadeWarm, segRand);
-
-// C1 interior mapping（内景视差）：
-// 亮带不是一块平贴的荧光片，而是「窗洞后面的房间」。做法是用视线方向的切向分量
-// 去平移房间内的采样坐标——绕着楼走动时，亮带里的明暗分块会跟着滑，读作纵深；
-// 再用楼层内的竖直渐变（天花暗、桌面亮）和百叶条纹把房间「填」起来。
-vec3 facadeNrmW = normalize(vFacadeNormalW);
-vec3 facadeView = normalize(cameraPosition - vFacadeWorld);
-vec3 facadeUp = abs(facadeNrmW.y) > 0.95 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
-vec3 facadeTang = normalize(cross(facadeUp, facadeNrmW));
-vec3 facadeBit = cross(facadeNrmW, facadeTang);
-float facadeFacing = max(0.28, dot(facadeView, -facadeNrmW));
-vec2 facadePar = vec2(dot(facadeView, facadeTang), dot(facadeView, facadeBit)) / facadeFacing;
-float roomShift = facadePar.x * 2.4 + facadePar.y * 0.9;
-
-// 房间内的横向分块（窗列宽 5.4，比 6.0 的幕墙分段略窄，形成「窗洞」而不是整片墙）
-float roomStrip = fract((facadePlane.x + roomShift) / 5.4);
-float roomMask = smoothstep(0.05, 0.26, roomStrip) * (1.0 - smoothstep(0.66, 0.90, roomStrip));
-// 竖直：靠天花更暗、中间（桌面高度）最亮
-float roomVertical = mix(0.55, 1.05, smoothstep(0.24, 0.62, fy));
-// 百叶：细横条纹，随房间随机相位
-float roomBlinds = 1.0 - 0.28 * step(0.55, fract(fy * 8.0 + segRand * 3.1));
-float roomInterior = roomVertical * mix(0.72, 1.0, roomMask) * roomBlinds;
-
-totalEmissiveRadiance += bandWin * bandLevel * facadeLight * uWindowIntensity * facadeDetail * facadeFace * roomInterior;
-// 内景外溢的一点点冷光（玻璃后面不是纯黑）
-diffuseColor.rgb += vec3(0.020, 0.028, 0.042) * bandWin * facadeDetail * facadeFace * uWindowIntensity;
-diffuseColor.rgb *= mix(vec3(0.82), vec3(1.0), bandWin * facadeDetail * facadeFace * 0.55);
+// 楼层线：每扇窗底部一条更亮的窄带（窗台/楼板挑出）
+float facadeLedge = 1.0 + 0.9 * smoothstep(0.08, 0.05, facadeF.y) * facadeInb;
+// 远景平均：窗格小于 ~3 px 时混到「这栋楼的平均亮度」，避免闪烁
+float facadeAa = max(fwidth(facadeGrid.x), fwidth(facadeGrid.y));
+float facadeFar = smoothstep(0.35, 0.9, facadeAa);
+vec3 facadeAvg = diffuseColor.rgb * uWindowIntensity * (0.05 + uLitRatio * 0.55);
+vec3 facadeEmis = facadeWin * facadeInside * facadeInb * facadeFace * uWindowIntensity * facadeLedge;
+facadeEmis = mix(facadeEmis, facadeAvg * facadeFace, facadeFar);
+totalEmissiveRadiance += facadeEmis;
+// 玻璃比墙暗；窗洞外仍是墙体
+diffuseColor.rgb *= mix(1.0, mix(0.55, 0.9, facadeFar), facadeInside * facadeInb);
+diffuseColor.rgb += vec3(0.018, 0.026, 0.040) * facadeFar * facadeFace;
 // 底层商业灯带：只有朝外的面、贴近台基的一段
 float shopBand = (1.0 - smoothstep(0.6, 3.4, vFacadePos.y)) * facadeFace;
-totalEmissiveRadiance += shopBand * vec3(0.45, 0.85, 1.0) * uWindowIntensity * 0.2 * facadeDetail;
+totalEmissiveRadiance += shopBand * vec3(0.45, 0.85, 1.0) * uWindowIntensity * 0.2 * (1.0 - facadeFar);
 `
 
 export interface FacadeOptions {
@@ -109,6 +135,12 @@ export interface FacadeOptions {
   seed: number
   roughness?: number
   metalness?: number
+  /** 0 = 塔（窄窗 1.5 m）、1 = 办公（2.4 m）、2 = 商业（4.2 m） */
+  style?: number
+  /** 楼体 x/z 尺寸（单位） */
+  size?: readonly [number, number]
+  /** 楼体高度（单位） */
+  height?: number
 }
 
 export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandardMaterial {
@@ -119,11 +151,17 @@ export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandard
   })
   const uniforms = {
     uLitRatio: { value: options.litRatio },
+    uStyle: { value: options.style ?? 1 },
+    uSizeXZ: { value: new THREE.Vector2(options.size?.[0] ?? 16, options.size?.[1] ?? 16) },
+    uHeight: { value: options.height ?? 60 },
     uWindowIntensity: { value: options.windowIntensity },
     uSeed: { value: options.seed },
   }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uLitRatio = uniforms.uLitRatio
+    shader.uniforms.uStyle = uniforms.uStyle
+    shader.uniforms.uSizeXZ = uniforms.uSizeXZ
+    shader.uniforms.uHeight = uniforms.uHeight
     shader.uniforms.uWindowIntensity = uniforms.uWindowIntensity
     shader.uniforms.uSeed = uniforms.uSeed
     shader.vertexShader = shader.vertexShader
@@ -133,7 +171,7 @@ export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandard
       .replace('#include <common>', `#include <common>\n${FACADE_FRAGMENT_PATCH}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FACADE_FRAGMENT_MAIN}`)
   }
-  material.customProgramCacheKey = () => 'view-city-facade-v11'
+  material.customProgramCacheKey = () => 'view-city-facade-v12'
   return material
 }
 

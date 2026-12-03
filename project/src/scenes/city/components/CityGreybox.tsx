@@ -135,9 +135,13 @@ export default function CityGreybox({
           b.id,
           createFacadeMaterial({
             color: b.color,
-            litRatio: b.id === 'commercial' ? 0.14 : b.id === 'office' ? 0.08 : 0.11,
+            litRatio: b.id === 'commercial' ? 0.34 : b.id === 'office' ? 0.30 : 0.28,
             windowIntensity: 0.92 + neon * 0.38,
             seed: 11.3 + index * 7.7,
+            // 0 = 塔（窄窗 + 高层高）、1 = 办公、2 = 商业（宽窗 + 货架店面）
+            style: b.id === 'tower' ? 0 : b.id === 'office' ? 1 : 2,
+            size: [b.xMax - b.xMin, b.zMax - b.zMin],
+            height: b.height,
           }),
         ]),
       ) as Record<CityBuildingSpec['id'], THREE.MeshStandardMaterial>,
