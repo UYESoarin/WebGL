@@ -27,10 +27,11 @@ const SPREAD = (TERRAIN_SIZE / 2) * 0.99
  */
 function createBladeGeometry(): THREE.BufferGeometry {
   const rows = 3
-  // R3.3 统一风格：叶片放大、弯曲加大——远看是一道道笔触，不是一层噪点
-  const heights = [0, 0.62, 1.28]
-  const widths = [0.20, 0.135, 0.026]
-  const bends = [0, 0.10, 0.26]
+  // 叶形：宽度收到「一眼看不出是板子」的量级（0.09 → 0.006），
+  // 高度 0.95 左右——上一版 0.20 宽 / 1.28 高在默认机位下太粗太大。
+  const heights = [0, 0.55, 0.95]
+  const widths = [0.088, 0.058, 0.008]
+  const bends = [0, 0.06, 0.16]
 
   const positions: number[] = []
   const uvs: number[] = []
@@ -118,7 +119,7 @@ void main() {
   vec2 instXZ = instanceMatrix[3].xz;
   vHash = hash12(instXZ * 3.7);
 
-  float hNorm = clamp(position.y / 1.28, 0.0, 1.0);
+  float hNorm = clamp(position.y / 0.95, 0.0, 1.0);
   float windW = smoothstep(0.0, 0.95, position.y);
   float phase = dot(instXZ, vec2(0.32, 0.24)) - uTime * uWindSpeed * 1.6;
   float sway = sin(phase) * 0.62 + sin(phase * 1.7 + 1.3) * 0.38;
@@ -161,13 +162,13 @@ void main() {
   // 光照：天光给底、太阳给侧；逆光时叶尖透出黄绿（PV 的透射感）
   vec3 V = normalize(cameraPosition - vWorld);
   float through = pow(max(dot(-V, sunDir), 0.0), 2.0) * smoothstep(0.35, 1.0, vHeight);
-  vec3 light = uSkyColor * 0.85 + uSunColor * (0.28 + 0.42 * ndl);
-  col = col * light + vec3(0.55, 0.85, 0.22) * uSunColor * through * 0.30;
+  vec3 light = uSkyColor * 0.52 + uSunColor * (0.20 + 0.30 * ndl);
+  col = col * light + vec3(0.50, 0.80, 0.18) * uSunColor * through * 0.22;
 
   // 远处融进地面色（避免「一层同样的草铺到天边」）
   float dist = distance(vWorld, cameraPosition);
   float far = smoothstep(24.0, 68.0, dist);
-  col = mix(col, vec3(0.16, 0.42, 0.13) * light, far * 0.75);
+  col = mix(col, vec3(0.10, 0.29, 0.10) * light, far * 0.78);
 
   float fog = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
   col = mix(col, uFogColor, clamp(fog, 0.0, 1.0));
