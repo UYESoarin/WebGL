@@ -60,7 +60,7 @@ if (facadeN.y > 0.5) {
 // 尺度基准：单行道宽 9 单位 = 16 m → 1 单位 ≈ 1.78 m（用户 m10472 指定以路宽为参考尺度）。
 // uStyle 0 = 塔（窄窗 1.5 m × 层高 3.6 m = 0.84 × 2.02 单位）
 //        1 = 办公（2.4 × 3.2 m = 1.35 × 1.80）、2 = 商业（4.2 × 2.9 m = 2.36 × 1.63）
-vec2 facadeCell = uStyle < 0.5 ? vec2(2.04, 3.44) : uStyle < 1.5 ? vec2(2.80, 3.36) : vec2(4.72, 3.26);
+vec2 facadeCell = uStyle < 0.5 ? vec2(2.55, 4.30) : uStyle < 1.5 ? vec2(3.50, 4.20) : vec2(5.90, 4.10);
 float facadeWallW = facadeN.x > facadeN.z ? uSizeXZ.y : uSizeXZ.x;
 float facadeCols = max(1.0, floor((facadeWallW - 0.56) / facadeCell.x));
 float facadeMargin = (facadeWallW - facadeCols * facadeCell.x) * 0.5;
@@ -72,8 +72,9 @@ float facadeLocalY = vFacadePos.y - uTierBase;
 vec2 facadeGrid = vec2((facadeU - facadeMargin) / facadeCell.x, facadeLocalY / facadeCell.y);
 vec2 facadeId = floor(facadeGrid);
 vec2 facadeF = fract(facadeGrid);
-// 底层 4.2 m 留给店面（2.36 单位），顶部 1.2 m 女儿墙（0.67 单位）
-float facadeInb = step(2.36, facadeLocalY) * step(facadeLocalY, uHeight - 0.67)
+// 底层留给店铺：店面区高度 = 1.35 层（约一层半），其上是标准层；顶部 0.67 留女儿墙
+float facadeShopH = facadeCell.y * 1.35;
+float facadeInb = step(facadeShopH, facadeLocalY) * step(facadeLocalY, uHeight - 0.67)
   * step(facadeMargin, facadeU) * step(facadeU, facadeWallW - facadeMargin);
 vec2 facadePad = uStyle < 1.5 ? vec2(0.14, 0.20) : vec2(0.04, 0.24);
 vec2 facadeWf = (facadeF - facadePad) / (1.0 - 2.0 * facadePad);
@@ -129,9 +130,36 @@ totalEmissiveRadiance += facadeEmis;
 // 玻璃比墙暗；窗洞外仍是墙体
 diffuseColor.rgb *= mix(1.0, mix(0.55, 0.9, facadeFar), facadeInside * facadeInb);
 diffuseColor.rgb += vec3(0.018, 0.026, 0.040) * facadeFar * facadeFace;
-// 底层商业灯带：只有朝外的面、贴近台基的一段
-float shopBand = (1.0 - smoothstep(0.6, 3.4, vFacadePos.y)) * facadeFace;
-totalEmissiveRadiance += shopBand * vec3(0.45, 0.85, 1.0) * uWindowIntensity * 0.2 * (1.0 - facadeFar);
+// ── 底层店铺带（C-A）：橱窗 + 门洞 + 货架 + 招牌霓虹 + 雨棚阴影 ──
+// 配方对齐 MOTHLIGHT 的底层三态档口：玻璃橱窗亮、卷帘门暗、门洞最暗，
+// 上方一条招牌霓虹带，雨棚的阴影压在窗顶。
+float shopT = 1.0 - smoothstep(facadeShopH - 0.45, facadeShopH, facadeLocalY);
+float shopIn = shopT * facadeFace * step(facadeMargin, facadeU) * step(facadeU, facadeWallW - facadeMargin);
+if (shopIn > 0.001) {
+  // 店面单元宽 ≈ 3.2 单位（约 5.7 m，两开间），逐单元随机
+  float ux = (facadeU - facadeMargin) / 3.2;
+  float unitId = floor(ux);
+  float uf = fract(ux);
+  float unitRand = facadeHash(vec2(unitId * 1.31 + uSeed * 17.0, uSeed * 3.7));
+  // 24% 是门洞（暗），其余是橱窗/卷帘
+  float door = step(0.76, unitRand) * step(abs(uf - 0.5), 0.16);
+  float shutter = step(0.62, unitRand) * (1.0 - door);
+  // 橱窗：暖光 + 两层货架线
+  float shelfY = fract((facadeLocalY - 0.25) * 1.6);
+  float shelf = 0.55 + 0.45 * smoothstep(0.06, 0.015, abs(shelfY - 0.42));
+  vec3 shopLight = mix(vec3(1.0, 0.60, 0.30), vec3(0.92, 0.88, 1.0), step(0.5, unitRand));
+  shopLight *= 0.55 + 0.45 * unitRand;
+  // 招牌：店面带顶部 0.9 高的一条霓虹，75% 的店铺亮着
+  float signBand = smoothstep(0.72, 0.92, facadeLocalY / facadeShopH) * (1.0 - smoothstep(0.92, 1.0, facadeLocalY / facadeShopH));
+  vec3 signCol = mix(vec3(1.0, 0.24, 0.62), vec3(0.10, 0.90, 1.0), step(0.5, unitRand));
+  float signOn = step(0.25, facadeHash(vec2(unitId * 3.1 + uSeed, 7.7)));
+  // 雨棚阴影：店面带顶端往下压一条暗带（几何雨棚由 StreetAwnings 渲染）
+  float awningShade = 1.0 - 0.40 * (1.0 - smoothstep(0.0, 0.55, abs(facadeLocalY - facadeShopH * 0.88)));
+  vec3 shopCol = mix(shopLight * shelf, vec3(0.030, 0.032, 0.038), max(door, shutter));
+  shopCol = shopCol * 0.60 + signCol * signOn * signBand * 1.15;
+  totalEmissiveRadiance += shopCol * shopIn * awningShade * uWindowIntensity * 0.9 * (1.0 - facadeFar);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.048, 0.056), shopIn * 0.55);
+}
 `
 
 export interface FacadeOptions {

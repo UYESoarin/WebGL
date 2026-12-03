@@ -1,6 +1,7 @@
 import { registerReflectionExcluded } from '../reflectionExclusions'
 import { useEffect, useMemo, useRef } from 'react'
 import HoloCrosswalk from './HoloCrosswalk'
+import StreetAwnings from './StreetAwnings'
 import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
 import {
@@ -215,6 +216,9 @@ export default function CityGreybox({
           </group>
         )
       })}
+
+      {/* ── 沿街雨棚（伸出墙面的几何）── */}
+      <StreetAwnings />
 
       {/* ── 全息斑马线（放大版，见 HoloCrosswalk）── */}
       <HoloCrosswalk intensity={neon} />
