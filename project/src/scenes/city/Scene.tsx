@@ -70,6 +70,11 @@ export default function CityScene({
   const trafficSpeed = num(params.trafficSpeed, 1)
   const { hide, only } = useMemo(readDebugFlags, [])
   const show = (id: string) => (only ? only === id : !hide.has(id))
+  // 环境探针默认关闭（见下方渲染处的注释），?probe=1 才开
+  const probeEnabled = useMemo(() => {
+    if (typeof window === 'undefined') return false
+    return new URLSearchParams(window.location.search).get('probe') === '1'
+  }, [])
   void hide
   const stageHalf = stage?.halfSize ?? AUTHORED_HALF
   const k = stageHalf / AUTHORED_HALF
@@ -126,7 +131,12 @@ export default function CityScene({
             现在涟漪与倒影都在路面材质与 WetReflection 里完成，
             不再叠一层贴地的加法混合面。 */}
         {/* 一次性立方体捕获：给幕墙与湿路面提供真实环境反射 */}
-        {show('probe') && <SceneProbe enabled={quality !== 'low'} />}
+        {/* SceneProbe 默认关闭：它只在第 3 帧捕获一次立方体贴图并写进
+            scene.environment，一旦那一帧的画面异常（例如某个材质还没编译完），
+            就会把整场 PBR 材质烘成白色——而 MeshBasicMaterial 的轨道/灯带不受影响，
+            这与用户 m11348 的「模型全白、轨道正常」完全吻合。
+            需要环境反射时用 ?probe=1 打开。 */}
+        {show('probe') && probeEnabled && <SceneProbe enabled={quality !== 'low'} />}
       </group>
       {/* 雨在世界坐标里，不跟着展台缩放 */}
       {show('rain') && <CityRain amount={rainAmount} quality={quality} />}
