@@ -36,8 +36,8 @@ export const cityConfig: SceneConfig = {
   postfx: {
     bloom: { intensity: 0.42, luminanceThreshold: 1.25, luminanceSmoothing: 0.32, radius: 0.7 },
     vignette: 0.26,
-    // 电影调色：色散只在画面边缘可见，颗粒把夜景暗部揉开
-    grade: { dispersion: 0.010, grain: 0.014 },
+    // 电影调色先关闭：用户 m11307 反馈整屏发白，排查期间后处理链保持基线
+    // （实现保留在 src/engine/fx/gradeEffect.ts，确认原因后再开）。
     saturation: 0.08,
     clearColor: '#04060b',
     dof: { focusRange: 26, bokehScale: 2.4, targetY: 12 },
