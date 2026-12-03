@@ -32,16 +32,11 @@ export const cityConfig: SceneConfig = {
     cutColor: '#1a2230',
     edgeSegments: 96,
   },
-  // 效果层：雨夜霓虹需要 Bloom，但阈值抬高、强度压低，避免窗格过曝成白团
-  postfx: {
-    bloom: { intensity: 0.30, luminanceThreshold: 1.7, luminanceSmoothing: 0.32, radius: 0.7 },
-    vignette: 0.26,
-    // 电影调色先关闭：用户 m11307 反馈整屏发白，排查期间后处理链保持基线
-    // （实现保留在 src/engine/fx/gradeEffect.ts，确认原因后再开）。
-    saturation: 0.08,
-    clearColor: '#04060b',
-    dof: { focusRange: 26, bokehScale: 2.4, targetY: 12 },
-  },
+  // 后处理整条关掉（用户 m11517「把后处理关了」）：
+  // Bloom 会把任何越过阈值的亮片在屏幕上摊开，是这一轮反复「全白」的放大器。
+  // 关掉后画面由 renderer 自身的 ACES 色调映射 + 抗锯齿输出，先要「不白」，
+  // 再按需把 Bloom 以更保守的阈值（>=2.2）单独接回来。
+  postfx: undefined,
   params: [
     {
       key: 'neonIntensity',

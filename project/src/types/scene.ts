@@ -149,8 +149,8 @@ export interface SceneMeta {
   camera: SceneCameraConfig
   /** 展台规格；无底座场景（太空）可省略 */
   stage?: SceneStageConfig
-  /** 共享后处理强度 */
-  postfx: ScenePostFxConfig
+  /** 共享后处理强度；省略 = 该场景不接后处理链 */
+  postfx?: ScenePostFxConfig
   /** 场景参数 schema（HUD 参数面板据此渲染控件） */
   params: SceneParamSchema[]
   /** 动态 import 场景模块；返回 default 为场景组件 */
@@ -187,8 +187,8 @@ export interface SceneConfig {
   camera: SceneCameraConfig
   /** 展台规格：无底座场景（太空）可省略 */
   stage?: SceneStageConfig
-  /** 后处理强度：统一由 SceneViewport 应用 */
-  postfx: ScenePostFxConfig
+  /** 后处理强度：统一由 SceneViewport 应用；省略 = 该场景不接后处理链 */
+  postfx?: ScenePostFxConfig
   /** 每场景 ≥2 项（plan §7 验收）；无参数时可留空数组 */
   params: SceneParamSchema[]
 }

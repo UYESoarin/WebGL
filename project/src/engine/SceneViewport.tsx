@@ -92,6 +92,8 @@ export default function SceneViewport({
   // 二分时按需裁剪后处理配置（不破坏原 config 对象）
   const postFxConfig = useMemo(() => {
     const base = meta.postfx
+    // 场景可以整个不接后处理（config.postfx === undefined，用户 m11517）
+    if (!base) return undefined
     const tuned = base.dof
       ? {
           ...base.dof,
@@ -122,7 +124,7 @@ export default function SceneViewport({
       camera={VIEWPORT_CAMERA}
       onCreated={({ gl }) => {
         // 画布清屏色：场景没铺满的地方（太空）看到的是这个颜色
-        gl.setClearColor(new THREE.Color(meta.postfx.clearColor ?? '#05070c'), 1)
+        gl.setClearColor(new THREE.Color(meta.postfx?.clearColor ?? '#05070c'), 1)
       }}
     >
       {/* ?env=off 可关闭程序化 IBL，用于判断「材质变亮/发灰」是否来自环境反射 */}
@@ -140,7 +142,7 @@ export default function SceneViewport({
           onError={onError}
         />
       )}
-      {postFxEnabled && (
+      {postFxEnabled && postFxConfig && (
         <ScenePostFx
           config={postFxConfig}
           quality={quality}
