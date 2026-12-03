@@ -363,18 +363,24 @@ vec2 lp = vRoadLocal;
 float pool = exp(-dot(lp - uLamp0, lp - uLamp0) * 0.083)
   + exp(-dot(lp - uLamp1, lp - uLamp1) * 0.083)
   + exp(-dot(lp - uLamp2, lp - uLamp2) * 0.083);
-pool *= 0.5 * (0.6 + uNeon * 0.4);
-// 灯池用 emissive 假装「地面被照亮」：干路上更像沥青被灯打亮
-totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * pool;
+// 亮度预算：三盏灯的 exp 项在灯下各自等于 1，合起来峰值 3，
+// 再乘 (0.6+uNeon*0.4) 能到 4 以上——远超 Bloom 阈值 1.7，
+// 整块地面会泛光摊成白幕（用户 m11489「场景总是全白」）。
+// 这里既压系数又上限，保证灯下最亮处也在阈值以内。
+pool *= 0.16 * (0.6 + uNeon * 0.4);
+totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * min(pool, 0.80);
 
 // LED 路缘：贴着两条外缘的细亮线
 float edgeX = smoothstep(0.26, 0.10, abs(lp.x - (uPlan.x - 0.5)));
 float edgeZ = smoothstep(0.26, 0.10, abs(lp.y - (uPlan.x - 0.5)));
 float curb = max(edgeX, edgeZ) * step(uPlan.x - 1.6, max(lp.x, lp.y));
-totalEmissiveRadiance += vec3(0.30, 0.82, 1.0) * curb * (0.55 + uNeon * 0.55);
+totalEmissiveRadiance += vec3(0.30, 0.82, 1.0) * curb * min(0.55 + uNeon * 0.55, 0.9);
 
 // 中心虚线已按用户要求去掉（m11227：把虚线去了）。
 // 保留变量占位说明：路面现在只有灯池 + LED 路缘两条自发光。
+
+// 路面是画面里面积最大的一块，任何一项越过 Bloom 阈值都会整屏泛白。
+totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(1.0));
 `
 
 const ROAD_VERTEX_PATCH = /* glsl */ `
@@ -435,7 +441,7 @@ export function createWetRoadMaterial(options: {
   // 把 uniform 暴露给外部（CityGreybox 每帧写 uTime、滑条写 uWetness）。
   // 少了这一行，外部读不到 uniforms.uTime，涟漪的相位永远停在 0 —— 就是「涟漪不会动」。
   material.userData.uniforms = uniforms
-  material.customProgramCacheKey = () => 'view-city-wetroad-v9'
+  material.customProgramCacheKey = () => 'view-city-wetroad-v10'
   return material
 }
 
