@@ -225,8 +225,10 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
           emissive: new THREE.Color('#2a5a7a'),
           emissiveIntensity: 0.5,
         }),
-        trainWindowMat: new THREE.MeshBasicMaterial({ color: '#c8f4ff', toneMapped: false }),
-        trainHeadMat: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
+        // 车窗/车灯原本是接近纯白的 toneMapped:false 加法片，叠在轨道自发光上
+        // 很容易越过 Bloom 阈值整片糊白（用户 m11378 框出的那条白）。压暗一档。
+        trainWindowMat: new THREE.MeshBasicMaterial({ color: '#8fc3d6', toneMapped: false }),
+        trainHeadMat: new THREE.MeshBasicMaterial({ color: '#ffe6b8', toneMapped: false }),
         // 座舱罩：深色半反玻璃
         glassMat: new THREE.MeshStandardMaterial({
           color: '#0b1a26',
@@ -239,7 +241,7 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
         ringMat: new THREE.MeshBasicMaterial({
           color: '#9ff4ff',
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.45,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           toneMapped: false,
@@ -248,7 +250,7 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
         hoverMat: new THREE.MeshBasicMaterial({
           color: '#48d8ff',
           transparent: true,
-          opacity: 0.22,
+          opacity: 0.10,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           toneMapped: false,
@@ -257,7 +259,7 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
         trailMat: new THREE.MeshBasicMaterial({
           color: '#ff5a3c',
           transparent: true,
-          opacity: 0.35,
+          opacity: 0.18,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           toneMapped: false,
