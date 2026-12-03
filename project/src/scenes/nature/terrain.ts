@@ -463,13 +463,18 @@ function mountainHeight(x: number, z: number, t: number, d: number): number {
 const MOUNTAIN_CENTER = { x: -TERRAIN_SIZE * 0.5, z: -TERRAIN_SIZE * 0.5 }
 const R_FOOT = TERRAIN_SIZE * 0.70
 
-/** 河道剖面（对 |d|/halfWidth 的平滑分段）：0 = 水槽底，1 = 岸顶 */
+/**
+ * 河道剖面（对 |d|/halfWidth 的连续曲线）：1 = 槽心（最深），0 = 岸顶（不切）。
+ *
+ * 旧版是「平底（dn<0.5 全切）+ 0.5→0.92 直壁 + 1.0→2.6 缓坡」的分段函数，
+ * 在地形网格上会读出「平底—陡坎—平台」的台阶感（用户指出的问题）。
+ * 改成一条连续平滑曲线后，河岸是逐渐抬起的斜坡，没有折线拐点。
+ */
 function carveProfile(dn: number): number {
-  // 断面四段：水槽（dn<0.55）→ 浅滩 → 草甸缓坡 → 坡地。
-  // 岸线从 1.0 拉到 2.6 倍半宽，形成「宽河谷」而不是「一条沟 + 直壁」。
-  const channel = 1 - smoothstep(0.50, 0.92, dn)
-  const bank = smoothstep(1.00, 2.60, dn)
-  return lerp(channel, 0, bank)
+  // 槽心到浅滩略收（0.18 的弯曲），之后一路平滑抬到 2.4 倍半宽处归零。
+  const bed = 1 - 0.18 * smoothstep(0.0, 0.9, dn)
+  const ramp = 1 - smoothstep(0.35, 2.4, dn)
+  return bed * ramp
 }
 
 /**
@@ -521,11 +526,16 @@ function height(x: number, z: number): number {
   const dn = Math.abs(q.d) / Math.max(halfWidth, 0.6)
   const carve = carveProfile(dn)
 
+  // 岸边起伏：在「正在被切」的过渡带叠一层小尺度噪声，
+  // 让岸线不是一圈光顺等高线（那是「像脸盆」的来源），而是有细碎进退。
+  const bankNoise = (fbm(x * 0.34 + 7.1, z * 0.34 + 3.3, 2) - 0.5) * 0.28 * clamp01(carve * (1 - carve) * 4.0)
+  const baseWithDetails = base + bankNoise
+
   // 河槽底：水面 − 河槽深度；水面沿程只有极缓的下降
   const bedY = q.waterY - (WATER_LEVEL - RIVER_BED)
   // 只往下压，不往上抬（否则会把平原整体抬起来）
-  const carved = Math.min(base, bedY)
-  return lerp(base, carved, carve)
+  const carved = Math.min(baseWithDetails, bedY)
+  return lerp(baseWithDetails, carved, carve)
 }
 
 export function sampleHeight(x: number, z: number): number {
