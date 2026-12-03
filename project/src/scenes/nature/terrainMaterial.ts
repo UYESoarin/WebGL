@@ -3,7 +3,11 @@ import { NOISE_GLSL } from '../../engine/shaders/noise'
 
 export interface TerrainMaterialHandle {
   material: THREE.MeshStandardMaterial
-  uniforms: { uCloudTime: { value: number } }
+  uniforms: {
+    uCloudTime: { value: number }
+    uGroundPaint: { value: THREE.Texture | null }
+    uPaintOn: { value: number }
+  }
 }
 
 /**
@@ -20,8 +24,12 @@ export interface TerrainMaterialHandle {
  * 之所以挂在标准材质上而不是自写 ShaderMaterial：要保留 PBR 光照、阴影、雾与细节法线，
  * 重写会丢这些。
  */
-export function createTerrainMaterial(detail: THREE.Texture): TerrainMaterialHandle {
-  const uniforms = { uCloudTime: { value: 0 } }
+export function createTerrainMaterial(detail: THREE.Texture, groundPaint?: THREE.Texture): TerrainMaterialHandle {
+  const uniforms = {
+    uCloudTime: { value: 0 },
+    uGroundPaint: { value: groundPaint ?? null },
+    uPaintOn: { value: groundPaint ? 1 : 0 },
+  }
 
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -33,6 +41,8 @@ export function createTerrainMaterial(detail: THREE.Texture): TerrainMaterialHan
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uCloudTime = uniforms.uCloudTime
+    shader.uniforms.uGroundPaint = uniforms.uGroundPaint
+    shader.uniforms.uPaintOn = uniforms.uPaintOn
 
     shader.vertexShader =
       /* glsl */ `
@@ -48,6 +58,8 @@ varying vec3 vTerrainNormal;
     shader.fragmentShader =
       /* glsl */ `
 uniform float uCloudTime;
+uniform sampler2D uGroundPaint;
+uniform float uPaintOn;
 varying vec3 vTerrainWorld;
 varying vec3 vTerrainNormal;
 ${NOISE_GLSL}
@@ -87,13 +99,28 @@ ${NOISE_GLSL}
     float detailW = clamp(smoothstep(3.0, 9.0, h) * 0.5 + steep * 0.55, 0.0, 0.55);
     diffuseColor.rgb *= mix(vec3(1.0), splat * 1.45, detailW * 0.75);
 
+    // R3.3-N1：手绘笔触调子。三尺度采样同一张可平铺笔触图——
+    // 粗尺度给「这片比那片深浅」，中尺度给笔触长度，细尺度给土粒/碎草。
+    // 图里 0.5 是中性值，所以 (tone * 2.0) 才是 1.0 的乘子。
+    if (uPaintOn > 0.5) {
+      float toneBroad = texture2D(uGroundPaint, wp * 0.055).r;
+      float toneMid = texture2D(uGroundPaint, wp * 0.21 + vec2(0.37, 0.19)).r;
+      float toneFine = texture2D(uGroundPaint, wp * 0.85 + vec2(0.71, 0.44)).r;
+      float tone = toneBroad * 0.52 + toneMid * 0.31 + toneFine * 0.17;
+      float paintMul = clamp(tone * 2.0, 0.55, 1.55);
+      // 平原上轻一点（保住农田色块），山地/陡坡上重一点（打碎雪线与岩坡）
+      float paintW = mix(0.62, 1.0, clamp(smoothstep(3.0, 10.0, h) * 0.55 + steep * 0.6, 0.0, 1.0));
+      diffuseColor.rgb *= mix(1.0, paintMul, paintW);
+    }
+
     // R2-N3：云影。低频噪声缓慢漂移，乘到反照率上（不影响自发光/法线）
     float cloud = smoothstep(0.52, 0.86, view_fbm(wp * 0.016 + vec2(uCloudTime * 0.004, uCloudTime * 0.0025), 3));
     diffuseColor.rgb *= 1.0 - cloud * 0.42 * smoothstep(0.0, 4.0, h) * 0.6 - cloud * 0.42 * 0.4;
   }`,
       )
 
-    material.customProgramCacheKey = () => 'view-terrain-splat-v1'
+    // 改过补丁内容就要 bump，否则页面会继续跑旧着色器
+    material.customProgramCacheKey = () => 'view-terrain-splat-v2'
   }
 
   return { material, uniforms }

@@ -15,6 +15,7 @@ import Rocks from './components/Rocks'
 import GrassField from './components/GrassField'
 import Trees from './components/Trees'
 import { createTerrainMaterial } from './terrainMaterial'
+import { createGroundPaintTexture } from './paintCanvas'
 
 /**
  * 时间预设：天空色 / 太阳方向 / 光强 / 雾色 / 云色一起切换。
@@ -143,7 +144,12 @@ export default function NatureScene({
   useEffect(() => () => terrainDetail.dispose(), [terrainDetail])
 
   // R2-N1/N3：在标准材质上打补丁（splat 细节染色 + 云影），不重写 PBR 管线
-  const terrain = useMemo(() => createTerrainMaterial(terrainDetail), [terrainDetail])
+  // 手绘笔触地面（R3.3-N1）：一次性生成 512² 可平铺笔触图，运行时多尺度采样
+  const groundPaint = useMemo(() => createGroundPaintTexture({ size: 512, seed: 20251203 }), [])
+  const terrain = useMemo(
+    () => createTerrainMaterial(terrainDetail, groundPaint),
+    [terrainDetail, groundPaint],
+  )
   useEffect(() => () => terrain.material.dispose(), [terrain])
 
   useFrame((state) => {
