@@ -24,21 +24,26 @@ attribute vec3 aOrigin;
 attribute float aSeed;
 attribute float aTail;
 uniform float uTime;
-uniform float uHeight;
 uniform float uAmount;
+uniform vec3 uCameraPos;
+uniform vec3 uBox;
 varying float vFade;
 
 void main() {
   float fallSpeed = 14.0 + aSeed * 10.0;
-  float y = mod(aOrigin.y - uTime * fallSpeed, uHeight);
-  // 轻微风向偏移：越高的雨滴偏移越大，形成斜雨
   float wind = 0.16 + aSeed * 0.22;
-  vec3 pos = vec3(aOrigin.x + (uHeight - y) * wind, y, aOrigin.z + (uHeight - y) * wind * 0.55);
-  // 每滴是一条短竖线：两个端点靠 aTail(0/1) 拉开 0.36 的长度
-  pos.y += aTail * 0.36;
-  pos.x += aTail * wind * 0.18;
-  vFade = (0.35 + aSeed * 0.65) * uAmount;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  // 雨滴在「自己的盒子」里循环下落；盒子每帧被搬到相机周围（MOTHLIGHT 的做法），
+  // 所以相机怎么移动，雨都始终铺满视野，不会出现「只有展台上空在下雨」。
+  vec3 p = aOrigin * uBox + vec3(0.0, -uTime * fallSpeed, uTime * wind * 6.0);
+  p = mod(p - uCameraPos, uBox) - uBox * 0.5 + uCameraPos;
+  // 每滴是一条短竖线：两个端点靠 aTail(0/1) 拉开
+  p.y += aTail * 0.36;
+  p.x += aTail * wind * 0.18;
+
+  // 远处淡出，避免盒子边界被看出是一堵雨墙
+  vec2 rel = (p.xz - uCameraPos.xz) / (uBox.xz * 0.5);
+  vFade = (0.35 + aSeed * 0.65) * uAmount * (1.0 - smoothstep(0.55, 1.0, length(rel)));
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `
 
@@ -102,13 +107,14 @@ export default function CityRain({ amount = 0.3, quality = 'high' }: CityRainPro
       }
     })()
     const origins = new Float32Array(dropCount * 2 * 3)
+    // aOrigin 现在是「盒内 0..1 坐标」，实际位置由 uBox 缩放 + 相机回卷决定
     const seeds = new Float32Array(dropCount * 2)
     const tails = new Float32Array(dropCount * 2)
     const positions = new Float32Array(dropCount * 2 * 3)
     for (let i = 0; i < dropCount; i += 1) {
-      const x = (rng() * 2 - 1) * (CITY_HALF + 2)
-      const z = (rng() * 2 - 1) * (CITY_HALF + 2)
-      const y = rng() * 62
+      const x = rng()
+      const z = rng()
+      const y = rng()
       const seed = rng()
       // aOrigin / aSeed / aTail 是**逐顶点**属性：一条线两个端点写同一份数据，
       // 只有第二端点抬高 0.36 形成雨丝长度。（此前只写了 dropCount 份，
@@ -132,7 +138,9 @@ export default function CityRain({ amount = 0.3, quality = 'high' }: CityRainPro
     geometry.setAttribute('aTail', new THREE.BufferAttribute(tails, 1))
     const uniforms = {
       uTime: { value: 0 },
-      uHeight: { value: 62 },
+      uCameraPos: { value: new THREE.Vector3() },
+      // 盒子尺寸：横向覆盖整条街 + 一圈余量，竖向略高于塔
+      uBox: { value: new THREE.Vector3(46, 40, 46) },
       uAmount: { value: amount },
       uColor: { value: 0 },
     }
