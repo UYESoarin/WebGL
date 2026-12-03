@@ -118,7 +118,17 @@ const WATER_FRAGMENT = /* glsl */ `
     body += uSunColor * spec * uQuality;
 
     // 波峰极淡的提亮（不是泡沫）
-    body += vec3(0.06, 0.09, 0.10) * smoothstep(0.55, 1.0, vWave / max(uWaveHeight, 0.001)) * 0.35;
+    float crest = smoothstep(0.55, 1.0, vWave / max(uWaveHeight, 0.001));
+    body += vec3(0.06, 0.09, 0.10) * crest * 0.35;
+
+    // N4 岸线泡沫：水陆交界处的白边 + 波峰碎裂的泡沫线。
+    // vDepth 是顶点到岸的相对深度（0=水线），所以 shore 只要一条窄带即可；
+    // 用两层噪声打断连续性，避免出现一条「画上去的白线」。
+    float shore = 1.0 - smoothstep(0.0, 0.26, vDepth);
+    float foamNoise = smoothstep(0.35, 0.78, r2 * 0.65 + r1 * 0.35);
+    float foam = shore * (0.30 + 0.70 * foamNoise) + crest * 0.22 * foamNoise;
+    foam *= uQuality;
+    body = mix(body, vec3(0.88, 0.92, 0.93), clamp(foam * 0.62, 0.0, 0.72));
 
     // 透射：越浅越透（能看清河床砾石），越深越不透明
     float shallowAlpha = mix(0.92, 0.16, clamp(uTransmission, 0.0, 1.0));
