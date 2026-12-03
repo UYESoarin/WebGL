@@ -231,15 +231,15 @@ float roadNoise(vec2 p) {
 
 /** 积水遮罩：三层不同频率的噪声叠加，湿滑程度越高覆盖越广。0 = 干路面，1 = 积水。 */
 float roadPuddle(vec2 q, float wet) {
-  // 只要一层超低频噪声：不做多层叠加，水洼就是几块干净的大斑，
-  // 也就不存在碎纹理（用户 m08654：先不要噪声，要看到明显的水坑）。
-  float v = roadNoise(q * 0.09 + 3.1);
+  // MOTHLIGHT 的地面配方：整条街只留 2–4 摊，边缘用宽的 smoothstep 过渡。
+  // 频率 0.055 → 一摊约 18 单位宽（≈32 m），第二个八度只把边界打散，
+  // 不再叠多层高频噪声——之前那种「细碎噪点」就是这么来的。
+  vec2 p = q * 0.055 + vec2(3.1, 1.7);
+  float n = roadNoise(p) * 0.68 + roadNoise(p * 2.35 + 11.0) * 0.32;
   float spread = mix(1.0, 0.60, uSurface);
-  // 阈值随 wetness 移动（与水膜层 / 反射层同参）：wet=0 时几乎没有水洼。
-  float lo = 0.66 - wet * 0.24 * spread;
-  // 湿滑度为 0 时**彻底没有水洼**：噪声分布尾部仍有几个百分点会越过阈值，
-  // 所以不再靠阈值兜底，直接门控掉（用户 m08863：要的是这片积水删掉）。
-  return smoothstep(lo, lo + 0.18, v) * step(0.005, wet);
+  // wet=0 → 阈值 0.62（几乎不出现）；wet=1 → 0.28（铺满大半路面）
+  float lo = 0.62 - wet * 0.34 * spread;
+  return smoothstep(lo, lo + 0.10, n) * step(0.005, wet);
   }
 `
 
@@ -248,15 +248,15 @@ const ROAD_FRAGMENT_MAIN = /* glsl */ `
 // 于是场景环境贴图（SceneProbe 捕获的真实楼体霓虹）整块映出来。
 float pudRough = roadPuddle(vRoadLocal, uWetness);
 // 水洼内压到 0.10：不需要像玻璃一样锐，软一点反而更像湿沥青
-roughnessFactor = mix(roughnessFactor, 0.075, pudRough);
+roughnessFactor = mix(roughnessFactor, 0.06, pudRough);
 `
 
 const ROAD_FRAGMENT_METAL = /* glsl */ `
 float pudMetal = roadPuddle(vRoadLocal, uWetness);
 // 水洼把底色压暗成「映着夜空的深蓝灰」，倒影交给 WetReflection 那层真实反射，
 // 这里只负责让水洼本身比干路面暗、且有一点冷色倾向。
-metalnessFactor = mix(metalnessFactor, 0.20, pudMetal);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.065, 0.095), pudMetal * 0.85);
+metalnessFactor = mix(metalnessFactor, 0.14, pudMetal);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.030, 0.042, 0.062), pudMetal * 0.9);
 // 极轻的霓虹染色（去掉逐像素花色，避免「脏」）
 diffuseColor.rgb += vec3(0.05, 0.11, 0.16) * pudMetal * 0.35 * uNeon;
 `
@@ -316,7 +316,7 @@ export function createWetRoadMaterial(options: {
   }
   // 改动下面的片元补丁时必须 bump 这个 key：three 会按 key 复用已编译的程序，
   // key 不变时页面不刷新就会继续跑旧着色器（积水删了但画面还有水洼就是这个原因）。
-  material.customProgramCacheKey = () => 'view-city-wetroad-v3'
+  material.customProgramCacheKey = () => 'view-city-wetroad-v4'
   return material
 }
 

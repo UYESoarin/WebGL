@@ -11,7 +11,6 @@ import CityRain from './components/CityRain'
 import CitySkyTrack from './components/CitySkyTrack'
 import SceneProbe from './components/SceneProbe'
 import WetReflection from './components/WetReflection'
-import WetLayer from './components/WetLayer'
 import { CITY_HALF } from './roadPlan'
 
 /** 内容作者尺度：与 roadPlan 的规划半径一致 */
@@ -123,7 +122,9 @@ export default function CityScene({
         {/* 涟漪层：只在水洼遮罩内出现（片元里按同一套噪声门控），
             负责「雨点打在水面上」的那一层细碎扩散环。
             它贴在 0.085 高度，比人行道面（0.05）高，不会再出现浮空直边。 */}
-        {reflection > 0.01 && <WetLayer wetness={reflection} intensity={1} />}
+        {/* 加法水膜层已移除：它就是之前「彩色碎斑 / 满屏涟漪环」的来源。
+            现在涟漪与倒影都在路面材质与 WetReflection 里完成，
+            不再叠一层贴地的加法混合面。 */}
         {/* 一次性立方体捕获：给幕墙与湿路面提供真实环境反射 */}
         {show('probe') && <SceneProbe enabled={quality !== 'low'} />}
       </group>

@@ -56,14 +56,12 @@ const FRAGMENT = /* glsl */ `
 
   // 与路面材质 roadPuddle() 完全同参：保证倒影正好落在水洼里
   float puddleMask(vec2 q, float wet) {
-    // 只要一层超低频噪声：不做多层叠加，水洼就是几块干净的大斑，
-    // 也就不存在碎纹理（用户 m08654：先不要噪声，要看到明显的水坑）。
-    float v = vnoise(q * 0.09 + 3.1);
+    // 与路面材质 roadPuddle() 完全同参（MOTHLIGHT 配方）：一摊约 18 单位宽
+    vec2 p = q * 0.055 + vec2(3.1, 1.7);
+    float n = vnoise(p) * 0.68 + vnoise(p * 2.35 + 11.0) * 0.32;
     float spread = mix(1.0, 0.60, vSurface);
-    // 阈值随 wetness 移动：wet=0 时几乎不出现水洼（低于 0.66 的噪声极少），
-    // wet=1 时水洼铺满大半路面。三处（路面材质 / 水膜层 / 反射层）必须同参。
-    float lo = 0.66 - wet * 0.24 * spread;
-    return smoothstep(lo, lo + 0.18, v);
+    float lo = 0.62 - wet * 0.34 * spread;
+    return smoothstep(lo, lo + 0.10, n);
     }
 
   void main() {
@@ -78,8 +76,19 @@ const FRAGMENT = /* glsl */ `
       vnoise(vLocal * 0.55 - uTime * 0.07)
     ) - 0.5;
 
+    // 雨点涟漪：稀疏格子里一圈圈扩散环，**只扰动投影坐标几个 texel**，
+    // 不叠颜色层——之前那种「彩色碎斑」是加法水膜层造成的，已移除。
+    vec2 rp = vLocal * 0.30;
+    vec2 cell = floor(rp);
+    float h = h21(cell);
+    vec2 ctr = cell + 0.5 + (vec2(h21(cell + 13.3), h21(cell + 7.7)) - 0.5) * 0.7;
+    float d = length(rp - ctr);
+    float phase = fract(uTime * (0.6 + 0.5 * h) + h);
+    float ring = sin(d * 26.0 - phase * 6.2831) * exp(-d * 5.0) * step(0.55, h);
+    wobble += vec2(ring, ring) * 0.35;
+
     vec4 projected = vUv;
-    projected.xy += wobble * 0.006 * projected.w;
+    projected.xy += wobble * 0.005 * projected.w;
 
     // 湿面柔化：4 次极小偏移采样（约 1.5 texel），只做去锐利，不做模糊
     vec3 refl = texture2DProj(tDiffuse, projected).rgb * 0.4;
