@@ -227,6 +227,41 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
         }),
         trainWindowMat: new THREE.MeshBasicMaterial({ color: '#c8f4ff', toneMapped: false }),
         trainHeadMat: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
+        // 座舱罩：深色半反玻璃
+        glassMat: new THREE.MeshStandardMaterial({
+          color: '#0b1a26',
+          roughness: 0.08,
+          metalness: 0.95,
+          transparent: true,
+          opacity: 0.85,
+        }),
+        // 推进环：加法混合的青白，飞车最容易被认出来的部位
+        ringMat: new THREE.MeshBasicMaterial({
+          color: '#9ff4ff',
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+        // 悬浮光：贴在船底的加法面（参考 MOTHLIGHT 飞车底部的冷光）
+        hoverMat: new THREE.MeshBasicMaterial({
+          color: '#48d8ff',
+          transparent: true,
+          opacity: 0.22,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+        // 尾迹：红橙色加法拖尾
+        trailMat: new THREE.MeshBasicMaterial({
+          color: '#ff5a3c',
+          transparent: true,
+          opacity: 0.35,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        }),
       },
     }
   }, [])
@@ -258,24 +293,49 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
       <mesh geometry={track.edgeLeft} material={resources.edgeMat} />
       <mesh geometry={track.edgeRight} material={resources.edgeMat} />
 
-      {/* 磁浮列车：几何朝 +z，车体水平 */}
+      {/* 悬浮飞车：几何朝 +z（车头 -z）。参考 MOTHLIGHT 的飞车构成：
+          低矮楔形船体 + 深色座舱罩 + 两侧推进舱与发光环 + 底部悬浮光 + 红色尾迹 */}
       <group ref={trainRef}>
-        <mesh material={resources.trainBodyMat} castShadow>
-          <boxGeometry args={[4.4, 1.6, 17]} />
+        {/* 船体主体（后半段略高，形成楔形） */}
+        <mesh material={resources.trainBodyMat} castShadow position={[0, 0, 1.2]}>
+          <boxGeometry args={[4.2, 1.05, 13.6]} />
         </mesh>
-        <mesh material={resources.trainBodyMat} position={[0, 0.62, 0]}>
-          <boxGeometry args={[3.6, 0.7, 14.6]} />
+        <mesh material={resources.trainBodyMat} position={[0, 0.5, -0.6]}>
+          <boxGeometry args={[3.3, 0.72, 9.4]} />
         </mesh>
+        {/* 车头：向前收窄的一段，避免「方盒子」 */}
+        <mesh material={resources.trainBodyMat} position={[0, -0.05, -7.2]}>
+          <boxGeometry args={[2.6, 0.72, 2.2]} />
+        </mesh>
+        {/* 座舱罩：压扁的球，深色玻璃 */}
+        <mesh material={resources.glassMat} position={[0, 0.86, -1.4]} scale={[1.5, 0.62, 2.6]}>
+          <sphereGeometry args={[1, 20, 14]} />
+        </mesh>
+        {/* 两侧推进舱 + 推进环 */}
         {[-1, 1].map((side) => (
-          <mesh key={`win-${side}`} material={resources.trainWindowMat} position={[side * 2.21, 0.02, 0]}>
-            <boxGeometry args={[0.1, 0.4, 13.4]} />
-          </mesh>
+          <group key={`pod-${side}`} position={[side * 2.45, 0.05, 2.4]}>
+            <mesh material={resources.trainBodyMat}>
+              <boxGeometry args={[0.85, 0.85, 6.4]} />
+            </mesh>
+            <mesh material={resources.ringMat} position={[0, 0, 3.5]} rotation={[0, 0, 0]}>
+              <torusGeometry args={[0.5, 0.13, 8, 20]} />
+            </mesh>
+          </group>
         ))}
-        <mesh material={resources.trainHeadMat} position={[0, 0.02, -8.54]}>
-          <boxGeometry args={[3.2, 0.3, 0.12]} />
+        {/* 底部悬浮光 */}
+        <mesh material={resources.hoverMat} position={[0, -0.72, 1.2]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[3.4, 11]} />
         </mesh>
-        <mesh material={resources.trainHeadMat} position={[0, 0.02, 8.54]}>
-          <boxGeometry args={[3.2, 0.22, 0.12]} />
+        {/* 尾迹：向后拉长的加法平面 */}
+        <mesh material={resources.trailMat} position={[0, 0.15, 11.5]} rotation={[Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[2.2, 9]} />
+        </mesh>
+        {/* 前后灯条 */}
+        <mesh material={resources.trainHeadMat} position={[0, -0.18, -8.2]}>
+          <boxGeometry args={[2.2, 0.22, 0.12]} />
+        </mesh>
+        <mesh material={resources.trainWindowMat} position={[0, 0.05, 8.3]}>
+          <boxGeometry args={[2.6, 0.16, 0.1]} />
         </mesh>
       </group>
     </group>

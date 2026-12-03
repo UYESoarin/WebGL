@@ -90,11 +90,29 @@ const brakeGlowMat = new THREE.MeshBasicMaterial({
   toneMapped: false,
 })
 
-function buildCarGeometry(): { body: THREE.BufferGeometry; cabin: THREE.BufferGeometry } {
-  const body = new THREE.BoxGeometry(CAR_LENGTH, CAR_HEIGHT, CAR_WIDTH)
-  const cabin = new THREE.BoxGeometry(CAR_LENGTH * 0.46, CAR_HEIGHT * 0.62, CAR_WIDTH * 0.78)
-  cabin.translate(-CAR_LENGTH * 0.04, CAR_HEIGHT * 0.78, 0)
-  return { body, cabin }
+/**
+ * 车辆建模：参考 MOTHLIGHT 的「低矮车身 + 独立座舱 + 四个轮子 + 灯条」四件套。
+ * 单一盒子读不出车，加了轮子之后侧影立刻成立（车长方向是 -x）。
+ */
+function buildCarGeometry(): {
+  chassis: THREE.BufferGeometry
+  skirt: THREE.BufferGeometry
+  cabin: THREE.BufferGeometry
+  wheel: THREE.BufferGeometry
+} {
+  // 下车身：比车顶略宽、前部压低（用两段盒子做出「鼻子低、尾部高」的楔形）
+  const chassis = new THREE.BoxGeometry(CAR_LENGTH, CAR_HEIGHT * 0.62, CAR_WIDTH)
+  chassis.translate(0, CAR_HEIGHT * 0.31, 0)
+  // 侧裙 / 轮眉：贴着车身下沿的一条窄带，让车身不像一块砖
+  const skirt = new THREE.BoxGeometry(CAR_LENGTH * 0.92, CAR_HEIGHT * 0.16, CAR_WIDTH * 1.04)
+  skirt.translate(0, CAR_HEIGHT * 0.14, 0)
+  // 座舱：靠后、比车身窄，前挡风是斜的（用缩放 + 平移近似楔形）
+  const cabin = new THREE.BoxGeometry(CAR_LENGTH * 0.44, CAR_HEIGHT * 0.52, CAR_WIDTH * 0.76)
+  cabin.translate(CAR_LENGTH * 0.06, CAR_HEIGHT * 0.86, 0)
+  // 轮子：车长是 x、横向是 z —— 圆柱轴要沿 z，所以绕 x 转 90°
+  const wheel = new THREE.CylinderGeometry(CAR_HEIGHT * 0.30, CAR_HEIGHT * 0.30, CAR_WIDTH * 0.16, 12)
+  wheel.rotateX(Math.PI / 2)
+  return { chassis, skirt, cabin, wheel }
 }
 
 export interface CityTrafficProps {
@@ -106,12 +124,16 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
   const carRefs = useRef<Array<THREE.Group | null>>([])
 
   const resources = useMemo(() => {
-    const { body, cabin } = buildCarGeometry()
+    const { chassis, skirt, cabin, wheel } = buildCarGeometry()
     return {
-      body,
+      chassis,
+      skirt,
       cabin,
+      wheel,
       carBodyMat: new THREE.MeshStandardMaterial({ color: '#46587a', roughness: 0.3, metalness: 0.68 }),
       carGlassMat: new THREE.MeshStandardMaterial({ color: '#0d1a28', roughness: 0.12, metalness: 0.9 }),
+      carSkirtMat: new THREE.MeshStandardMaterial({ color: '#1a2230', roughness: 0.55, metalness: 0.4 }),
+      carWheelMat: new THREE.MeshStandardMaterial({ color: '#0b0e14', roughness: 0.85, metalness: 0.1 }),
       headLightMat: new THREE.MeshBasicMaterial({ color: '#e4f4ff', toneMapped: false }),
       tailLightMat: new THREE.MeshBasicMaterial({ color: '#ff5a5a', toneMapped: false }),
       // 前照灯光锥：开口圆锥 + 加法混合，夜雨里能看出「车在照路」
@@ -187,8 +209,24 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
     <group>
       {cars.current.map((_car, i) => (
         <group key={`car-${i}`} ref={(node) => { carRefs.current[i] = node }} visible={false}>
-          <mesh geometry={resources.body} material={resources.carBodyMat} castShadow />
+          <mesh geometry={resources.chassis} material={resources.carBodyMat} castShadow />
+          <mesh geometry={resources.skirt} material={resources.carSkirtMat} />
           <mesh geometry={resources.cabin} material={resources.carGlassMat} />
+          {/* 四个轮子：轮距比车身略宽一点，侧影才立得住 */}
+          {[
+            [-halfLength * 0.62, 0, -halfWidth * 0.94],
+            [-halfLength * 0.62, 0, halfWidth * 0.94],
+            [halfLength * 0.58, 0, -halfWidth * 0.94],
+            [halfLength * 0.58, 0, halfWidth * 0.94],
+          ].map((pos, wi) => (
+            <mesh
+              key={`wheel-${wi}`}
+              geometry={resources.wheel}
+              material={resources.carWheelMat}
+              position={[pos[0], CAR_HEIGHT * 0.30, pos[2]]}
+              rotation={[0, 0, 0]}
+            />
+          ))}
           {/* 前大灯 / 尾灯：横贯车头车尾的灯条 */}
           <mesh position={[-halfLength - 0.03, -0.12, 0]} material={resources.headLightMat}>
             <boxGeometry args={[0.1, 0.3, halfWidth * 1.6]} />
