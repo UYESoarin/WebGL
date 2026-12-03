@@ -40,8 +40,9 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     const count = Math.max(0, Math.round(BASE_COUNT * density))
     const rand = mulberry32(20240521)
 
-    const trunkGeometry = new THREE.CylinderGeometry(0.13, 0.26, 2.6, 6)
-    trunkGeometry.translate(0, 1.3, 0)
+    // 树干：冠加大后原来的 0.13/0.26 半径显得「蘑菇柄」，加粗加高一档
+    const trunkGeometry = new THREE.CylinderGeometry(0.20, 0.36, 3.1, 7)
+    trunkGeometry.translate(0, 1.55, 0)
     const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#4b3a2c', roughness: 0.95 })
 
     // 树冠（P1）：不再是「一个锥体」，而是叶卡团簇——每张卡片带一个团簇球法线
@@ -161,7 +162,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
         dummy.updateMatrix()
         trunkMesh.setMatrixAt(written, dummy.matrix)
 
-        dummy.position.y = y + 1.85 * s
+        dummy.position.y = y + 2.5 * s
         dummy.updateMatrix()
         canopyMesh.setMatrixAt(written, dummy.matrix)
         spots.push({ x, z, y: y + 0.04, radius: 1.05 * s, strength: 0.3 })

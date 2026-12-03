@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { NATURE_STYLE } from '../style'
 import { NOISE_GLSL } from '../../../engine/shaders/noise'
 import {
   RIVER_LENGTH,
@@ -109,12 +110,12 @@ const WATER_FRAGMENT = /* glsl */ `
     float ndv = clamp(dot(n, viewDir), 0.0, 1.0);
     float fres = 0.04 + 0.96 * pow(1.0 - ndv, 4.0);
     vec3 skyTint = mix(uSkyHorizon, uSkyTop, clamp(ndv, 0.0, 1.0));
-    body = mix(body, skyTint, clamp(fres * 0.22, 0.0, 0.22));
+    body = mix(body, skyTint, clamp(fres * 0.16, 0.0, 0.16));
 
     // 太阳碎光：溪流只有少量亮斑（大量会显得像油污）
     vec3 halfDir = normalize(uSunDir + viewDir);
-    float spec = pow(clamp(dot(n, halfDir), 0.0, 1.0), 220.0) * 0.9;
-    spec += pow(clamp(dot(n, halfDir), 0.0, 1.0), 26.0) * 0.08;
+    float spec = pow(clamp(dot(n, halfDir), 0.0, 1.0), 90.0) * 0.32;
+    spec += pow(clamp(dot(n, halfDir), 0.0, 1.0), 18.0) * 0.05;
     body += uSunColor * spec * uQuality;
 
     // 波峰极淡的提亮（不是泡沫）
@@ -128,7 +129,7 @@ const WATER_FRAGMENT = /* glsl */ `
     float foamNoise = smoothstep(0.35, 0.78, r2 * 0.65 + r1 * 0.35);
     float foam = shore * (0.30 + 0.70 * foamNoise) + crest * 0.22 * foamNoise;
     foam *= uQuality;
-    body = mix(body, vec3(0.88, 0.92, 0.93), clamp(foam * 0.62, 0.0, 0.72));
+    body = mix(body, vec3(0.918, 0.980, 0.965), clamp(foam * 0.72, 0.0, 0.80));
 
     // 透射：越浅越透（能看清河床砾石），越深越不透明
     float shallowAlpha = mix(0.92, 0.16, clamp(uTransmission, 0.0, 1.0));
@@ -221,8 +222,9 @@ export default function Water({
       uAmount: { value: amount },
       uWaveHeight: { value: waveHeight },
       uSurfaceY: { value: WATER_LEVEL },
-      uShallow: { value: new THREE.Color('#3f8f8c') },
-      uDeep: { value: new THREE.Color('#123c56') },
+      // R3.3 统一风格：直接用色板的水色（比写实版本更青、更饱和）
+      uShallow: { value: new THREE.Color(NATURE_STYLE.waterShallow) },
+      uDeep: { value: new THREE.Color(NATURE_STYLE.waterDeep) },
       uSkyTop: { value: new THREE.Color(skyTop) },
       uSkyHorizon: { value: new THREE.Color(skyHorizon) },
       uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
