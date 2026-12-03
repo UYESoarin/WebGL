@@ -12,9 +12,9 @@
   },
   "crosswalk": {
     "x": 7.6,
-    "depth": 5.4,
+    "depth": 2.3,
     "stripes": 4,
-    "stripeW": 0.4
+    "stripeW": 0.26
   },
   "holo": {
     "x": 15.8,
@@ -24,13 +24,13 @@
     "to": 20
   },
   "lamp": {
-    "height": 11,
-    "head": 0.42
+    "height": 3.4,
+    "head": 0.16
   },
   "trafficLight": {
-    "x": 11.100000000000001,
+    "x": 9.55,
     "z": 10.4,
-    "height": 7.4
+    "height": 2.2
   },
   "plaza": {
     "min": -8,
@@ -50,7 +50,7 @@
           "top": 90
         }
       ],
-      "color": "#2f4f8f",
+      "color": "#2a3a63",
       "chamfer": 0
     },
     {
@@ -66,7 +66,7 @@
           "top": 52
         }
       ],
-      "color": "#2f7d52",
+      "color": "#22403a",
       "chamfer": 0
     },
     {
@@ -82,7 +82,7 @@
           "top": 26
         }
       ],
-      "color": "#9ccf45",
+      "color": "#5b6b33",
       "chamfer": 3.6
     }
   ],
