@@ -107,6 +107,7 @@ function checkLocalScopes(code) {
     if (info.frame === undefined) globalNames.add(name)
   }
   const problems = []
+
   const identRe = /[A-Za-z_]\w*/g
   identRe.lastIndex = 0
   while ((m = identRe.exec(clean))) {
@@ -159,6 +160,24 @@ function checkUndeclaredUniforms(code) {
   return [...new Set(problems)]
 }
 
+// GLSL ES 3.0 的保留字里，最容易被当成变量名用的是这几个。
+// 典型事故：`float flat = ...` —— glsl-parser 能过，浏览器才报
+// `ERROR: 0:xxx: 'flat': syntax error`，整条后处理 pass 失效（painterly 踩过）。
+const GLSL_RESERVED = new Set([
+  'flat', 'smooth', 'noperspective', 'highp', 'mediump', 'lowp', 'precise', 'centroid', 'sample',
+])
+
+function checkReservedNames(code) {
+  const clean = stripGlslComments(code)
+  const hits = []
+  const re = /\b(?:float|int|uint|bool|vec2|vec3|vec4|ivec2|ivec3|ivec4|mat2|mat3|mat4)\s+([A-Za-z_]\w*)\s*(?:=|;|,)/g
+  let m
+  while ((m = re.exec(clean))) {
+    if (GLSL_RESERVED.has(m[1])) hits.push(m[1])
+  }
+  return hits
+}
+
 const VEC3_SURE = /\b(cross|reflect|refract|faceforward)\s*\(/
 const VEC3_FROM_CTOR = /\b(abs|normalize|max|min|mix|clamp|smoothstep|step)\s*\(\s*vec[34]\s*\(/
 const VEC3_FROM_VEC3_IDENT = /\b(abs|normalize)\s*\(\s*(vNormalW|vWorld|vWorldPos|vCausticWorldPos|position|normal|transformed|instanceMatrix)\s*\)/
@@ -179,6 +198,13 @@ for (const b of blocks) {
     failed++
     console.log(`✗ 未声明 ${label}: ${name} 被使用，但本翻译单元没有 uniform/varying 声明`)
     console.log('   提示：顶点与片元的 uniform 需要各自声明一次')
+  }
+
+  const reserved = checkReservedNames(code)
+  for (const name of reserved) {
+    failed++
+    console.log(`✗ 保留字 ${label}: 变量名 "${name}" 是 GLSL 保留字（插值限定符），编译必然失败`)
+    console.log('   提示：改名为 flatness / smoothness 之类')
   }
 
   const scopeProblems = checkLocalScopes(code)

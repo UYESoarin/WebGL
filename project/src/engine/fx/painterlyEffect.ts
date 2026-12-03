@@ -48,15 +48,16 @@ const FRAGMENT = /* glsl */ `
       lumSq += l * l;
     }
 
-    const float n = 9.0;
+    float n = 9.0;
     vec3 avg = sum / n;
     float flux = lumSum / n;
     float variance = max(0.0, lumSq / n - flux * flux);
     // 相对方差：亮的地方允许更大的绝对波动
     float rel = variance / (flux * flux + 0.02);
 
-    float flat = 1.0 - smoothstep(0.004, 0.060, rel);
-    float w = clamp(flat * uStrength, 0.0, 1.0);
+    // 注意：GLSL ES 3.0 里 flat 是保留的插值限定符，不能当变量名（编译直接失败）
+    float flatness = 1.0 - smoothstep(0.004, 0.060, rel);
+    float w = clamp(flatness * uStrength, 0.0, 1.0);
     vec3 col = mix(center, avg, w);
 
     // 轻 S 曲线：压一点暗部、抬一点亮部（只在 w 高的区域生效）
