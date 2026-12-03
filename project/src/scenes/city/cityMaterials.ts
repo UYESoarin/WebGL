@@ -214,6 +214,7 @@ varying vec2 vRoadLocal;
 uniform float uWetness;
 uniform float uNeon;
 uniform float uSurface;
+uniform float uTime;
 
 float roadHash(vec2 p) {
   return fract(sin(dot(p, vec2(269.5, 183.3))) * 43758.5453);
@@ -231,15 +232,17 @@ float roadNoise(vec2 p) {
 
 /** 积水遮罩：三层不同频率的噪声叠加，湿滑程度越高覆盖越广。0 = 干路面，1 = 积水。 */
 float roadPuddle(vec2 q, float wet) {
-  // MOTHLIGHT 的地面配方：整条街只留 2–4 摊，边缘用宽的 smoothstep 过渡。
-  // 频率 0.055 → 一摊约 18 单位宽（≈32 m），第二个八度只把边界打散，
-  // 不再叠多层高频噪声——之前那种「细碎噪点」就是这么来的。
-  vec2 p = q * 0.055 + vec2(3.1, 1.7);
-  float n = roadNoise(p) * 0.68 + roadNoise(p * 2.35 + 11.0) * 0.32;
+  // 两级结构：低频决定「哪一片是湿的」，中频把这片切成几块碎水面。
+  // 只用噪声采样、不做逐像素抖动，所以碎而不脏（之前的「麻点」是三层高频叠加）。
+  vec2 p = q * 0.075 + vec2(3.1, 1.7);
+  float base = roadNoise(p) * 0.62 + roadNoise(p * 2.35 + 11.0) * 0.38;
+  // 中频掩码：在 base 高的地方再切几刀，一摊变成几小块
+  float shard = smoothstep(0.28, 0.62, roadNoise(q * 0.17 + vec2(5.3, 9.1)));
+  float n = base * mix(1.0, shard, 0.55);
   float spread = mix(1.0, 0.60, uSurface);
-  // wet=0 → 阈值 0.62（几乎不出现）；wet=1 → 0.28（铺满大半路面）
-  float lo = 0.62 - wet * 0.34 * spread;
-  return smoothstep(lo, lo + 0.10, n) * step(0.005, wet);
+  // wet=0 → 0.60（几乎不出现）；wet=1 → 0.26（碎块铺满大半路面）
+  float lo = 0.60 - wet * 0.34 * spread;
+  return smoothstep(lo, lo + 0.085, n) * step(0.005, wet);
   }
 `
 
@@ -263,12 +266,24 @@ diffuseColor.rgb += vec3(0.05, 0.11, 0.16) * pudMetal * 0.35 * uNeon;
 
 const ROAD_FRAGMENT_NORMAL = /* glsl */ `
 float pudNormal = roadPuddle(vRoadLocal, uWetness);
-// 水洼法线只做极低频(约 1 米)微扰：高频扰动会把 IBL 高光打碎成一圈圈碎纹
-// （用户 m08733「框中这块还是有奇怪纹路」的真因，振幅与频率都必须很小）
+// 雨点涟漪：稀疏格子里一圈圈扩散环，**只扰动水洼内的法线**。
+// 法线一动，路灯/霓虹的高光就跟着晃，这才是「看得到涟漪」的关键；
+// 上一版只扰动倒影采样几个 texel，肉眼几乎看不出。
 vec2 rip = vec2(
   roadNoise(vRoadLocal * 0.85 + 1.3),
   roadNoise(vRoadLocal * 0.95 + 7.9)
 ) - 0.5;
+vec2 rp = vRoadLocal * 0.30;
+vec2 cell = floor(rp);
+float hh = roadHash(cell);
+if (hh > 0.45) {
+  vec2 ctr = cell + 0.5 + (vec2(roadHash(cell + 13.3), roadHash(cell + 7.7)) - 0.5) * 0.75;
+  vec2 dv = rp - ctr;
+  float dd = length(dv) + 1e-4;
+  float phase = fract(uTime * (0.55 + 0.6 * hh) + hh);
+  float ring = sin(dd * 26.0 - phase * 6.2831) * exp(-dd * 4.5);
+  rip += (dv / dd) * ring * 1.1;
+}
 normal = normalize(normal + vec3(rip.x, rip.y, 0.0) * 0.10 * pudNormal);
 `
 
@@ -300,11 +315,13 @@ export function createWetRoadMaterial(options: {
     uWetness: { value: options.wetness },
     uNeon: { value: options.neon },
     uSurface: { value: isWalk ? 1 : 0 },
+    uTime: { value: 0 },
   }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWetness = uniforms.uWetness
     shader.uniforms.uNeon = uniforms.uNeon
     shader.uniforms.uSurface = uniforms.uSurface
+    shader.uniforms.uTime = uniforms.uTime
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${ROAD_VERTEX_PATCH}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${ROAD_VERTEX_MAIN}`)
@@ -316,7 +333,7 @@ export function createWetRoadMaterial(options: {
   }
   // 改动下面的片元补丁时必须 bump 这个 key：three 会按 key 复用已编译的程序，
   // key 不变时页面不刷新就会继续跑旧着色器（积水删了但画面还有水洼就是这个原因）。
-  material.customProgramCacheKey = () => 'view-city-wetroad-v4'
+  material.customProgramCacheKey = () => 'view-city-wetroad-v5'
   return material
 }
 

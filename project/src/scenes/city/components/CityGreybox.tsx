@@ -1,5 +1,6 @@
 import { registerReflectionExcluded } from '../reflectionExclusions'
 import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import HoloCrosswalk from './HoloCrosswalk'
 import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
@@ -112,6 +113,17 @@ export default function CityGreybox({
     sync(materials.road, 'uWetness', wetness)
     sync(materials.sidewalk, 'uWetness', wetness)
   }, [materials, neon, wetness])
+
+  // 路面 uTime：驱动水洼里的雨点涟漪（法线扰动）。放在 useFrame 里累加，
+  // 不用 React state —— 每帧 setState 会拖垮 R3F 的渲染循环。
+  useFrame((state) => {
+    const t = state.clock.elapsedTime
+    for (const mat of [materials.road, materials.sidewalk]) {
+      const uniforms = mat.userData.uniforms as Record<string, THREE.IUniform> | undefined
+      const u = uniforms?.uTime
+      if (u) u.value = t
+    }
+  })
 
   // 平面反射的镜像 pass 里要藏掉地面自身（否则路面映自己会出条纹/自遮挡噪点）
   const roadRef = useRef<THREE.Mesh>(null)

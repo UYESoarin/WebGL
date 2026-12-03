@@ -56,12 +56,14 @@ const FRAGMENT = /* glsl */ `
 
   // 与路面材质 roadPuddle() 完全同参：保证倒影正好落在水洼里
   float puddleMask(vec2 q, float wet) {
-    // 与路面材质 roadPuddle() 完全同参（MOTHLIGHT 配方）：一摊约 18 单位宽
-    vec2 p = q * 0.055 + vec2(3.1, 1.7);
-    float n = vnoise(p) * 0.68 + vnoise(p * 2.35 + 11.0) * 0.32;
+    // 与路面材质 roadPuddle() 完全同参：两级噪声 + 中频切碎
+    vec2 p = q * 0.075 + vec2(3.1, 1.7);
+    float base = vnoise(p) * 0.62 + vnoise(p * 2.35 + 11.0) * 0.38;
+    float shard = smoothstep(0.28, 0.62, vnoise(q * 0.17 + vec2(5.3, 9.1)));
+    float n = base * mix(1.0, shard, 0.55);
     float spread = mix(1.0, 0.60, vSurface);
-    float lo = 0.62 - wet * 0.34 * spread;
-    return smoothstep(lo, lo + 0.10, n);
+    float lo = 0.60 - wet * 0.34 * spread;
+    return smoothstep(lo, lo + 0.085, n);
     }
 
   void main() {
@@ -88,7 +90,7 @@ const FRAGMENT = /* glsl */ `
     wobble += vec2(ring, ring) * 0.35;
 
     vec4 projected = vUv;
-    projected.xy += wobble * 0.005 * projected.w;
+    projected.xy += wobble * 0.010 * projected.w;
 
     // 湿面柔化：4 次极小偏移采样（约 1.5 texel），只做去锐利，不做模糊
     vec3 refl = texture2DProj(tDiffuse, projected).rgb * 0.4;
