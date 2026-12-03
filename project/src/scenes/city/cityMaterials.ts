@@ -130,34 +130,31 @@ totalEmissiveRadiance += facadeEmis;
 // 玻璃比墙暗；窗洞外仍是墙体
 diffuseColor.rgb *= mix(1.0, mix(0.55, 0.9, facadeFar), facadeInside * facadeInb);
 diffuseColor.rgb += vec3(0.018, 0.026, 0.040) * facadeFar * facadeFace;
-// ── 底层店铺带（C-A）：橱窗 + 门洞 + 货架 + 招牌霓虹 + 雨棚阴影 ──
-// 配方对齐 MOTHLIGHT 的底层三态档口：玻璃橱窗亮、卷帘门暗、门洞最暗，
-// 上方一条招牌霓虹带，雨棚的阴影压在窗顶。
+// ── 底层店铺带（C-A）：橱窗 + 开合门（无雨棚、无招牌长条）──
+// 用户 m10867：去掉雨棚与那条贯穿整栋的长条，卷帘门改成开合门。
 float shopT = 1.0 - smoothstep(facadeShopH - 0.45, facadeShopH, facadeLocalY);
 float shopIn = shopT * facadeFace * step(facadeMargin, facadeU) * step(facadeU, facadeWallW - facadeMargin);
 if (shopIn > 0.001) {
-  // 店面单元宽 ≈ 3.2 单位（约 5.7 m，两开间），逐单元随机
   float ux = (facadeU - facadeMargin) / 3.2;
   float unitId = floor(ux);
   float uf = fract(ux);
   float unitRand = facadeHash(vec2(unitId * 1.31 + uSeed * 17.0, uSeed * 3.7));
-  // 24% 是门洞（暗），其余是橱窗/卷帘
-  float door = step(0.76, unitRand) * step(abs(uf - 0.5), 0.16);
-  float shutter = step(0.62, unitRand) * (1.0 - door);
+  // 开合门：约 1/3 的店铺开门（中间 32% 宽），门洞是暗的、底部透一点室内暖光
+  float door = step(0.66, unitRand) * step(abs(uf - 0.5), 0.16);
+  // 门框：门洞两侧一条细亮边，读起来像"两扇开着的门"
+  float doorFrame = step(abs(uf - 0.5), 0.175) * (1.0 - step(abs(uf - 0.5), 0.145));
   // 橱窗：暖光 + 两层货架线
   float shelfY = fract((facadeLocalY - 0.25) * 1.6);
   float shelf = 0.55 + 0.45 * smoothstep(0.06, 0.015, abs(shelfY - 0.42));
   vec3 shopLight = mix(vec3(1.0, 0.60, 0.30), vec3(0.92, 0.88, 1.0), step(0.5, unitRand));
   shopLight *= 0.55 + 0.45 * unitRand;
-  // 招牌：店面带顶部 0.9 高的一条霓虹，75% 的店铺亮着
-  float signBand = smoothstep(0.72, 0.92, facadeLocalY / facadeShopH) * (1.0 - smoothstep(0.92, 1.0, facadeLocalY / facadeShopH));
-  vec3 signCol = mix(vec3(1.0, 0.24, 0.62), vec3(0.10, 0.90, 1.0), step(0.5, unitRand));
-  float signOn = step(0.25, facadeHash(vec2(unitId * 3.1 + uSeed, 7.7)));
-  // 雨棚阴影：店面带顶端往下压一条暗带（几何雨棚由 StreetAwnings 渲染）
-  float awningShade = 1.0 - 0.40 * (1.0 - smoothstep(0.0, 0.55, abs(facadeLocalY - facadeShopH * 0.88)));
-  vec3 shopCol = mix(shopLight * shelf, vec3(0.030, 0.032, 0.038), max(door, shutter));
-  shopCol = shopCol * 0.60 + signCol * signOn * signBand * 1.15;
-  totalEmissiveRadiance += shopCol * shopIn * awningShade * uWindowIntensity * 0.9 * (1.0 - facadeFar);
+  // 门洞内部：底部 40% 更亮（室内灯从门里漏出来），上部近黑
+  float doorInner = 0.12 + 0.5 * (1.0 - smoothstep(0.0, facadeShopH * 0.55, facadeLocalY));
+  vec3 shopCol = mix(shopLight * shelf, shopLight * 0.35 + vec3(0.02), door);
+  shopCol = shopCol * 0.85;
+  totalEmissiveRadiance += shopCol * shopIn * uWindowIntensity * 0.85 * (1.0 - facadeFar);
+  totalEmissiveRadiance += vec3(0.9, 0.75, 0.55) * doorFrame * shopIn * 0.25 * uWindowIntensity;
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.45) * door * doorInner * shopIn * 0.22 * uWindowIntensity;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.048, 0.056), shopIn * 0.55);
 }
 `
