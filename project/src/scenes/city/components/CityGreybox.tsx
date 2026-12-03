@@ -41,6 +41,8 @@ import {
 
 /** 城市灰盒 v9：地面修复（绕序）、阶梯科技楼、建筑群占地减半、全息路抬高。 */
 export interface CityGreyboxProps {
+  /** 装饰性加法层总开关（全息屏/灯箱/灯锥/光斑）；排查过曝时默认关闭 */
+  deco?: boolean
   neon?: number
   quality?: Quality
   /** 湿面强度 0–1（与反射层同参）：0 = 纯哑光沥青；越大水洼越黑越亮 */
@@ -97,6 +99,7 @@ function createLightConeMaterial(color: string, intensity: number): THREE.Shader
 }
 
 export default function CityGreybox({
+  deco = true,
   neon = 1.1,
   quality = 'high',
   wetness = 0.6,
@@ -270,7 +273,7 @@ export default function CityGreybox({
       })}
 
       {/* ── 全息斑马线（放大版，见 HoloCrosswalk）── */}
-      <HoloCrosswalk intensity={neon} />
+      {deco && <HoloCrosswalk intensity={neon} />}
 
       {/* ── 交通灯 ── */}
       <group position={[trafficLight.x, 0, trafficLight.z]}>
@@ -299,7 +302,8 @@ export default function CityGreybox({
 
       {/* 旧的全息平板轨道已删除：空中轨道改由 CitySkyTrack（螺旋、水平截面、全息材质）承担 */}
 
-      {/* ── 全息广告屏（贴在朝向道路的墙面上，加法混合）── */}
+      {/* ── 全息广告屏（贴在朝向道路的墙面上，加法混合；deco 关闭时不渲染）── */}
+      <group visible={deco}>
       <mesh
         position={[X0 + TOWER_SIZE + 0.05, 46, Z0 + TOWER_SIZE * 0.55]}
         rotation={[0, Math.PI / 2, 0]}
@@ -330,6 +334,8 @@ export default function CityGreybox({
           opacity={Math.min(0.5, 0.26 + neon * 0.16)}
         />
       </mesh>
+      </group>
+
       {/* ── 底层霓虹灯箱：贴在三栋楼朝路的立面上 ── */}
       {[
         { pos: [X0 + TOWER_SIZE + 0.05, 8.4, Z0 + TOWER_SIZE * 0.2] as const, rot: Math.PI / 2, tex: 0 },
@@ -380,7 +386,8 @@ export default function CityGreybox({
         <pointLight position={[HOLO_X, HOLO_HEIGHT + 2, -4]} intensity={10 * neon} distance={30} decay={2} color="#7cf0c0" />
       )}
 
-      {/* ── 路灯 ── */}
+      <group visible={deco}>
+      {/* ── 路灯（灯锥与落地光斑属于装饰层）── */}
       {lamps.map((lamp, i) => (
         <group key={`lamp-${i}`} position={[lamp.x, 0, lamp.z]}>
           <mesh
@@ -409,6 +416,7 @@ export default function CityGreybox({
           />
         </group>
       ))}
+      </group>
     </group>
   )
 }

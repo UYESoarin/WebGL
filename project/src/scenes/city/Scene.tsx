@@ -71,6 +71,11 @@ export default function CityScene({
   const { hide, only } = useMemo(readDebugFlags, [])
   const show = (id: string) => (only ? only === id : !hide.has(id))
   // 环境探针默认关闭（见下方渲染处的注释），?probe=1 才开
+  // 装饰性加法层（全息屏/灯锥/光斑/斑马线）总开关：?deco=0 关闭，排查过曝用
+  const decoEnabled = useMemo(() => {
+    if (typeof window === 'undefined') return true
+    return new URLSearchParams(window.location.search).get('deco') !== '0'
+  }, [])
   const probeEnabled = useMemo(() => {
     if (typeof window === 'undefined') return false
     return new URLSearchParams(window.location.search).get('probe') === '1'
@@ -111,6 +116,7 @@ export default function CityScene({
       <group scale={k}>
         {show('city') && (
           <CityGreybox
+            deco={decoEnabled}
             neon={neonIntensity}
             quality={quality}
             wetness={reflection}
