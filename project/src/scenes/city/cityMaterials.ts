@@ -55,6 +55,18 @@ uniform float uTierBase;
 float facadeHash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
+
+/** 平滑值噪声（雨痕/污渍用；比哈希直接插值便宜，足够低频使用） */
+float facadeNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = facadeHash(i);
+  float b = facadeHash(i + vec2(1.0, 0.0));
+  float c = facadeHash(i + vec2(0.0, 1.0));
+  float d = facadeHash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
 `
 
 const FACADE_FRAGMENT_MAIN = /* glsl */ `
@@ -169,6 +181,16 @@ if (shopIn > 0.001) {
   totalEmissiveRadiance += vec3(1.0, 0.72, 0.45) * door * doorInner * shopIn * 0.22 * uWindowIntensity;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.048, 0.056), shopIn * 0.55);
 }
+
+// === C-A：竖向雨痕 + 街光洗墙 ===
+// 雨痕：u 方向低频、y 方向几乎不变化 → 拉成一条条竖直污迹。
+// 只压漫反射（不打自发光），否则窗户会被「雨痕」切碎。
+float facadeStreak = smoothstep(0.52, 0.94, facadeNoise(vec2(facadeU * 1.9, facadeLocalY * 0.07 + uSeed * 3.1)));
+diffuseColor.rgb *= 1.0 - facadeStreak * 0.30 * (1.0 - facadeFar) * (1.0 - shopIn);
+
+// 街光洗墙：地面霓虹/路灯打在楼体下部，按高度指数衰减（单位换算 1 unit ≈ 1.78 m）
+float streetWash = exp(-facadeLocalY * 0.42) * 0.16;
+totalEmissiveRadiance += vec3(1.0, 0.66, 0.38) * streetWash * uWindowIntensity * (1.0 - facadeFar);
 `
 
 export interface FacadeOptions {
@@ -216,7 +238,7 @@ export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandard
       .replace('#include <common>', `#include <common>\n${FACADE_FRAGMENT_PATCH}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FACADE_FRAGMENT_MAIN}`)
   }
-  material.customProgramCacheKey = () => 'view-city-facade-v13'
+  material.customProgramCacheKey = () => 'view-city-facade-v14'
   return material
 }
 
