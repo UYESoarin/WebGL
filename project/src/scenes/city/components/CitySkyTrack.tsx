@@ -248,7 +248,7 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
     if (up.lengthSq() < 1e-6) up.set(0, 1, 0)
     up.normalize()
     const right = new THREE.Vector3().crossVectors(up, forward).normalize()
-    node.position.set(p.x, p.y + 0.62, p.z)
+    node.position.set(p.x, p.y + 0.95, p.z)
     node.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, forward))
   })
 
@@ -261,21 +261,21 @@ export default function CitySkyTrack({ speed = 1, quality = 'high' }: CitySkyTra
       {/* 磁浮列车：几何朝 +z，车体水平 */}
       <group ref={trainRef}>
         <mesh material={resources.trainBodyMat} castShadow>
-          <boxGeometry args={[2.6, 1.0, 11]} />
+          <boxGeometry args={[4.4, 1.6, 17]} />
         </mesh>
         <mesh material={resources.trainBodyMat} position={[0, 0.62, 0]}>
-          <boxGeometry args={[2.1, 0.42, 9.4]} />
+          <boxGeometry args={[3.6, 0.7, 14.6]} />
         </mesh>
         {[-1, 1].map((side) => (
-          <mesh key={`win-${side}`} material={resources.trainWindowMat} position={[side * 1.31, 0.02, 0]}>
-            <boxGeometry args={[0.06, 0.26, 8.6]} />
+          <mesh key={`win-${side}`} material={resources.trainWindowMat} position={[side * 2.21, 0.02, 0]}>
+            <boxGeometry args={[0.1, 0.4, 13.4]} />
           </mesh>
         ))}
-        <mesh material={resources.trainHeadMat} position={[0, 0.02, -5.54]}>
-          <boxGeometry args={[1.9, 0.2, 0.08]} />
+        <mesh material={resources.trainHeadMat} position={[0, 0.02, -8.54]}>
+          <boxGeometry args={[3.2, 0.3, 0.12]} />
         </mesh>
-        <mesh material={resources.trainHeadMat} position={[0, 0.02, 5.54]}>
-          <boxGeometry args={[1.9, 0.14, 0.08]} />
+        <mesh material={resources.trainHeadMat} position={[0, 0.02, 8.54]}>
+          <boxGeometry args={[3.2, 0.22, 0.12]} />
         </mesh>
       </group>
     </group>

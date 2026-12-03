@@ -88,37 +88,37 @@ export default function RoofDetails({ neon = 1 }: RoofDetailsProps) {
       {/* ── 科技楼顶：桅杆 + 鞭状天线 + 四角航空障碍灯 ── */}
       <group position={[TOWER_CX, ROOF_Y, TOWER_CZ]}>
         <mesh material={resources.mastMat} castShadow>
-          <cylinderGeometry args={[0.08, 0.16, 8.4, 8]} />
+          <cylinderGeometry args={[0.15, 0.3, 15, 8]} />
         </mesh>
         <mesh material={resources.mastMat} position={[0, 7.6, 0]}>
-          <cylinderGeometry args={[0.03, 0.05, 1.35, 6]} />
+          <cylinderGeometry args={[0.06, 0.1, 2.4, 6]} />
         </mesh>
         <mesh material={resources.mastMat} position={[2.6, 1.6, 0.4]} rotation={[0, 0, 0.14]}>
-          <cylinderGeometry args={[0.03, 0.045, 2.9, 6]} />
+          <cylinderGeometry args={[0.05, 0.08, 5.2, 6]} />
         </mesh>
         <mesh material={resources.mastMat} position={[2.6, 4.2, 0.4]}>
-          <boxGeometry args={[0.1, 0.24, 0.1]} />
+          <boxGeometry args={[0.2, 0.45, 0.2]} />
         </mesh>
         <mesh material={resources.tipMat} position={[0, 15.4, 0]}>
-          <sphereGeometry args={[0.2, 10, 8]} />
+          <sphereGeometry args={[0.38, 10, 8]} />
         </mesh>
         <mesh material={resources.midMat} position={[2.72, 6.9, 0.4]}>
-          <sphereGeometry args={[0.14, 8, 6]} />
+          <sphereGeometry args={[0.26, 8, 6]} />
         </mesh>
       </group>
 
       {resources.cornerLights.map((c, i) => (
         <mesh key={`corner-${i}`} material={resources.cornerMats[i]} position={[c.x, ROOF_Y + 0.35, c.z]}>
-          <sphereGeometry args={[0.19, 10, 8]} />
+          <sphereGeometry args={[0.36, 10, 8]} />
         </mesh>
       ))}
 
       {/* ── 楼顶设备箱：让天际线有层次 ── */}
       <mesh material={resources.boxMat} position={[X0 + 4.2, ROOF_Y + 1.1, Z0 + 12.4]} castShadow>
-        <boxGeometry args={[1.7, 1.05, 1.14]} />
+        <boxGeometry args={[3.2, 2.0, 2.2]} />
       </mesh>
       <mesh material={resources.boxMat} position={[X0 + 13.2, ROOF_Y + 0.8, Z0 + 3.2]} castShadow>
-        <boxGeometry args={[1.05, 0.76, 1.05]} />
+        <boxGeometry args={[2.0, 1.4, 2.0]} />
       </mesh>
       {CITY_BUILDINGS.filter((b) => b.id !== 'tower').map((b) => {
         const cx = (b.xMin + b.xMax) / 2
@@ -126,13 +126,13 @@ export default function RoofDetails({ neon = 1 }: RoofDetailsProps) {
         return (
           <group key={`roof-${b.id}`} position={[cx, b.height, cz]}>
             <mesh material={resources.boxMat} position={[-1.6, 0.7, 0.6]} castShadow>
-              <boxGeometry args={[1.14, 0.67, 0.86]} />
+              <boxGeometry args={[2.2, 1.3, 1.6]} />
             </mesh>
             <mesh material={resources.boxMat} position={[1.8, 0.55, -1.1]} castShadow>
-              <boxGeometry args={[0.86, 0.52, 0.67]} />
+              <boxGeometry args={[1.6, 1.0, 1.3]} />
             </mesh>
             <mesh material={resources.mastMat} position={[2.6, 2.4, 1.4]}>
-              <cylinderGeometry args={[0.03, 0.04, 2.2, 6]} />
+              <cylinderGeometry args={[0.05, 0.07, 4.6, 6]} />
             </mesh>
           </group>
         )

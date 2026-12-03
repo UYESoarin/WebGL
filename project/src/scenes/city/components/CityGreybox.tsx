@@ -207,7 +207,7 @@ export default function CityGreybox({
                 key={`${b.id}-tier-${i}`}
                 geometry={tier.geometry}
                 material={buildingMaterials[b.id][i]}
-                position={[0, PODIUM_HEIGHT + tier.y, 0]}
+                position={[tier.centerX, PODIUM_HEIGHT + tier.y, tier.centerZ]}
                 castShadow
                 receiveShadow
               />
@@ -222,25 +222,25 @@ export default function CityGreybox({
       {/* ── 交通灯 ── */}
       <group position={[trafficLight.x, 0, trafficLight.z]}>
         <mesh
-          geometry={new THREE.CylinderGeometry(0.13, 0.16, TRAFFIC_LIGHT_HEIGHT, 8)}
+          geometry={new THREE.CylinderGeometry(0.11, 0.13, TRAFFIC_LIGHT_HEIGHT, 8)}
           material={materials.pole}
           position={[0, TRAFFIC_LIGHT_HEIGHT / 2, 0]}
           castShadow
         />
         <mesh
-          geometry={new THREE.BoxGeometry(0.24, TRAFFIC_LIGHT_HEAD * 2.1, 0.16)}
+          geometry={new THREE.BoxGeometry(0.36, TRAFFIC_LIGHT_HEAD * 2.1, 0.24)}
           material={materials.pole}
-          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.26, 0]}
+          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.55, 0]}
         />
         <mesh
-          geometry={new THREE.BoxGeometry(0.11, 0.11, 0.04)}
+          geometry={new THREE.BoxGeometry(0.18, 0.18, 0.06)}
           material={materials.red}
-          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.05, 0.1]}
+          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.1, 0.15]}
         />
         <mesh
           geometry={new THREE.BoxGeometry(0.11, 0.11, 0.04)}
           material={materials.greenLight}
-          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.3, 0.1]}
+          position={[0, TRAFFIC_LIGHT_HEIGHT - 0.85, 0.15]}
         />
       </group>
 
@@ -351,7 +351,7 @@ export default function CityGreybox({
       {lamps.map((lamp, i) => (
         <group key={`lamp-${i}`} position={[lamp.x, 0, lamp.z]}>
           <mesh
-            geometry={new THREE.CylinderGeometry(0.05, 0.062, LAMP_HEIGHT, 8)}
+            geometry={new THREE.CylinderGeometry(0.09, 0.11, LAMP_HEIGHT, 8)}
             material={materials.lamp}
             position={[0, LAMP_HEIGHT / 2, 0]}
             castShadow
@@ -363,7 +363,7 @@ export default function CityGreybox({
           />
           {/* 体积光锥：圆锥底面贴地、顶点在灯头，配合加法混合形成「光柱」 */}
           <mesh
-            geometry={new THREE.ConeGeometry(1.05, LAMP_HEIGHT * 0.94, 14, 1, true)}
+            geometry={new THREE.ConeGeometry(2.0, LAMP_HEIGHT * 0.94, 14, 1, true)}
             material={materials.lampCone}
             position={[0, LAMP_HEIGHT * 0.47, 0]}
           />

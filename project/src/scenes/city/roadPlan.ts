@@ -45,9 +45,9 @@ export const SIDEWALK_CORNER_RADIUS = ROAD_CORNER_RADIUS - SIDEWALK_WIDTH
 
 // ── 斑马线 / 交通灯 ────────────────────────────────────────────────────
 export const CROSSWALK_X = 7.6
-export const CROSSWALK_DEPTH = 2.3
+export const CROSSWALK_DEPTH = 4.2
 export const CROSSWALK_STRIPES = 4
-export const CROSSWALK_STRIPE_WIDTH = 0.26
+export const CROSSWALK_STRIPE_WIDTH = 0.5
 
 // ── 全息空中道路（贴 +x 边、通长；v9 抬高） ─────────────────────────────
 export const HOLO_WIDTH = 8
@@ -57,10 +57,10 @@ export const HOLO_Z_FROM = -CITY_HALF
 export const HOLO_Z_TO = CITY_HALF
 
 // ── 以路宽为基准的竖向尺寸 ──────────────────────────────────────────────
-export const LAMP_HEIGHT = 3.4
-export const LAMP_HEAD = 0.16
-export const TRAFFIC_LIGHT_HEIGHT = 2.2
-export const TRAFFIC_LIGHT_HEAD = 0.42
+export const LAMP_HEIGHT = 6.4
+export const LAMP_HEAD = 0.3
+export const TRAFFIC_LIGHT_HEIGHT = 4.6
+export const TRAFFIC_LIGHT_HEAD = 0.6
 
 // ── 建筑 ───────────────────────────────────────────────────────────────
 export interface CityTier {
@@ -287,6 +287,9 @@ export interface TierMesh {
   height: number
   /** 该段在对象空间里的底边 y（盒子是 -h/2，挤出体是 0） */
   baseY: number
+  /** 该段几何已经归心，网格需要平移回它的平面中心（盒子段是 0,0） */
+  centerX: number
+  centerZ: number
 }
 
 /** 每栋楼按 tiers 生成若干段盒体；最底段若声明了 chamfer 则用挤出几何切角 */
@@ -315,13 +318,18 @@ export function buildBuildingTiers(spec: CityBuildingSpec): TierMesh[] {
       })
       geometry.rotateX(-Math.PI / 2)
       geometry.translate(xMin, previousTop, zMax)
-      out.push({ geometry, y: 0, width, depth, height, baseY: 0 })
+      // 关键：挤出段的顶点在「绝对坐标」里（xMin..xMax / zMin..zMax），
+      // 而盒子段的顶点在「以自身中心为原点」。立面着色器按中心约定算窗格
+      // （facadeU = pos + W/2），不归心的话这一面会整体偏出窗口范围——
+      // 商业楼整面发空就是这个原因（探针：bbox x[-4,5.5] z[-20,5.5]）。
+      geometry.translate(-(xMin + xMax) / 2, 0, -(zMin + zMax) / 2)
+      out.push({ geometry, y: 0, width, depth, height, baseY: 0, centerX: (xMin + xMax) / 2, centerZ: (zMin + zMax) / 2 })
     } else {
       // 关键：BoxGeometry 以原点为中心，必须平移到该段的平面中心，
       // 否则所有楼段都会叠在场景中心（v9 渲染成「一摞盒子」的真因）。
       const geometry = new THREE.BoxGeometry(width, height, depth)
       geometry.translate((xMin + xMax) / 2, 0, (zMin + zMax) / 2)
-      out.push({ geometry, y: previousTop + height / 2, width, depth, height, baseY: -height / 2 })
+      out.push({ geometry, y: previousTop + height / 2, width, depth, height, baseY: -height / 2, centerX: 0, centerZ: 0 })
     }
     previousTop = tier.top
     const nextInset = spec.tiers[i + 1]?.inset ?? 0

@@ -116,14 +116,14 @@ assert(HOLO_HEIGHT >= 12, `全息路高度 ${HOLO_HEIGHT} 应 ≥ 12（用户要
 assert(HOLO_HEIGHT < byId.tower.height, '全息路应低于最高塔')
 
 // ── 4. 以路宽为基准的比例 ──
-// 尺度基准（用户 m10472）：单行道 9 单位 = 16 m → 1 单位 ≈ 1.78 m。
-// 真值：路灯杆 6 m / 路 16 m = 0.375；交通灯 4 m / 16 = 0.25；灯罩 0.32 m / 16 = 0.02。
-assert(LAMP_HEIGHT / ROAD_WIDTH >= 0.32 && LAMP_HEIGHT / ROAD_WIDTH <= 0.44, `路灯高/路宽=${(LAMP_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 0.38（6 m 杆 / 16 m 路）`)
+// 尺度口径（用户 m10472 / m10599）：这版是「车身 = 0.8 路宽」的小尺度 diorama，
+// 街道家具按车辆与路宽成比例，而不是真实米制：路灯 ≈ 0.9 车宽、交通灯 ≈ 0.65 车宽。
+assert(LAMP_HEIGHT / ROAD_WIDTH >= 0.62 && LAMP_HEIGHT / ROAD_WIDTH <= 0.80, `路灯高/路宽=${(LAMP_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 0.71（≈0.9 车宽）`)
 assert(
-  TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH >= 0.2 && TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH <= 0.32,
-  `交通灯高/路宽=${(TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 0.25（4 m 灯 / 16 m 路）`,
+  TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH >= 0.44 && TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH <= 0.58,
+  `交通灯高/路宽=${(TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 0.51（≈0.65 车宽）`,
 )
-assert(LAMP_HEAD / ROAD_WIDTH >= 0.012 && LAMP_HEAD / ROAD_WIDTH <= 0.03, `灯头直径/路宽=${(LAMP_HEAD / ROAD_WIDTH).toFixed(3)} 应约 0.02（0.32 m 灯罩 / 16 m 路）`)
+assert(LAMP_HEAD / ROAD_WIDTH >= 0.026 && LAMP_HEAD / ROAD_WIDTH <= 0.042, `灯头直径/路宽=${(LAMP_HEAD / ROAD_WIDTH).toFixed(3)} 应约 0.033（≈0.04 车宽）`)
 
 // ── 5. 斑马线 / 灯位 ──
 const usable = ROAD_WIDTH - 1.2
@@ -301,7 +301,11 @@ for (const b of CITY_BUILDINGS) {
     const d = box.max.z - box.min.z
     assert(w <= b.xMax - b.xMin + 1e-3 && d <= b.zMax - b.zMin + 1e-3, `${b.id} 段尺寸超出声明`)
     if (isBase) {
-      const mid = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2]
+      // 段几何已归心，真实位置 = 几何中心 + 该段网格偏移（centerX/centerZ）
+      const mid = [
+        (box.min.x + box.max.x) / 2 + piece.centerX,
+        (box.min.z + box.max.z) / 2 + piece.centerZ,
+      ]
       assert(Math.abs(mid[0] - cx) < 0.35 && Math.abs(mid[1] - cz) < 0.35, `${b.id} 底段中心偏离楼位（${mid[0].toFixed(2)},${mid[1].toFixed(2)} vs ${cx},${cz}）`)
     }
     // 段几何以自身中心为原点，实际世界高度 = mesh 位置 y + 局部包围盒
