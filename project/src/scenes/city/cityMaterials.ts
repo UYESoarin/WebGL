@@ -215,12 +215,22 @@ export interface FacadeOptions {
   baseY?: number
 }
 
+/**
+ * 排查开关：`?facade=basic` 用朴素 MeshStandardMaterial 顶替立面着色器。
+ * 整屏发白/整面发空这类问题，先用它区分「着色器算错」还是「几何/纹理本身错」。
+ */
+function facadeDebugBasic(): boolean {
+  if (typeof window === 'undefined') return false
+  return new URLSearchParams(window.location.search).get('facade') === 'basic'
+}
+
 export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
     color: options.color,
     roughness: options.roughness ?? 0.42,
     metalness: options.metalness ?? 0.55,
   })
+  if (facadeDebugBasic()) return material
   const uniforms = {
     uLitRatio: { value: options.litRatio },
     uStyle: { value: options.style ?? 1 },
