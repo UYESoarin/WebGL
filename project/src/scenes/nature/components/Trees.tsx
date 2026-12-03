@@ -83,7 +83,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     //   4. riparian 河岸林：贴河的两岸
     type Zone = 'foot' | 'rim' | 'slope' | 'riparian'
     // 平原边缘最容易显得空，所以 rim 占三成
-    const ZONE_ORDER: readonly Zone[] = ['foot', 'foot', 'foot', 'rim', 'rim', 'rim', 'slope', 'slope', 'riparian']
+    const ZONE_ORDER: readonly Zone[] = ['rim', 'rim', 'rim', 'rim', 'foot', 'foot', 'slope', 'slope', 'riparian']
 
     const pickCenter = (zone: Zone): { cx: number; cz: number } | null => {
       for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -149,6 +149,12 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
         if (riverQuery(x, z).shore < 1.2) continue
         const y = sampleHeight(x, z)
         if (y < 0.2 || y > 25) continue
+
+        // 用户要求：平原上的树挪到场景边缘——平原内部（离切线 > 9）一律不长树，
+        // 只有「边缘一圈 + 山脚 + 河岸 + 山坡」有树。这样平原中央保持开阔的草场，
+        // 林的边界由切片边缘收口。
+        const rimDist = half - Math.max(Math.abs(x), Math.abs(z))
+        if (zone !== 'slope' && zone !== 'foot' && rimDist > 9) continue
 
         // 山坡上的树更小（高海拔/风大）；平原与边缘的整体放大一档
         // （用户反馈：平原树木偏小）
