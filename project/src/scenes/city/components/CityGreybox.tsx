@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react'
+import { registerReflectionExcluded } from '../reflectionExclusions'
+import { useEffect, useMemo, useRef } from 'react'
 import HoloCrosswalk from './HoloCrosswalk'
 import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
@@ -106,6 +107,16 @@ export default function CityGreybox({
     sync(materials.sidewalk, 'uNeon', neon)
   }, [materials, neon])
 
+  // 平面反射的镜像 pass 里要藏掉地面自身（否则路面映自己会出条纹/自遮挡噪点）
+  const roadRef = useRef<THREE.Mesh>(null)
+  const sidewalkRef = useRef<THREE.Mesh>(null)
+  useEffect(() => {
+    const offs: (() => void)[] = []
+    if (roadRef.current) offs.push(registerReflectionExcluded(roadRef.current))
+    if (sidewalkRef.current) offs.push(registerReflectionExcluded(sidewalkRef.current))
+    return () => offs.forEach((off) => off())
+  }, [])
+
   const roadGeometry = useMemo(() => flatShapeToGeometry(buildRoadShape()), [])
   // 人行道用「有厚度的板」：多出 3 厘米路缘侧壁，不再是浮空平面
   const sidewalkGeometry = useMemo(() => slabShapeToGeometry(buildSidewalkShape(), CURB_HEIGHT), [])
@@ -148,11 +159,11 @@ export default function CityGreybox({
     <group>
       {/* ── 圆角 L 形车行道 ── */}
       {!hideGround && (
-        <mesh geometry={roadGeometry} material={materials.road} position={[0, 0.02, 0]} receiveShadow />
+        <mesh ref={roadRef} geometry={roadGeometry} material={materials.road} position={[0, 0.02, 0]} receiveShadow />
       )}
       {/* ── 圆角 L 形人行道 ── */}
       {!hideGround && (
-        <mesh geometry={sidewalkGeometry} material={materials.sidewalk} position={[0, 0.05 - CURB_HEIGHT, 0]} receiveShadow />
+        <mesh ref={sidewalkRef} geometry={sidewalkGeometry} material={materials.sidewalk} position={[0, 0.05 - CURB_HEIGHT, 0]} receiveShadow />
       )}
 
       {/* ── 街区台基（建筑地面层，v9 收到 20×20）── */}

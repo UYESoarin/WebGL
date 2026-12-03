@@ -10,6 +10,7 @@ import RoofDetails from './components/RoofDetails'
 import CityRain from './components/CityRain'
 import CitySkyTrack from './components/CitySkyTrack'
 import SceneProbe from './components/SceneProbe'
+import WetReflection from './components/WetReflection'
 import { CITY_HALF } from './roadPlan'
 
 /** 内容作者尺度：与 roadPlan 的规划半径一致 */
@@ -63,6 +64,8 @@ export default function CityScene({
 }: SceneRuntimeProps) {
   const fogDensity = num(params.fogDensity, 0.016)
   const neonIntensity = num(params.neonIntensity, 1.1)
+  // C3：湿面平面反射强度（0 = 关闭；low 画质由组件内部直接返回 null）
+  const reflection = num(params.reflection, 0.6)
   const rainAmount = num(params.rainAmount, 0.3)
   const trafficSpeed = num(params.trafficSpeed, 1)
   const { hide, only } = useMemo(readDebugFlags, [])
@@ -112,10 +115,9 @@ export default function CityScene({
         {show('traffic') && <CityTraffic speed={trafficSpeed} quality={quality} />}
         {show('roof') && <RoofDetails neon={neonIntensity} />}
         {/* 水洼的真实平面反射（Reflector：镜像相机渲一张 RT，按遮罩贴回路面） */}
-        {/* 平面反射暂时关闭（用户 m08768：倒影先不要了）。
-            组件与 `reflectionExclusions` 排除表都保留，恢复时把下面这行注释放开即可。
-        <WetReflection wetness={0} quality={quality} />
-        */}
+        {/* C3 湿面平面反射：Reflector 渲一张镜像 RT，按水洼遮罩贴回路面。
+            镜像 pass 里会隐藏地面自身与贴地加法层（reflectionExclusions）。 */}
+        {reflection > 0.01 && <WetReflection wetness={reflection} quality={quality} />}
         {/* 涟漪/水面微光层 */}
         {/* 水膜加法层也一并停用（用户 m08800：框中仍有明显分层）。
             它是一整块平面盖在「车行道 + 人行道」两种不同高度的面上，

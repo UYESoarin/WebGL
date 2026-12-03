@@ -35,6 +35,7 @@ const FRAGMENT = /* glsl */ `
   varying vec4 vUv;
   varying vec2 vLocal;
   varying float vSurface;
+  varying vec3 vWorldPos;
 
   float h21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -87,10 +88,16 @@ const FRAGMENT = /* glsl */ `
     refl += texture2DProj(tDiffuse, projected + vec4(0.0, 0.0012, 0.0, 0.0)).rgb * 0.15;
     refl += texture2DProj(tDiffuse, projected - vec4(0.0, 0.0012, 0.0, 0.0)).rgb * 0.15;
 
+    // 菲涅尔：掠射角（视线几乎平行地面）反射最强，俯视时最弱——
+    // 这是「湿沥青」与「一面镜子」的区别所在。
+    vec3 viewDir = normalize(cameraPosition - vWorldPos);
+    float ndv = clamp(abs(viewDir.y), 0.0, 1.0);
+    float fresnel = mix(1.0, 0.28, pow(ndv, 0.65));
+
     // 人行道反射弱一档（铺装面粗糙）
-    float strength = uStrength * water * mix(1.0, 0.5, vSurface);
+    float strength = uStrength * water * mix(1.0, 0.5, vSurface) * fresnel;
     // 夜景整体偏暗，反射层再提亮一档，否则「有反射但看不见」
-    gl_FragColor = vec4(refl * strength * 1.15, strength);
+    gl_FragColor = vec4(refl * strength * 1.35, strength);
   }
 `
 
@@ -100,12 +107,15 @@ const VERTEX = /* glsl */ `
   varying vec4 vUv;
   varying vec2 vLocal;
   varying float vSurface;
+  varying vec3 vWorldPos;
 
   void main() {
     vUv = textureMatrix * vec4(position, 1.0);
     vLocal = position.xz;
     vSurface = aSurface;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vWorldPos = world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
   }
 `
 
@@ -135,7 +145,7 @@ export default function WetReflection({ wetness = 0.85, quality = 'high' }: WetR
     mat.fragmentShader = FRAGMENT
     mat.uniforms.uTime = { value: 0 }
     mat.uniforms.uWetness = { value: wetness }
-    mat.uniforms.uStrength = { value: 0.85 }
+    mat.uniforms.uStrength = { value: 0.9 }
     mat.transparent = true
     mat.depthWrite = false
     mat.blending = THREE.AdditiveBlending

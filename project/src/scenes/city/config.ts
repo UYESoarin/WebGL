@@ -53,6 +53,17 @@ export const cityConfig: SceneConfig = {
       group: '霓虹',
     },
     {
+      key: 'reflection',
+      label: '湿面反射',
+      type: 'slider',
+      default: 0.6,
+      min: 0,
+      max: 1,
+      step: 0.02,
+      description: '车行道水洼的平面反射强度；0 = 关闭（low 画质恒关）',
+      group: '霓虹',
+    },
+    {
       key: 'trafficSpeed',
       label: '交通速度',
       type: 'slider',
