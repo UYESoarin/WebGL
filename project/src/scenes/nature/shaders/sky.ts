@@ -40,7 +40,9 @@ void main() {
 
   // 2) 太阳盘 + 光晕
   float sd = max(dot(dir, uSunDir), 0.0);
-  sky += uSunColor * (pow(sd, 240.0) * 1.8 + pow(sd, 9.0) * 0.22 + pow(sd, 2.0) * 0.05);
+  // 太阳晕：三级衰减里最外那级原来是 pow(sd,2)*0.05 —— 它在整个天幕上铺了一层白光，
+  // 画面因此「上半屏发白」。改成更陡的幂（sd^6），只保留太阳附近一小圈。
+  sky += uSunColor * (pow(sd, 240.0) * 1.8 + pow(sd, 14.0) * 0.20 + pow(sd, 6.0) * 0.04);
 
   // 3) 卷云：方向投影到平面再采样，随 uTime 缓慢漂移
   vec2 cuv = dir.xz / (max(dir.y, 0.04) + 0.20) * 0.55;
