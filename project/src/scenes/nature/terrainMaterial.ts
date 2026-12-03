@@ -73,6 +73,8 @@ ${NATURE_STYLE_GLSL}
     // 坡度：1 = 平地，0 = 陡壁
     float flatness = clamp(vTerrainNormal.y, 0.0, 1.0);
     float steep = 1.0 - smoothstep(0.55, 0.92, flatness);
+    // 统一风格用的「受光程度」：固定光向（与场景主光同侧），岩壁亮暗因此只有两端
+    float ndlTerrain = clamp(dot(vTerrainNormal, normalize(vec3(0.45, 0.72, 0.33))), 0.0, 1.0);
 
     // 三层不同频率的噪声：低频决定「地块」，高频打碎边界
     float nLow = view_noise(wp * 0.045);
@@ -84,7 +86,7 @@ ${NATURE_STYLE_GLSL}
     float h = vTerrainWorld.y;
     float grassW = 1.0 - smoothstep(6.0, 14.0, h);
     float screeW = smoothstep(6.0, 16.0, h) * (1.0 - smoothstep(21.0, 26.0, h));
-    float snowW = smoothstep(20.0, 26.0, h) * (1.0 - steep * 0.85);
+    float snowW = smoothstep(21.0, 23.6, h) * (1.0 - steep * 1.15);
     // 陡壁一律露岩
     float rockW = clamp(steep * 1.1 + (1.0 - grassW - screeW - snowW) * 0.35, 0.0, 1.0);
 
@@ -92,10 +94,14 @@ ${NATURE_STYLE_GLSL}
     // 草地按「地块噪声 + 高度」走四段 ramp（低处深青、坡顶黄绿）
     float grassTone = clamp(patchy * 0.72 + smoothstep(1.0, 7.0, h) * 0.34 + nHigh * 0.10, 0.0, 1.0);
     vec3 grass = nsGrass(grassTone);
-    // 碎石坡：草与岩的中间态，保留一点暖褐
-    vec3 scree = mix(nsRock(0.18 + nMid * 0.30, 0.25), vec3(0.42, 0.34, 0.24), 0.45);
-    vec3 rock = nsRock(0.30 + nHigh * 0.55, clamp(0.65 - flatness * 0.8, 0.0, 1.0));
-    vec3 snow = nsSnow(0.35 + nHigh * 0.65);
+    // 碎石坡：草与岩的中间态，但**不留中间灰**——只保留「受光暖褐 / 背光冷青」两端
+    float screeLit = smoothstep(0.25, 0.75, ndlTerrain * 0.7 + nMid * 0.3);
+    vec3 scree = mix(vec3(0.24, 0.29, 0.31), vec3(0.55, 0.47, 0.32), screeLit);
+    // 山体：两色 + 窄过渡（雪线也收窄，避免大面积灰白）
+    float rockLit = smoothstep(0.30, 0.62, ndlTerrain * 0.75 + nHigh * 0.25);
+    vec3 rock = mix(vec3(0.20, 0.26, 0.30), vec3(0.66, 0.70, 0.66), rockLit);
+    rock = mix(rock, vec3(0.20, 0.34, 0.22), clamp(0.55 - h * 0.02, 0.0, 0.55)); // 低处混一点草青
+    vec3 snow = nsSnow(0.30 + ndlTerrain * 0.55 + nHigh * 0.15);
 
     float totalW = grassW + screeW + snowW + rockW + 1e-4;
     vec3 splat = (grass * grassW + scree * screeW + snow * snowW + rock * rockW) / totalW;

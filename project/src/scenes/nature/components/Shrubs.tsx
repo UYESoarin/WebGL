@@ -58,7 +58,8 @@ export default function Shrubs({ density }: ShrubsProps) {
       dummy.scale.set(s * (0.85 + rand() * 0.4), s * (0.6 + rand() * 0.3), s * (0.85 + rand() * 0.4))
       dummy.updateMatrix()
       instanced.setMatrixAt(written, dummy.matrix)
-      color.setHSL(0.24 + rand() * 0.06, 0.3 + rand() * 0.16, 0.22 + rand() * 0.1)
+      // 统一风格：灌木也走高饱和（深绿→青绿之间），与草/树的色阶同源
+      color.setHSL(0.21 + rand() * 0.07, 0.52 + rand() * 0.26, 0.17 + rand() * 0.11)
       instanced.setColorAt(written, color)
       written += 1
     }

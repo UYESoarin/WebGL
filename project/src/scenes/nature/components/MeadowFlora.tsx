@@ -254,8 +254,9 @@ export default function MeadowFlora({ quality = 'high' }: MeadowFloraProps) {
         dummy.scale.setScalar(s.scale)
         dummy.updateMatrix()
         bushMesh.setMatrixAt(i, dummy.matrix)
+        // 统一风格：花丛的叶团改成更饱和的绿，避免与草地的色阶脱节
         const green = 0.82 + s.color * 0.06
-        bushMesh.setColorAt(i, color.setRGB(0.18 * green, 0.3 * green, 0.14 * green))
+        bushMesh.setColorAt(i, color.setRGB(0.10 * green, 0.34 * green, 0.10 * green))
       })
       bushMesh.count = bushes.length
       bushMesh.instanceMatrix.needsUpdate = true
