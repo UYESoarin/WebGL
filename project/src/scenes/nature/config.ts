@@ -31,6 +31,8 @@ export const natureConfig: SceneConfig = {
     // 景深：相机距离约 31、展台跨度 26 → 清晰带 32，前后各虚一点形成移轴感
     // 景深：相机距离约 31，清晰带 20 → 山体清楚、山脚与远空虚开
     dof: { focusRange: 20, bokehScale: 2.6, targetY: 3 },
+    // N5 绘画感：只抹平坦面（草地/天空/雪坡），山棱与树冠边缘保持锐利
+    painterly: { strength: 0.6, brush: 1.9 },
   },
   params: [
     {
@@ -84,7 +86,7 @@ export const natureConfig: SceneConfig = {
       key: 'cloudAmount',
       label: '云量',
       type: 'slider',
-      default: 0.45,
+      default: 0.1,
       min: 0,
       max: 1,
       step: 0.05,
@@ -95,7 +97,7 @@ export const natureConfig: SceneConfig = {
       key: 'cloudHeight',
       label: '云层高度',
       type: 'slider',
-      default: 6.5,
+      default: 10,
       min: 1,
       max: 12,
       step: 0.5,
@@ -106,7 +108,7 @@ export const natureConfig: SceneConfig = {
       key: 'cloudThickness',
       label: '云层厚度',
       type: 'slider',
-      default: 1,
+      default: 0.4,
       min: 0.4,
       max: 2,
       step: 0.05,

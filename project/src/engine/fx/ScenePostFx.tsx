@@ -8,11 +8,12 @@ import {
   Vignette,
 } from '@react-three/postprocessing'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { ReactElement } from 'react'
 import * as THREE from 'three'
 import { cameraHandle } from '../camera'
 import type { DepthOfFieldEffect } from 'postprocessing'
+import { PainterlyEffect } from './painterlyEffect'
 import type { Quality, ScenePostFxConfig } from '../../types/scene'
 
 interface ScenePostFxProps {
@@ -123,6 +124,32 @@ export default function ScenePostFx({
   const saturation = config.saturation ?? 0
   if (saturation !== 0) {
     effects.push(<HueSaturation key="hue-saturation" saturation={saturation} />)
+  }
+
+  // 绘画感（N5）：放在调色之后、暗角之前——先让颜色定型，再抹笔触，
+  // 否则暗角会被一起平均掉。低画质与中画质自动减半（它要 9 次采样）。
+  const painterlyConfig = config.painterly
+  const painterlyEnabled = Boolean(painterlyConfig) && quality !== 'low'
+  const painterlyStrength = (painterlyConfig?.strength ?? 0.6) * (quality === 'medium' ? 0.6 : 1)
+  const painterlyBrush = painterlyConfig?.brush ?? 1.9
+  const painterlyRef = useRef<PainterlyEffect | null>(null)
+  useEffect(() => {
+    const effect = painterlyRef.current
+    if (!effect) return
+    effect.strength = painterlyStrength
+    effect.brush = painterlyBrush
+  })
+  if (painterlyEnabled) {
+    effects.push(
+      <primitive
+        key="painterly"
+        object={painterlyRef.current ?? (painterlyRef.current = new PainterlyEffect({
+          strength: painterlyStrength,
+          brush: painterlyBrush,
+        }))}
+        dispose={null}
+      />,
+    )
   }
 
   const vignette = config.vignette ?? 0

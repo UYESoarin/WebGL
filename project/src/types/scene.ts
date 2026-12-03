@@ -92,6 +92,16 @@ export interface ScenePostFxConfig {
     /** 焦平面世界坐标 Y，默认 0（=展台顶面上方一点） */
     targetY?: number
   }
+  /**
+   * 绘画感后期（N5）：按局部方差把「平坦面」抹成大片笔触、保留结构线。
+   * 只给需要动画电影质感的场景开（目前是自然）。
+   */
+  painterly?: {
+    /** 0 = 关闭，1 = 最强，默认 0.6 */
+    strength?: number
+    /** 笔刷半径（像素），默认 1.9 */
+    brush?: number
+  }
 }
 
 /** 运行时性能采样（HUD 显示 + 后续画质自适应） */
