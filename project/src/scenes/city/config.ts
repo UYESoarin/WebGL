@@ -1,5 +1,5 @@
 import type { SceneConfig } from '../../types/scene'
-import { CITY_HALF } from './roadPlan'
+import { CITY_HALF } from './scale'
 
 /**
  * 城市场景参数（V2-C 重做）。

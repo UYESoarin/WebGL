@@ -1,6 +1,12 @@
+import { Suspense, lazy } from 'react'
 import Navbar from './Navbar'
 import SceneSelector from './SceneSelector'
-import HeroPlanet from './HeroPlanet'
+
+/**
+ * 首页星球是第二个 WebGL 上下文，且会把 R3F/three 拖进首页首屏。
+ * 这里再包一层懒加载：首屏只出占位圆，渲染器分包在浏览器空闲时再取。
+ */
+const HeroPlanet = lazy(() => import('./HeroPlanet'))
 
 export default function HomePage() {
   const scrollToExplore = () => {
@@ -29,7 +35,9 @@ export default function HomePage() {
             </a>
           </div>
         </div>
-        <HeroPlanet accent="#38bdf8" />
+        <Suspense fallback={<div className="hero-planet-fallback" aria-hidden="true" />}>
+          <HeroPlanet accent="#38bdf8" />
+        </Suspense>
       </section>
 
       <SceneSelector />

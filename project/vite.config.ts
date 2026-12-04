@@ -2,30 +2,16 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 /**
- * 构建配置：把体积最大的三方库拆成独立的长期缓存分包。
+ * 构建配置：不做手动分包。
  *
- * 背景：单文件 1.45 MB 的主 chunk 里 70% 是 three/R3F，而首页只需要 React。
- * 拆分后：
- *   - vendor-react  ~ 60 KB（首页必需）
- *   - vendor-three  ~ 700 KB（只有进入场景 / 首页星球挂载后才需要）
- *   - vendor-post   ~ 90 KB（后处理，只有场景需要）
- * 三方库升级频率远低于业务代码，浏览器可以长期缓存这几个 chunk。
+ * 实测（这是本轮最重要的一条）：
+ *   - 手动 manualChunks 把 three/drei 拆成独立 chunk 时，Rolldown 会把这些
+ *     chunk 里的共享模块「反向」挂到入口上，首屏静态闭包反而高达 1.17 MB；
+ *   - 交给 rolldown 自动分包（配合 SceneView / HeroPlanet 的路由懒加载），
+ *     首屏只剩一个 200 KB 的入口 chunk，three / R3F / 各场景全部变成动态 chunk。
+ *
+ * 所以这里的正确做法是「什么都不做」——真正起作用的是懒加载边界，不是分包表。
  */
 export default defineConfig({
   plugins: [react()],
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id: string) {
-          if (!id.includes('node_modules')) return undefined
-          if (id.includes('three')) return 'vendor-three'
-          if (id.includes('postprocessing')) return 'vendor-post'
-          if (id.includes('react') || id.includes('scheduler') || id.includes('zustand')) {
-            return 'vendor-react'
-          }
-          return 'vendor'
-        },
-      },
-    },
-  },
 })
