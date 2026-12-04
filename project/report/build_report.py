@@ -936,24 +936,25 @@ def appendix(doc):
         doc,
         "project/\n"
         "├─ src/\n"
-        "│  ├─ app/          App.tsx  SceneView.tsx  useSceneRouter.ts  sceneRegistry.ts\n"
-        "│  ├─ engine/       SceneViewport  CameraController  DioramaBase  ScenePostFx\n"
-        "│  │                ViewportEnvironment  StageLight  MetricsProbe  shaders/noise.ts\n"
-        "│  ├─ components/   home/（HomePage SceneCard SceneSelector HeroPlanet）\n"
-        "│  │                scene/（HUD SceneParamPanel LoadingScreen ErrorBoundary）\n"
+        "│  ├─ app/         App.tsx  SceneView.tsx  useSceneRouter.ts  sceneRegistry.ts\n"
+        "│  ├─ engine/      SceneViewport  CameraController  DioramaBase  ScenePostFx\n"
+        "│  │               ViewportEnvironment  StageLight  MetricsProbe  shaders/noise.ts\n"
+        "│  ├─ components/  home/（HomePage SceneCard SceneSelector HeroPlanet）\n"
+        "│  │               scene/（HUD SceneParamPanel LoadingScreen ErrorBoundary）\n"
         "│  ├─ scenes/\n"
-        "│  │  ├─ underwater/  config.ts Scene.tsx components/ shaders/ terrain.ts fishSchooling.ts\n"
-        "│  │  ├─ nature/      config.ts Scene.tsx components/ shaders/ terrain.ts terrainMaterial.ts\n"
-        "│  │  │               style.ts vegetation/crown.ts paintCanvas.ts\n"
-        "│  │  ├─ city/        config.ts Scene.tsx scale.ts roadPlan.ts cityMaterials.ts components/\n"
-        "│  │  └─ space/       config.ts Scene.tsx shaders/blackHole.ts components/BlackHole.tsx\n"
-        "│  ├─ types/scene.ts        唯一的类型与参数契约\n"
+        "│  │  ├─ underwater/  config.ts Scene.tsx components/ terrain.ts fishSchooling.ts\n"
+        "│  │  ├─ nature/      config.ts Scene.tsx components/ terrain.ts terrainMaterial.ts\n"
+        "│  │  │               style.ts  vegetation/crown.ts  paintCanvas.ts\n"
+        "│  │  ├─ city/        config.ts Scene.tsx scale.ts roadPlan.ts cityMaterials.ts\n"
+        "│  │  └─ space/       config.ts Scene.tsx shaders/blackHole.ts BlackHole.tsx\n"
+        "│  ├─ types/scene.ts    唯一的类型与参数契约\n"
         "│  └─ styles/global.css\n"
-        "├─ scripts/        check-glsl.mjs  check-shader-snippets.mjs  check-city-plan.ts  make-placeholders.mjs\n"
-        "├─ docs/           ARCHITECTURE.md  ACCEPTANCE.md  STATUS.md  RESOURCES.md  ASSET_PIPELINE.md\n"
-        "│                 README.md（索引）  refs/（参考拆解 + 目标图 + 规划图）  assets/ASSET_REGISTER.md\n"
-        "├─ public/         程序化占位资产（SVG 缩略图、占位 GLB/PNG）\n"
-        "└─ report/         本报告与生成脚本（figs.py / build_report.py）\n",
+        "├─ scripts/       check-glsl.mjs  check-shader-snippets.mjs  check-city-plan.ts\n"
+        "│                make-placeholders.mjs\n"
+        "├─ docs/          ARCHITECTURE  ACCEPTANCE  STATUS  RESOURCES  ASSET_PIPELINE\n"
+        "│                README（索引）  refs/（参考拆解·目标图·规划图）  assets/\n"
+        "├─ public/        程序化占位资产（SVG 缩略图、占位 GLB/PNG）\n"
+        "└─ report/        本报告与生成脚本（figs.py / build_report.py）\n",
     )
 
     heading(doc, "附录 D  技术栈版本", 1)
@@ -986,16 +987,16 @@ def appendix(doc):
     body(doc, "感谢课程提供的图形学基础训练，也感谢这些开源作者把工程细节公开出来。")
 
 
-def code_block(doc, text: str):
+def code_block(doc, text: str, size: float = 9.5):
     for line in text.rstrip("\n").split("\n"):
         p = doc.add_paragraph()
         pf = p.paragraph_format
         pf.space_after = Pt(0)
         pf.space_before = Pt(0)
         pf.line_spacing = 1.15
-        pf.left_indent = Cm(0.6)
+        pf.left_indent = Cm(0.25)
         r = p.add_run(line if line else " ")
-        set_run_font(r, 9.5, cn=CN_BODY, en="Consolas")
+        set_run_font(r, size, cn=CN_BODY, en="Consolas")
         shade_paragraph(p, "F3F5F7")
 
 
