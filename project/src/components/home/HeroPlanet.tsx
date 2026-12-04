@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame } from '@react-three/fiber'
 
@@ -149,12 +149,12 @@ function createIceGiantTexture(): THREE.CanvasTexture {
 const AXIS_TILT_Z = -0.35
 const AXIS_TILT_X = 0.12
 
-function PlanetMesh({ accent }: HeroPlanetProps) {
+function PlanetMesh({ accent, animate }: HeroPlanetProps & { animate: boolean }) {
   const spin = useRef<THREE.Group>(null)
   const map = useMemo(() => createIceGiantTexture(), [])
 
   useFrame((_, delta) => {
-    if (!spin.current) return
+    if (!spin.current || !animate) return
     // 绕自身 Y 轴自转（外层 group 负责倾角）
     spin.current.rotation.y += Math.min(delta, 0.05) * 0.16
   })
@@ -188,18 +188,62 @@ function PlanetMesh({ accent }: HeroPlanetProps) {
  * 相机距离留余量：球半径 1、fov 30 → 半视角 15°，球张角 atan(1/4.3) ≈ 13.1°，完整入画。
  */
 export default function HeroPlanet({ accent }: HeroPlanetProps) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  // 首屏不必立刻创建第二个 WebGL 上下文：等浏览器空闲再挂载 Canvas
+  const [mounted, setMounted] = useState(false)
+  // 星球滚出视口或标签页隐藏时停掉渲染循环（省 GPU）
+  const [visible, setVisible] = useState(true)
+  const [reducedMotion, setReducedMotion] = useState(false)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    setReducedMotion(mq.matches)
+    const onMq = () => setReducedMotion(mq.matches)
+    mq.addEventListener('change', onMq)
+
+    const idle = window.requestIdleCallback
+      ? window.requestIdleCallback(() => setMounted(true), { timeout: 1200 })
+      : window.setTimeout(() => setMounted(true), 300)
+
+    return () => {
+      mq.removeEventListener('change', onMq)
+      if (window.cancelIdleCallback && typeof idle === 'number') window.cancelIdleCallback(idle)
+    }
+  }, [])
+
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(entry.isIntersecting),
+      { threshold: 0.05 },
+    )
+    observer.observe(host)
+    const onVisibility = () => setVisible(!document.hidden && observer.takeRecords().every((r) => r.isIntersecting))
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
   return (
-    <div className="hero-planet">
-      <Canvas
-        dpr={[1, 1.6]}
-        camera={{ position: [0, 0, 4.3], fov: 30 }}
-        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-      >
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[-2.4, 1.6, 2.6]} intensity={2.2} />
-        <directionalLight position={[2.6, -1.0, -2.0]} intensity={0.4} color="#7dd3fc" />
-        <PlanetMesh accent={accent} />
-      </Canvas>
+    <div className="hero-planet" ref={hostRef}>
+      {mounted ? (
+        <Canvas
+          dpr={[1, 1.6]}
+          frameloop={visible ? 'always' : 'never'}
+          camera={{ position: [0, 0, 4.3], fov: 30 }}
+          gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+        >
+          <ambientLight intensity={0.5} />
+          <directionalLight position={[-2.4, 1.6, 2.6]} intensity={2.2} />
+          <directionalLight position={[2.6, -1.0, -2.0]} intensity={0.4} color="#7dd3fc" />
+          <PlanetMesh accent={accent} animate={!reducedMotion} />
+        </Canvas>
+      ) : (
+        <div className="hero-planet-fallback" aria-hidden="true" />
+      )}
     </div>
   )
 }

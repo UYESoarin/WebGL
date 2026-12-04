@@ -17,7 +17,13 @@ export default function SceneCard({ meta, onEnter }: SceneCardProps) {
       style={{ '--scene-accent': meta.accent } as CSSProperties}
       onClick={() => onEnter(meta.id)}
     >
-      <img className="scene-card-cover" src={meta.thumbnail} alt={`${meta.title} 预览`} />
+      <img
+        className="scene-card-cover"
+        src={meta.thumbnail}
+        alt={`${meta.title} 预览`}
+        loading="lazy"
+        decoding="async"
+      />
       <span className="scene-card-order" style={{ backgroundColor: meta.accent }}>
         0{meta.order + 1}
       </span>

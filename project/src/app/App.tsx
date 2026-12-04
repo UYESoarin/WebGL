@@ -1,8 +1,16 @@
+import { Suspense, lazy } from 'react'
 import { useSceneController } from './sceneController'
 import { useSceneRouter } from './useSceneRouter'
-import SceneView from './SceneView'
 import HomePage from '../components/home/HomePage'
+import LoadingScreen from '../components/scene/LoadingScreen'
 import RuntimeErrorOverlay from '../components/RuntimeErrorOverlay'
+
+/**
+ * 场景视口是唯一会拖入 three / R3F / postprocessing 的入口。
+ * 首页不需要它，所以按路由懒加载：首屏只下载 React + 首页样式，
+ * 点进场景时才去取渲染器分包（配合 SceneSelector 的悬停预取）。
+ */
+const SceneView = lazy(() => import('./SceneView'))
 
 /**
  * 顶层视图切换：
@@ -17,7 +25,13 @@ export default function App() {
 
   return (
     <>
-      {sceneId === null ? <HomePage /> : <SceneView />}
+      {sceneId === null ? (
+        <HomePage />
+      ) : (
+        <Suspense fallback={<LoadingScreen label="正在加载渲染器…" />}>
+          <SceneView />
+        </Suspense>
+      )}
       <RuntimeErrorOverlay />
     </>
   )

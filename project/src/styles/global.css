@@ -1588,3 +1588,69 @@ button {
   pointer-events: none;
   z-index: 80;
 }
+
+/* ============================================================
+   前端优化层（2026-12）：首屏占位、焦点可见、减少动态、交互手感
+   只做「加法」，不改上面已有的布局规则
+   ============================================================ */
+
+/* 首页星球：Canvas 延迟挂载期间用同尺寸占位，避免布局跳动 */
+.hero-planet-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 30%, rgba(180, 232, 255, 0.55), rgba(38, 86, 130, 0.25) 42%, rgba(8, 14, 24, 0) 66%),
+    radial-gradient(circle at 50% 50%, #2f7fa8 0%, #17415c 58%, #0a1a26 100%);
+  box-shadow:
+    0 0 0 1px rgba(125, 211, 252, 0.16) inset,
+    0 24px 80px rgba(56, 189, 248, 0.18);
+}
+
+/* 键盘焦点：只在键盘导航时出现，且与主题色一致 */
+.scene-card:focus-visible,
+.track-arrow:focus-visible,
+.scene-card-enter:focus-visible,
+.hero-cta:focus-visible,
+.hero-link:focus-visible,
+.hud-btn:focus-visible,
+.param-row button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+/* 卡片/按钮的过渡统一缓动，避免「瞬移感」 */
+.scene-card,
+.scene-card-cover,
+.scene-card-enter,
+.track-arrow,
+.hero-cta {
+  transition:
+    transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 200ms ease,
+    border-color 200ms ease;
+}
+
+/* 拖动/点击时不选中文字（HUD 与卡片区域） */
+.hud,
+.scene-card,
+.track-arrow {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 尊重系统「减少动态效果」：关掉自转、过渡和惯性滚动 */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
