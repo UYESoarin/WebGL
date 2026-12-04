@@ -1,0 +1,410 @@
+{
+ "ocean": [
+  {
+   "key": "fishMode",
+   "label": "鱼群模式",
+   "type": "select",
+   "default": "'school'",
+   "min": "",
+   "max": ""
+  },
+  {
+   "key": "fishCount",
+   "label": "鱼群数量",
+   "type": "slider",
+   "default": "44",
+   "min": "0",
+   "max": "90"
+  },
+  {
+   "key": "fishSpeed",
+   "label": "游动速度",
+   "type": "slider",
+   "default": "0.8",
+   "min": "0.1",
+   "max": "2"
+  },
+  {
+   "key": "fogDensity",
+   "label": "水体浓度",
+   "type": "slider",
+   "default": "0.08",
+   "min": "0.012",
+   "max": "0.16"
+  },
+  {
+   "key": "causticsIntensity",
+   "label": "焦散强度",
+   "type": "slider",
+   "default": "0.38",
+   "min": "0",
+   "max": "1"
+  },
+  {
+   "key": "causticsScale",
+   "label": "焦散密度",
+   "type": "slider",
+   "default": "0.22",
+   "min": "0.05",
+   "max": "0.6"
+  },
+  {
+   "key": "causticsSpeed",
+   "label": "焦散速度",
+   "type": "slider",
+   "default": "0.55",
+   "min": "0",
+   "max": "2"
+  },
+  {
+   "key": "waveHeight",
+   "label": "浪高",
+   "type": "slider",
+   "default": "1.3",
+   "min": "0",
+   "max": "2.5"
+  },
+  {
+   "key": "waveDensity",
+   "label": "涌浪密度",
+   "type": "slider",
+   "default": "1",
+   "min": "0.5",
+   "max": "2.5"
+  },
+  {
+   "key": "rippleDensity",
+   "label": "波纹密度",
+   "type": "slider",
+   "default": "1",
+   "min": "0.2",
+   "max": "3"
+  },
+  {
+   "key": "waveSpeed",
+   "label": "浪速",
+   "type": "slider",
+   "default": "1",
+   "min": "0.2",
+   "max": "2.2"
+  },
+  {
+   "key": "beamIntensity",
+   "label": "光束强度",
+   "type": "slider",
+   "default": "1.0",
+   "min": "0",
+   "max": "1.6"
+  },
+  {
+   "key": "coralAmount",
+   "label": "珊瑚密度",
+   "type": "slider",
+   "default": "0.78",
+   "min": "0",
+   "max": "1"
+  },
+  {
+   "key": "seagrassAmount",
+   "label": "海草密度",
+   "type": "slider",
+   "default": "0.86",
+   "min": "0",
+   "max": "1"
+  },
+  {
+   "key": "particleCount",
+   "label": "悬浮颗粒",
+   "type": "slider",
+   "default": "160",
+   "min": "0",
+   "max": "500"
+  },
+  {
+   "key": "dofStrength",
+   "label": "景深强度",
+   "type": "slider",
+   "default": "3.5",
+   "min": "0",
+   "max": "8"
+  },
+  {
+   "key": "dofRange",
+   "label": "清晰范围",
+   "type": "slider",
+   "default": "4.5",
+   "min": "1.5",
+   "max": "20"
+  }
+ ],
+ "nature": [
+  {
+   "key": "timePreset",
+   "label": "时间预设",
+   "type": "select",
+   "default": "'noon'",
+   "min": "",
+   "max": ""
+  },
+  {
+   "key": "windStrength",
+   "label": "风力",
+   "type": "slider",
+   "default": "1",
+   "min": "0",
+   "max": "2"
+  },
+  {
+   "key": "windSpeed",
+   "label": "风速",
+   "type": "slider",
+   "default": "1",
+   "min": "0",
+   "max": "3"
+  },
+  {
+   "key": "vegetationDensity",
+   "label": "植被密度",
+   "type": "slider",
+   "default": "0.85",
+   "min": "0",
+   "max": "1.5"
+  },
+  {
+   "key": "cloudAmount",
+   "label": "云量",
+   "type": "slider",
+   "default": "0.1",
+   "min": "0",
+   "max": "1"
+  },
+  {
+   "key": "cloudHeight",
+   "label": "云层高度",
+   "type": "slider",
+   "default": "10",
+   "min": "1",
+   "max": "12"
+  },
+  {
+   "key": "cloudThickness",
+   "label": "云层厚度",
+   "type": "slider",
+   "default": "0.4",
+   "min": "0.4",
+   "max": "2"
+  },
+  {
+   "key": "waterTransmission",
+   "label": "透射",
+   "type": "slider",
+   "default": "0.78",
+   "min": "0",
+   "max": "1"
+  },
+  {
+   "key": "flowSpeed",
+   "label": "流速",
+   "type": "slider",
+   "default": "1",
+   "min": "0.2",
+   "max": "2.5"
+  },
+  {
+   "key": "waterWave",
+   "label": "水面起伏",
+   "type": "slider",
+   "default": "0.35",
+   "min": "0",
+   "max": "1.2"
+  },
+  {
+   "key": "waterQuality",
+   "label": "水面质量",
+   "type": "select",
+   "default": "'full'",
+   "min": "",
+   "max": ""
+  },
+  {
+   "key": "fogDensity",
+   "label": "雾浓度",
+   "type": "slider",
+   "default": "0.013",
+   "min": "0.0005",
+   "max": "0.015"
+  },
+  {
+   "key": "dofStrength",
+   "label": "景深强度",
+   "type": "slider",
+   "default": "2.6",
+   "min": "0",
+   "max": "4"
+  },
+  {
+   "key": "dofRange",
+   "label": "清晰范围",
+   "type": "slider",
+   "default": "20",
+   "min": "6",
+   "max": "48"
+  }
+ ],
+ "city": [
+  {
+   "key": "neonIntensity",
+   "label": "霓虹强度",
+   "type": "slider",
+   "default": "1.1",
+   "min": "0",
+   "max": "2.5"
+  },
+  {
+   "key": "reflection",
+   "label": "湿面反射",
+   "type": "slider",
+   "default": "0.6",
+   "min": "0",
+   "max": "1"
+  },
+  {
+   "key": "trafficSpeed",
+   "label": "交通速度",
+   "type": "slider",
+   "default": "1",
+   "min": "0",
+   "max": "3"
+  },
+  {
+   "key": "rainAmount",
+   "label": "雨量",
+   "type": "slider",
+   "default": "0.3",
+   "min": "0",
+   "max": "1"
+  },
+  {
+   "key": "fogDensity",
+   "label": "雾浓度",
+   "type": "slider",
+   "default": "0.016",
+   "min": "0.002",
+   "max": "0.05"
+  },
+  {
+   "key": "dofStrength",
+   "label": "景深强度",
+   "type": "slider",
+   "default": "2.6",
+   "min": "0",
+   "max": "4"
+  },
+  {
+   "key": "dofRange",
+   "label": "清晰范围",
+   "type": "slider",
+   "default": "20",
+   "min": "6",
+   "max": "48"
+  }
+ ],
+ "space": [
+  {
+   "key": "diskSpeed",
+   "label": "旋转速度",
+   "type": "slider",
+   "default": "1",
+   "min": "0",
+   "max": "3"
+  },
+  {
+   "key": "diskIntensity",
+   "label": "盘面亮度",
+   "type": "slider",
+   "default": "1.15",
+   "min": "0",
+   "max": "2.5"
+  },
+  {
+   "key": "starDensity",
+   "label": "星点密度",
+   "type": "slider",
+   "default": "1",
+   "min": "0",
+   "max": "2"
+  },
+  {
+   "key": "twinkleSpeed",
+   "label": "闪烁速度",
+   "type": "slider",
+   "default": "5",
+   "min": "0.2",
+   "max": "8"
+  },
+  {
+   "key": "nebulaIntensity",
+   "label": "星云强度",
+   "type": "slider",
+   "default": "0.8",
+   "min": "0",
+   "max": "2"
+  },
+  {
+   "key": "lensing",
+   "label": "引力透镜",
+   "type": "slider",
+   "default": "1",
+   "min": "0",
+   "max": "2"
+  },
+  {
+   "key": "doppler",
+   "label": "多普勒增亮",
+   "type": "slider",
+   "default": "1",
+   "min": "0",
+   "max": "2"
+  },
+  {
+   "key": "ring",
+   "label": "光子环亮度",
+   "type": "slider",
+   "default": "1",
+   "min": "0",
+   "max": "2.5"
+  },
+  {
+   "key": "ringWidth",
+   "label": "光子环粗细",
+   "type": "slider",
+   "default": "0.075",
+   "min": "0.02",
+   "max": "0.2"
+  },
+  {
+   "key": "ringScale",
+   "label": "光子环半径",
+   "type": "slider",
+   "default": "1.2",
+   "min": "0.6",
+   "max": "1.6"
+  },
+  {
+   "key": "stepQuality",
+   "label": "积分精度",
+   "type": "slider",
+   "default": "1",
+   "min": "0.4",
+   "max": "1.5"
+  },
+  {
+   "key": "exposure",
+   "label": "曝光",
+   "type": "slider",
+   "default": "1.1",
+   "min": "0.4",
+   "max": "2.2"
+  }
+ ]
+}
