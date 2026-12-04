@@ -49,7 +49,7 @@ README = """# VIEW · 三维场景实时渲染（工程包）
 
 ```bash
 # 1) 安装依赖（首次约 2–3 分钟）
-npm install --cache ./.npm-cache
+npm install
 
 # 2) 启动开发服务器，浏览器打开 http://127.0.0.1:5173/
 npm run dev
