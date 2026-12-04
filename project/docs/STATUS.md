@@ -1,7 +1,8 @@
 # VIEW 现状报告（STATUS）
 
 > 本文合并了原来的 `PROGRESS.md`（进度与修复记录）与 `ROADMAP.md`（需求对照、差距分析、优化路线、技术债），去掉了重复叙述，只保留「当前事实」与「剩余工作」。
-> 架构与效果实现索引见 [`ARCHITECTURE.md`](./ARCHITECTURE.md)（第 8 节）；验收清单见 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；资源与采购见 [`RESOURCES.md`](./RESOURCES.md)；对外评审材料见 [`REVIEW_FOR_CHATGPT.md`](./REVIEW_FOR_CHATGPT.md)。
+> 文档总索引见 [`README.md`](./README.md)。架构与效果实现索引见 [`ARCHITECTURE.md`](./ARCHITECTURE.md)（第 8 节）；验收清单见 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；资源与采购见 [`RESOURCES.md`](./RESOURCES.md)。
+> 本文是**过程台账**：所有条目按时间追加，历史行里提到的 `REBUILD_PLAN.md`、`WATER.md`、`PLAN_REMAINING.md` 等临时文档已在收尾时删除，其结论已并入 `ARCHITECTURE.md` 与各场景源码注释。
 
 ---
 
@@ -197,15 +198,16 @@
 
 ## 七、文档地图
 
+完整索引见 [`README.md`](./README.md)。要点：
+
 | 文档 | 内容 |
 | --- | --- |
-| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | 目录职责与单向依赖、路由与状态机、Canvas 装配顺序、参数系统、画质档、**历史事故表**；第 8 节为**效果实现索引**（每个效果：一句话原理 + 代码位置） |
-| `STATUS.md`（本文） | 阶段总览、里程碑、修复记录、需求对照、剩余工作与技术债 |
+| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | 目录职责与单向依赖、路由与状态机、Canvas 装配顺序、参数系统、画质档、**历史事故表**；第 8 节为**效果实现索引** |
+| `STATUS.md`（本文） | 阶段总览、里程碑、修复记录、需求对照、剩余工作与技术债（按时间追加） |
 | [`ACCEPTANCE.md`](./ACCEPTANCE.md) | 验收命令、全局 + 四场景 + 性能清单、回退点表 |
-| [`RESOURCES.md`](./RESOURCES.md) | 资源归属与「零外部资源」说明、待采购清单、导入步骤、模型 vs 程序化决策指南 |
-| [`REBUILD_PLAN.md`](./REBUILD_PLAN.md) | 依据外部评审意见制定的**质量重建阶段计划**：美术目标、V0–V4 阶段、占位资产规范、每阶段验收 |
-| [`assets/ASSET_REGISTER.md`](./assets/ASSET_REGISTER.md) | 资产登记：占位件（程序化）与正式资产（外部）的规格、替换点、导入流程与许可要求 |
-| [`REVIEW_FOR_CHATGPT.md`](./REVIEW_FOR_CHATGPT.md) | 对外评审材料：主题、场景主体、全部已实现效果（原理 + 实现细节）、模型清单、重构问题 |
+| [`RESOURCES.md`](./RESOURCES.md) | 资源归属、「零外部资源」说明、待采购清单与导入步骤 |
+| [`ASSET_PIPELINE.md`](./ASSET_PIPELINE.md) | 外部模型/贴图的接入流程与红线 |
+| [`refs/mothlight.md`](./refs/mothlight.md) · [`refs/painted-valley.md`](./refs/painted-valley.md) · [`refs/r3-references.md`](./refs/r3-references.md) | 三个参考项目的实现拆解与移植清单 |
 
 | 2026-12-02 | 本轮 | V1-U 第三轮：个体:场景 1:8 校准、海面加色斑与不透明度、7 项参数按尺度重标定 | REBUILD_PLAN |
 
@@ -307,3 +309,17 @@
 | 2026-12-04 | 城市 | B 阶段局部假泛光：光源处加法光晕 sprite（暖灯 0.34 / 冷屏 0.24，封顶），替代不可用的全屏 Bloom（54ad9a6） | 城市 C-B |
 | 2026-12-04 | 前端 | 性能与体验优化：SceneView 路由懒加载、manualChunks 拆三方库（主 chunk 1455KB→27KB）、首屏星球延迟挂载并按可见性停帧、悬停预取场景、焦点环/减少动态/懒加载图片（bd686e5） | 工程 |
 | 2026-12-04 | 前端 | 首屏 JS 静态闭包 1.17MB→202KB：结论是「不要手写 manualChunks」，靠 SceneView/HeroPlanet 懒加载边界；城市常量拆 scale.ts 解除 config→three 耦合（7409b68） | 工程 |
+
+---
+
+## 八、收尾整理（2026-12-04）
+
+| 项 | 处理 |
+| --- | --- |
+| 场景命名 | 展示名统一为 **海洋 / 自然 / 城市 / 黑洞**（`sceneRegistry.ts` 的 title/subtitle 与城市 `config.ts` 的 title） |
+| 调试代码 | 删除 `DebugPanel.tsx`、`SceneProbe.tsx`；移除 `?fx/?solo/?hide/?debug/?deco/?probe/?facade/?env/?god` 全部 URL 开关，场景行为只由 config + 画质档决定 |
+| 临时产物 | 删除 `BLACK_SCREEN_REPORT.md`、`tmp-city-plan.*`、`tmp_shot_grid*.png`、`.tmp-pv/`、`.tmp-ml/`、`.tmp-chrome/`、`dist/`、`scripts/gitless_fetch.py` |
+| 文档合并 | `REFS_MOTHLIGHT` → `docs/refs/mothlight.md`；`REFS_PAINTED_VALLEY` → `docs/refs/painted-valley.md`；`PLAN_R3_REFERENCE` → `docs/refs/r3-references.md`；`city-plan-greybox-v9.*` → `docs/refs/plan/city-plan.*` |
+| 文档删除 | `REBUILD_PLAN.md`、`REVIEW_FOR_CHATGPT.md`、`README_交接说明.md`、`PLAN_REMAINING.md`、`WATER.md`（结论已并入 `ARCHITECTURE.md` 与源码注释） |
+| 新增 | `docs/README.md`（分类索引 + 维护约定） |
+| 校验 | `tsc -b` ✅、`npm run check`（32 个 GLSL 单元 0 问题 + 几何自检）✅、`vite build` 628ms ✅（入口 206 KB / gzip 67 KB）、dev 四个场景全部 200 |

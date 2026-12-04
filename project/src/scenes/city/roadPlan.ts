@@ -19,10 +19,10 @@
  *   全息空中道路贴 +x 边、沿 z 通长
  */
 import * as THREE from 'three'
-import { CITY_HALF } from './scale'
+import { CITY_HALF } from './scale.ts'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-export { CITY_HALF } from './scale'
+export { CITY_HALF } from './scale.ts'
 
 // ── 道路 ───────────────────────────────────────────────────────────────
 export const ROAD_WIDTH = 9

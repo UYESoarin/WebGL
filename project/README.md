@@ -34,26 +34,29 @@ npm run dev -- --host 127.0.0.1 --port 5173
 | 首页 `←` `→` | 切换场景卡片 |
 | 首页 `↵` | 进入当前场景 |
 
-调试开关：`?fx=off|bloom,color`（逐项关后处理）、`?solo=<part>` / `?hide=<part>`（单部件显示）、`?debug=1`（左下角调试面板）。
+画质档：右上角「低 / 中 / 高」三档（HUD 或 `Q` 键切换），影响阴影分辨率、后处理、植被与雨量等数量级；调试用的 URL 开关已在收尾时移除。
 
 ## 四个场景
 
 | 场景 | 核心技术 |
 | --- | --- |
-| 水下 Deep Sea | 展台地形 + 焦散（`onBeforeCompile` 片元补丁）+ 体积吸收 + 丁达尔光束 + Boids 鱼群（网格分桶 + InstancedMesh）+ 海雪 |
-| 自然 Stylized Nature | fBm 地形 + 崖壁台阶化 + 顶点色分层 + 程序化卷云天空 + 三层云海 + 峰间云团 + 河谷水面（菲涅尔）+ 风动植被 |
-| 城市 Neon City | 五类建筑形态（InstancedMesh）+ 窗户片元补丁 + 檐口灯带 + 霓虹招牌（CanvasTexture）+ 自管地面材质（积水/涟漪/车道线）+ 空中环线与飞车 + 雨 |
-| 太空 Black Hole | 全屏史瓦西零测地线 raymarch（速度 Verlet / 自适应步长 / 多重穿盘成像）+ 多普勒增亮 + 程序化星空（星等/色温/闪烁）+ Bloom |
+| 海洋 Ocean | 展台地形 + 焦散（`onBeforeCompile` 片元补丁）+ 体积吸收 + 丁达尔光束 + Boids 鱼群（网格分桶 + InstancedMesh）+ 海雪 |
+| 自然 Nature | fBm 地形 + 崖壁台阶化 + 顶点色分层 + 程序化卷云天空 + 三层云海 + 峰间云团 + 河谷水面（菲涅尔）+ 风动植被 |
+| 城市 City | 五类建筑形态（InstancedMesh）+ 窗户片元补丁 + 檐口灯带 + 霓虹招牌（CanvasTexture）+ 自管地面材质（积水/涟漪/车道线）+ 空中环线与飞车 + 雨 |
+| 黑洞 Black Hole | 全屏史瓦西零测地线 raymarch（速度 Verlet / 自适应步长 / 多重穿盘成像）+ 多普勒增亮 + 程序化星空（星等/色温/闪烁）+ Bloom |
 
 ## 文档索引
 
+完整分类索引见 [`docs/README.md`](docs/README.md)。最常用的四份：
+
 | 文档 | 内容 |
 | --- | --- |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 目录职责与单向依赖、路由与状态机、Canvas 装配顺序、参数系统、质量档、**历史事故表**；第 8 节是**效果实现索引**（每个效果：一句话原理 + 代码位置） |
-| [`docs/STATUS.md`](docs/STATUS.md) | 阶段总览、关键里程碑、修复记录、需求对照（P0/P1/场景子系统）、剩余差距、技术债与排期 |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 分层与单向依赖、路由与状态机、Canvas 装配顺序、参数系统、画质档、历史事故表；**第 8 节是效果实现索引**（每个效果：一句话原理 + 文件 + 符号名） |
+| [`docs/STATUS.md`](docs/STATUS.md) | 过程台账：阶段总览、关键里程碑、逐轮修复记录、需求对照、剩余技术债 |
 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | 验收命令、全局 + 四场景 + 性能清单、回退点表 |
-| [`docs/RESOURCES.md`](docs/RESOURCES.md) | 资源归属与「零外部资源」说明、待采购清单（规格/放置路径/接入点）、导入步骤、模型 vs 程序化决策指南 |
-| [`docs/REVIEW_FOR_CHATGPT.md`](docs/REVIEW_FOR_CHATGPT.md) | 供外部评审的项目说明：主题、场景主体、全部已实现效果（原理 + 实现细节）、模型清单 |
+| [`docs/RESOURCES.md`](docs/RESOURCES.md) | 资源归属与「零外部资源」说明、待采购清单（规格/路径/接入点）、`docs/ASSET_PIPELINE.md` 的导入流程 |
+
+参考项目拆解（可迁移结论，不是源码）在 `docs/refs/`：`mothlight.md`（霓虹城市）、`painted-valley.md`（风格化自然）、`r3-references.md`（R3 排期与三场景目标图）。
 
 ## 目录结构
 

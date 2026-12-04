@@ -42,8 +42,7 @@ export default function SceneSelector() {
   return (
     <section id="explore" className="scene-selector">
       <div className="section-heading">
-        <h2>选择你的场景</h2>
-        <p>四个主题站点，一次实时渲染之旅</p>
+        <h2>选择站点</h2>
       </div>
 
       <div

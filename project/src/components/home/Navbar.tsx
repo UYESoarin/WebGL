@@ -7,7 +7,7 @@ export default function Navbar() {
     <header className="navbar">
       <div className="navbar-brand">
         <span className="navbar-logo">VIEW</span>
-        <span className="navbar-name">场景实时渲染实践</span>
+        {/* <span className="navbar-name">场景实时渲染实践</span> */}
       </div>
       <nav className="navbar-links">
         <button className="nav-link" onClick={() => scrollTo('explore')}>

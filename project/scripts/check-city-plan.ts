@@ -2,7 +2,7 @@
  * 城市灰盒的几何自检 + 俯视图输出（本环境无法开浏览器，用它替代肉眼看俯视）。
  *
  * 用法：node --experimental-strip-types scripts/check-city-plan.ts
- * 输出：docs/refs/city-plan-greybox-v9.{svg,json}（PNG 由 tools 脚本从 JSON 渲染）
+ * 输出：docs/refs/plan/city-plan.{svg,json}（PNG 由 tools 脚本从 JSON 渲染）
  *
  * v9 的核心约束（用户判据）：
  *   1. 缩小建筑群占地（街区 20×20，建筑群平面占比减半）
@@ -247,9 +247,9 @@ svg.push(
 for (const l of lamps) svg.push(`<circle cx="${px(l.x)}" cy="${py(l.z)}" r="3.4" fill="#ffe6b8"/>`)
 svg.push('</svg>')
 
-writeFileSync('docs/refs/city-plan-greybox-v9.svg', svg.join('\n'))
+writeFileSync('docs/refs/plan/city-plan.svg', svg.join('\n'))
 writeFileSync(
-  'docs/refs/city-plan-greybox-v9.json',
+  'docs/refs/plan/city-plan.json',
   JSON.stringify(
     {
       cityHalf: CITY_HALF,

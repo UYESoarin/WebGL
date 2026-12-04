@@ -110,13 +110,8 @@ export default function UnderwaterScene({
   // R2-U2：屏幕空间体积光束要多渲一遍场景深度。
   // 策略（U2 收口）：low 档关闭；medium 16 步 / high 28 步都开启；
   // `?god=0` 强制关、`?god=1` 在 low 档上预览。
-  const godRaysEnabled = (() => {
-    if (typeof window === 'undefined') return quality !== 'low'
-    const query = new URLSearchParams(window.location.search)
-    if (query.get('god') === '0') return false
-    if (query.get('god') === '1') return true
-    return quality !== 'low'
-  })()
+  // 丁达尔（屏幕空间体积光）只在 high 档开启：它需要多渲一遍半分辨率深度 pass
+  const godRaysEnabled = quality === 'high'
 
   return (
     <group>

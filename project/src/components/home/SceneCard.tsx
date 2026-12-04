@@ -41,7 +41,7 @@ export default function SceneCard({ meta, onEnter }: SceneCardProps) {
             onEnter(meta.id)
           }}
         >
-          进入场景 →
+          查看 →
         </button>
       </div>
     </article>

@@ -119,7 +119,7 @@ idle ──enterScene(id)──► loading ──markReady()──► active
 | # | 现象 | 根因 | 现状 |
 | --- | --- | --- | --- |
 | 7.1 | 进入任一场景整页黑屏，控制台 `Cannot destructure property 'active' of 'object null'` | `setSceneComponent(mod.default)` 把组件当成了 state updater，渲染期以 `null` 调用组件 | 改为 `setSceneComponent(() => mod.default)`，并在代码注释中标明 |
-| 7.2 | 城市场景默认视角纯白（或纯黑），几何/相机/WebGL 全部正常 | `EffectComposer` 的 `multisampling=4` 与 Bloom 的 half-float RT 组合 | `multisampling` 固定 0；提供 `?fx=` 二分开关 |
+| 7.2 | 城市场景默认视角纯白（或纯黑），几何/相机/WebGL 全部正常 | `EffectComposer` 的 `multisampling=4` 与 Bloom 的 half-float RT 组合 | `multisampling` 固定 0（当时用 `?fx=` 开关二分定位，收尾时已移除） |
 | 7.3 | 开发期出现「同一组件挂载两次、资源被提前 dispose」 | React StrictMode 双挂载 | `main.tsx` 不启用 StrictMode（生产构建本来也不会双挂载） |
 | 7.4 | 太空背景发灰 | 着色器内 `pow(color,1/2.2)` 与渲染器的 sRGB 输出叠加，暗部被编两次 | 着色器只输出线性值，色调映射只做一次 |
 | 7.5 | 整屏黑但 FPS 反而 60 | GLSL 编译失败（`vec2 sp = abs(vec3)`） | `npm run check` 里增加 GLSL 语法 + 维度启发式检查 |
@@ -158,9 +158,10 @@ SceneViewport(props.params) → 场景组件 → useMemo 解析 → 组件 props
 
 | 开关 | 作用 |
 | --- | --- |
-| `?fx=off` / `?fx=bloom,color` | 逐项关闭后处理，用于二分定位白屏/黑屏 |
-| `?solo=<part>` / `?hide=<part>` | 只显示/隐藏场景某个部件（键：`backdrop/stage/roads/buildings/neon/wet/traffic/skyway/rain`，见各 `Scene.tsx` 的 `show()`） |
-| `?debug=1` | 左下角调试面板：命中元素、canvas 尺寸、metrics、相机、WebGL 状态 |
+| 画质档 | HUD 右上角「低 / 中 / 高」，或按 `Q` 循环；影响阴影分辨率、后处理、植被/雨量数量级 |
+| 参数面板 | `D` 键开关；面板内「重置视角」= `R` |
+
+> 收尾时刻意移除了所有调试用 URL 开关（`?fx`/`?solo`/`?hide`/`?debug`/`?probe`/`?facade`/`?env`/`?deco`），场景行为只由 config + 画质档决定。
 
 ## 11. 性能预算
 

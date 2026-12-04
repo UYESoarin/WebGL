@@ -119,7 +119,7 @@ export const cityConfig: SceneConfig = {
 }
 
 export const cityMeta = {
-  title: '未来科技城市',
+  title: '城市',
   subtitle: 'City',
   description: '雨夜近未来街区：贴边道路与全息车道、三栋幕墙高楼、霓虹招牌与湿地反光。',
   tags: ['曲线道路', '差异化车流', '全息屏', '积水反射'],

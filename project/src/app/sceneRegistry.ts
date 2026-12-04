@@ -13,8 +13,8 @@ export const sceneRegistry: Record<SceneId, SceneMeta> = {
   underwater: {
     id: 'underwater',
     order: 0,
-    title: '水下景观',
-    subtitle: 'Underwater',
+    title: '海洋',
+    subtitle: 'Ocean',
     description: '深蓝与青绿层次、顶部光束、海底生态与鱼群。',
     tags: ['Boids 鱼群', '焦散材质补丁', '丁达尔光束', 'FogExp2 水体'],
     thumbnail: '/assets/images/scenes/underwater.svg',
@@ -28,7 +28,7 @@ export const sceneRegistry: Record<SceneId, SceneMeta> = {
   nature: {
     id: 'nature',
     order: 1,
-    title: '风格化自然地貌',
+    title: '自然',
     subtitle: 'Nature',
     description: '山地边界、森林边缘、中心草场与大气层次。',
     tags: ['fBm 地形', '顶点色分层', '风动顶点位移', '天空穹顶'],
@@ -43,7 +43,7 @@ export const sceneRegistry: Record<SceneId, SceneMeta> = {
   city: {
     id: 'city',
     order: 2,
-    title: '未来科技城市',
+    title: '城市',
     subtitle: 'City',
     description: '夜间城市、建筑群高低错落、霓虹冷暖对比。',
     tags: ['InstancedMesh 建筑', '窗户片元补丁', '湿地面高光', 'CatmullRom 车流'],
@@ -58,8 +58,8 @@ export const sceneRegistry: Record<SceneId, SceneMeta> = {
   space: {
     id: 'space',
     order: 3,
-    title: '黑洞与太空',
-    subtitle: 'Space',
+    title: '黑洞',
+    subtitle: 'Black Hole',
     description: '深色背景、星空层次、黑洞吸积盘视觉中心。',
     tags: ['极坐标吸积盘', '多普勒差', '点精灵星空', '噪声星云'],
     thumbnail: '/assets/images/scenes/space.svg',

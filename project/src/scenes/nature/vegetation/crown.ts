@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 /**
- * 树冠（Painted Valley 做法，见 `docs/REFS_PAINTED_VALLEY.md` 3.1）。
+ * 树冠（Painted Valley 做法，见 `docs/refs/painted-valley.md` 3.1）。
  *
  * 一句话：树冠不是「一个锥体」，而是「若干团簇，每个团簇由很多张叶卡片组成，
  * 整团按一个球被太阳照亮来上色」。这样不需要真实法线，也不会出现卡片互相

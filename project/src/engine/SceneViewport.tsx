@@ -53,35 +53,12 @@ export default function SceneViewport({
   onMetrics,
 }: SceneViewportProps) {
   const meta = sceneRegistry[sceneId]
-  // 调试开关：?env=off 关掉程序化 IBL（环境反射会整体抬高材质亮度）
-  const envDisabled = new URLSearchParams(window.location.search).get('env') === 'off'
-
   // dpr 分档：低画质渲染分辨率降低，换取帧率稳定
   const dpr = useMemo<[number, number]>(
     () => (quality === 'low' ? [0.75, 1] : [1, 2]),
     [quality],
   )
 
-  // 排查开关（二分后处理链）：
-  //   ?fx=off            完全跳过整条链
-  //   ?fx=bloom          只关闭 Bloom
-  //   ?fx=color          只关闭亮度/对比/饱和度
-  //   ?fx=vignette       只关闭暗角
-  //   ?fx=msaa           只关闭多重采样
-  //   ?fx=smaa           只关闭 SMAA 抗锯齿
-  //   ?fx=dof            只关闭景深
-  // 可组合，如 ?fx=bloom,msaa。正式使用时可保留（无副作用）。
-  const fxDisabled = useMemo(() => {
-    const raw = new URLSearchParams(window.location.search).get('fx')
-    if (!raw) return new Set<string>()
-    const parts = raw.split(',').map((s) => s.trim()).filter(Boolean)
-    if (parts.includes('off') || parts.includes('all')) {
-      return new Set(['all', 'bloom', 'color', 'vignette', 'msaa', 'smaa', 'dof'])
-    }
-    return new Set(parts)
-  }, [])
-
-  const postFxEnabled = !fxDisabled.has('all')
 
   // 景深的两个参数做成场景参数（参数面板可调）：
   //   dofStrength → bokehScale（虚化半径，越大越虚）
@@ -101,19 +78,9 @@ export default function SceneViewport({
           focusRange: dofRangeParam ?? base.dof.focusRange,
         }
       : undefined
-    if (fxDisabled.size === 0) {
-      return tuned ? { ...base, dof: tuned } : base
-    }
-    return {
-      ...base,
-      bloom: fxDisabled.has('bloom') ? undefined : base.bloom,
-      brightness: fxDisabled.has('color') ? 0 : base.brightness,
-      contrast: fxDisabled.has('color') ? 0 : base.contrast,
-      saturation: fxDisabled.has('color') ? 0 : base.saturation,
-      vignette: fxDisabled.has('vignette') ? 0 : base.vignette,
-      dof: fxDisabled.has('dof') ? undefined : tuned,
-    }
-  }, [meta.postfx, fxDisabled, dofBokeh, dofRangeParam])
+    if (!tuned) return base
+    return { ...base, dof: tuned }
+  }, [meta.postfx, dofBokeh, dofRangeParam])
 
   return (
     <Canvas
@@ -127,8 +94,7 @@ export default function SceneViewport({
         gl.setClearColor(new THREE.Color(meta.postfx?.clearColor ?? '#05070c'), 1)
       }}
     >
-      {/* ?env=off 可关闭程序化 IBL，用于判断「材质变亮/发灰」是否来自环境反射 */}
-      {!envDisabled && <ViewportEnvironment quality={quality} />}
+      <ViewportEnvironment quality={quality} />
       <CameraController config={meta.camera} stageRadius={meta.stage?.halfSize ?? 20} />
       <MetricsProbe onMetrics={onMetrics} />
       {SceneComponent && (
@@ -142,12 +108,10 @@ export default function SceneViewport({
           onError={onError}
         />
       )}
-      {postFxEnabled && postFxConfig && (
+      {postFxConfig && (
         <ScenePostFx
           config={postFxConfig}
           quality={quality}
-          smaa={!fxDisabled.has('smaa')}
-          dof={!fxDisabled.has('dof')}
         />
       )}
     </Canvas>

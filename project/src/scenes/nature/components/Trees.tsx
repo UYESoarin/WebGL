@@ -46,7 +46,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#4b3a2c', roughness: 0.95 })
 
     // 树冠（P1）：不再是「一个锥体」，而是叶卡团簇——每张卡片带一个团簇球法线
-    // （aBall），整团按一个球被太阳照亮；见 docs/REFS_PAINTED_VALLEY.md 3.1。
+    // （aBall），整团按一个球被太阳照亮；见 docs/refs/painted-valley.md 3.1。
     const canopyGeometry = buildCrownGeometry({
       crown: 2.05,
       rise: 3.5,

@@ -19,19 +19,18 @@ export default function HomePage() {
 
       <section className="hero">
         <div className="hero-content">
-          <span className="hero-eyebrow">WebGL · 实时渲染 · 四个技术切片</span>
+          <span className="hero-eyebrow">WebGL · 实时渲染</span>
           <h1 className="hero-title">VIEW</h1>
           <p className="hero-tagline">Visual Interactive Environment Worlds</p>
           <p className="hero-desc">
-            四个独立场景、一套共享渲染管线：水下生态、自然地貌、未来城市与黑洞引力透镜。
-            每个场景的成本都可量化——右下角的 FPS / DRAW / TRI 是实时数据。
+            {/* 独立场景 + 共享渲染管线 */}
           </p>
           <div className="hero-actions">
             <button className="hero-cta" onClick={scrollToExplore}>
               开始探索
             </button>
             <a className="hero-link" href="#about">
-              了解实现 →
+              了解更多 →
             </a>
           </div>
         </div>
@@ -55,11 +54,11 @@ export default function HomePage() {
           <li>postprocessing（Bloom / 调色 / 暗角）</li>
         </ul>
         <p className="about-note">
-          资源来源：当前全部为程序化生成，无外部美术资产（详见 docs/RESOURCES.md）。
+          资源：程序化生成，无外部美术资产。
         </p>
       </section>
 
-      <footer className="footer">VIEW · WebGL 实时渲染实践 · 课程大作业</footer>
+      <footer className="footer">VIEW · WebGL 实时渲染</footer>
     </div>
   )
 }

@@ -12,7 +12,7 @@ const PLAN = {
 /**
  * 城市材质层：把灰盒的纯色面升级成「玻璃幕墙 + 窗格灯光 + 湿地面」。
  *
- * 设计原则（对齐 docs/REBUILD_PLAN.md 的 V2-C）：
+ * 设计原则（对齐 docs/refs/r3-references.md 的 R3.1 城市条目）：
  *   - 窗格在**对象空间**按世界尺度切分（列宽 ≈1.9、层高 ≈3.3），所以楼变高变宽时窗格不会拉伸；
  *   - 亮灯比例 `litRatio` 控制在 8%–20%，并带「整层成组亮/暗」，避免满屏白点；
  *   - 顶面不生成窗格（用 `normal.y` 屏蔽），这是 v4 时代的旧 bug；
@@ -77,7 +77,7 @@ if (facadeN.y > 0.5) {
 }
 
 // === 米制窗格 + 室内映射 + 远景均值 ===
-// 配方移植自 MOTHLIGHT（docs/REFS_MOTHLIGHT.md 第 2 节）。
+// 配方移植自 MOTHLIGHT（docs/refs/mothlight.md 第 2 节）。
 // 尺度基准：单行道宽 9 单位 = 16 m → 1 单位 ≈ 1.78 m（用户 m10472 指定以路宽为参考尺度）。
 // uStyle 0 = 塔（窄窗 1.5 m × 层高 3.6 m = 0.84 × 2.02 单位）
 //        1 = 办公（2.4 × 3.2 m = 1.35 × 1.80）、2 = 商业（4.2 × 2.9 m = 2.36 × 1.63）
@@ -217,14 +217,6 @@ export interface FacadeOptions {
   baseY?: number
 }
 
-/**
- * 排查开关：`?facade=basic` 用朴素 MeshStandardMaterial 顶替立面着色器。
- * 整屏发白/整面发空这类问题，先用它区分「着色器算错」还是「几何/纹理本身错」。
- */
-function facadeDebugBasic(): boolean {
-  if (typeof window === 'undefined') return false
-  return new URLSearchParams(window.location.search).get('facade') === 'basic'
-}
 
 export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
@@ -232,7 +224,6 @@ export function createFacadeMaterial(options: FacadeOptions): THREE.MeshStandard
     roughness: options.roughness ?? 0.42,
     metalness: options.metalness ?? 0.55,
   })
-  if (facadeDebugBasic()) return material
   const uniforms = {
     uLitRatio: { value: options.litRatio },
     uStyle: { value: options.style ?? 1 },

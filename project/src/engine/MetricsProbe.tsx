@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import * as THREE from 'three'
 import { sampleFrame } from './metrics'
 import type { SceneMetrics } from '../types/scene'
 
@@ -15,7 +14,6 @@ interface MetricsProbeProps {
  */
 export default function MetricsProbe({ onMetrics }: MetricsProbeProps) {
   const gl = useThree((s) => s.gl)
-  const camera = useThree((s) => s.camera)
   const callback = useRef(onMetrics)
 
   useEffect(() => {
@@ -38,18 +36,6 @@ export default function MetricsProbe({ onMetrics }: MetricsProbeProps) {
     if (sample && callback.current) callback.current(sample)
     gl.info.reset()
 
-    // 临时排查用：把采样与相机位姿挂到 window，供 ?debug=1 的 DOM 面板读取
-    if (sample) window.__viewMetrics = sample
-    const dir = new THREE.Vector3()
-    camera.getWorldDirection(dir)
-    window.__viewCamera = {
-      position: [camera.position.x, camera.position.y, camera.position.z],
-      target: [
-        camera.position.x + dir.x * 10,
-        camera.position.y + dir.y * 10,
-        camera.position.z + dir.z * 10,
-      ],
-    }
   })
 
   return null

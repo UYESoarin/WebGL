@@ -4,7 +4,6 @@ import { sceneRegistry } from './sceneRegistry'
 import { useSceneController } from './sceneController'
 import SceneViewport from '../engine/SceneViewport'
 import HUD from '../components/scene/HUD'
-import DebugPanel from '../components/scene/DebugPanel'
 import LoadingScreen from '../components/scene/LoadingScreen'
 import ErrorScreen from '../components/scene/ErrorScreen'
 import ErrorBoundary from '../components/scene/ErrorBoundary'
@@ -26,7 +25,6 @@ export default function SceneView() {
   const setMetrics = useSceneController((s) => s.setMetrics)
 
   // 临时排查面板（?debug=1）：只在需要看清「白色到底是谁画的」时挂载
-  const debugPanel = new URLSearchParams(window.location.search).has('debug')
 
   const [SceneComponent, setSceneComponent] = useState<
     ComponentType<SceneRuntimeProps> | null
@@ -95,7 +93,6 @@ export default function SceneView() {
       </ErrorBoundary>
 
       <HUD />
-      {debugPanel && <DebugPanel />}
     </div>
   )
 }

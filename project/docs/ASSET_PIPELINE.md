@@ -88,7 +88,7 @@ http://127.0.0.1:5173/scene/underwater?assets=on
 | 树 | `src/scenes/nature/components/Trees.tsx` | `ph-tree-a` → 针叶树 GLB（保留林斑分布） |
 | 建筑 | `src/scenes/city/components/Buildings.tsx` | 5 类形态 → 按族提供 GLB 模块（底座/楼身/屋顶分别可替换） |
 | 地表贴图 | `src/scenes/nature/terrainMaterial.ts`、`city/shaders/groundMaterial.ts` | `ph-ground-albedo` → 正式 albedo + normal + roughness |
-| 环境光 | `src/engine/ViewportEnvironment.tsx` | 程序化 IBL → HDR（`?env=off` 保留作为降级） |
+| 环境光 | `src/engine/ViewportEnvironment.tsx` | 程序化 IBL → HDR |
 
 ## 7. 门槛与红线
 

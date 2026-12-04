@@ -36,7 +36,7 @@ export function useSceneRouter() {
   }, [])
 
   // 2. store → URL：sceneId 变化时同步地址栏（进入→/scene/:id，退出→/）
-  //    注意保留现有 query（`?fx=off`、`?solo=`、`?debug=1` 等排查开关）
+  //    注意保留现有 query（外链参数、埋点等），只改 pathname/hash
   useEffect(() => {
     const target = sceneId ? `/scene/${sceneId}` : '/'
     const search = window.location.search

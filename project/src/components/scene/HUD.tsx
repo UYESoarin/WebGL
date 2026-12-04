@@ -204,7 +204,7 @@ export default function HUD() {
 
       <div className="hud-hint">
         <span>左键拖动：旋转</span>
-        <span>中键/右键拖动：平移</span>
+        <span>中键拖动：平移</span>
         <span>滚轮：缩放</span>
         <span>R：重置视角</span>
         <span>D：参数面板</span>
