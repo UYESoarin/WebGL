@@ -1,22 +1,27 @@
-"""打包工程（含运行说明），并拷到桌面 Tempwork。
+"""打包「只含代码」的工程包。
 
-用法：python report/pack_project.py
-产物：<dest>/VIEW-三维场景实时渲染-工程包.zip
+产物：<ROOT>/report/VIEW-三维场景实时渲染-工程包.zip
+内容仅包含 React + Vite 一条构建/运行路径所需的文件：
+    src/  public/  index.html  package.json  package-lock.json
+    tsconfig*.json  vite.config.ts  README.md（运行说明 + 目录结构）
+
+不打包：docs/ init/ report/ dist/ scripts/ .git .npm-cache node_modules，
+以及仅为开发期服务的内容（GLSL 校验脚本、几何自检、占位资产生成器）。
+package.json 在打包时按「运行所需」裁剪掉 check* 脚本与 glsl-parser 依赖。
+
+用法：python report/pack_project.py [输出目录]
 """
 from __future__ import annotations
 
-import os
+import json
 import sys
 import zipfile
-from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEST_DIR = Path(r"C:\Users\叶凯乐\Desktop\Tempwork")
+DEFAULT_DEST = Path(r"C:\Users\叶凯乐\Desktop\Tempwork")
 ZIP_NAME = "VIEW-三维场景实时渲染-工程包.zip"
 
-# 工程包只放「跑起来需要的东西」：源码 + 静态资源 + 校验脚本 + 配置。
-# 开发文档（docs/）、选题存档（init/）、报告（report/）、构建产物（dist/）都不入包。
 INCLUDE_TOP = [
     "index.html",
     "package.json",
@@ -26,58 +31,54 @@ INCLUDE_TOP = [
     "tsconfig.node.json",
     "vite.config.ts",
 ]
-INCLUDE_DIRS = ["src", "public", "scripts"]
-EXCLUDE_DIR_NAMES = {"node_modules", ".npm-cache", ".git", ".tmp-chrome"}
+INCLUDE_DIRS = ["src", "public"]
+EXCLUDE_DIR_NAMES = {"node_modules", ".npm-cache", ".git", "__pycache__"}
+EXCLUDE_SUFFIX = {".tsbuildinfo", ".log", ".pyc"}
 
-RUN_MD = """# 运行说明（VIEW · 三维场景实时渲染）
+README = """# VIEW · 三维场景实时渲染（工程包）
 
-## 1. 环境
+## 1. 运行说明
+
+### 1.1 环境
 
 - Node.js ≥ 20（推荐 22），npm ≥ 10
 - 浏览器：Chrome / Edge 最新版（需要 WebGL2）
-- 无需联网、无需任何美术资源：所有模型与贴图都是程序化生成的
+- 不依赖网络资源：模型、贴图、天空、云、星空全部为程序化生成
 
-## 2. 安装与启动
+### 1.2 安装与启动
 
 ```bash
-# 1) 安装依赖（约 2–3 分钟）
+# 1) 安装依赖（首次约 2–3 分钟）
 npm install --cache ./.npm-cache
 
-# 2) 开发模式启动，浏览器打开 http://127.0.0.1:5173/
+# 2) 启动开发服务器，浏览器打开 http://127.0.0.1:5173/
 npm run dev
 ```
 
-如果 5173 端口被占用：
+若 5173 端口被占用：
 
 ```bash
 npx vite --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-（`--strictPort` 的作用是端口占用时直接报错，而不是静默换端口导致你打开的是旧页面。）
+（`--strictPort` 让端口占用时直接报错，避免静默换端口后打开的是旧页面。）
 
-## 3. 不装依赖也能看
-
-`dist/` 是已经构建好的生产版本。任意静态服务器指向它即可：
+### 1.3 构建与预览
 
 ```bash
-npx vite preview --outDir dist      # 或
-python -m http.server 8080 -d dist  # 然后打开 http://127.0.0.1:8080/
+npm run build        # 生产构建，输出 dist/
+npm run preview      # 本地预览构建产物
 ```
 
-注意：直接双击 `dist/index.html`（file://）不行，浏览器会拦截 ES module 的跨源加载。
-
-## 4. 命令一览
+### 1.4 可用命令
 
 | 命令 | 作用 |
 | --- | --- |
 | `npm run dev` | 开发服务器（热更新） |
-| `npm run check` | 类型检查 + GLSL 校验 + 城市路网几何自检 |
 | `npm run build` | 生产构建，输出 `dist/` |
 | `npm run preview` | 预览构建产物 |
-| `npm run check:glsl` | 只跑 GLSL 校验（32 个着色器单元） |
-| `npm run check:plan` | 只跑城市几何自检（并重新生成俯视规划图） |
 
-## 5. 操作
+### 1.5 操作说明
 
 | 操作 | 作用 |
 | --- | --- |
@@ -85,64 +86,101 @@ python -m http.server 8080 -d dist  # 然后打开 http://127.0.0.1:8080/
 | `R` | 复位视角 |
 | `D` | 打开或关闭右侧参数面板 |
 | `Q` 或右上角「低 / 中 / 高」 | 切换画质档 |
-| 首页 `←` `→` / `↵` | 切换场景卡片 / 进入场景 |
+| 首页 `←` `→` / `回车` | 切换场景卡片 / 进入场景 |
 
-四个场景：海洋、自然、城市、黑洞。每个场景的参数面板都按语义分组，可直接拖动或输入数值。
+四个场景：海洋、自然、城市、黑洞。参数面板按语义分组，滑条与数值框双向同步。
 
-## 6. 目录
+## 2. 目录结构
 
 ```
-src/app/         入口、路由、场景注册与装配
-src/engine/      唯一 Canvas、相机、展台、光照、后处理、噪声库、性能探针
-src/components/  首页与 HUD / 参数面板 / 加载与错误边界
-src/scenes/      四个自包含场景（config.ts + Scene.tsx + components/ + shaders/）
-src/types/       唯一契约文件 scene.ts
-scripts/         GLSL 校验、城市几何自检、占位资产生成
-docs/            架构、验收、过程台账、资源、参考拆解（入口 docs/README.md）
-report/          实验报告（docx）与生成脚本
-init/            选题阶段的总设计与启动指令（历史存档）
-dist/            已构建的生产版本
+VIEW/
+├─ index.html             入口页（挂载 #root）
+├─ package.json           依赖与运行脚本
+├─ vite.config.ts         Vite 配置（仅 React 插件）
+├─ tsconfig*.json         TypeScript 配置（strict）
+├─ public/                程序化占位资源
+│  ├─ assets/manifest.json  资产清单（运行时按需加载）
+│  ├─ assets/models|textures|images
+│  └─ favicon.svg / favicon.ico
+└─ src/
+   ├─ main.tsx            React 入口
+   ├─ app/                路由、场景装配、场景注册表
+   │  ├─ App.tsx
+   │  ├─ SceneView.tsx
+   │  ├─ useSceneRouter.ts
+   │  └─ sceneRegistry.ts
+   ├─ engine/             共享渲染基础设施（唯一 <Canvas> 在这里）
+   │  ├─ SceneViewport.tsx    Canvas / DPR / 清屏色
+   │  ├─ CameraController.tsx 轨道相机与复位
+   │  ├─ DioramaBase.tsx      博物馆展台
+   │  ├─ StageLight.tsx       主光与阴影
+   │  ├─ ViewportEnvironment.tsx 程序化环境光（IBL）
+   │  ├─ ScenePostFx.tsx      后处理链
+   │  ├─ MetricsProbe.tsx     FPS / DRAW / TRI 探针
+   │  ├─ assets/assetPipeline.tsx 资产清单与占位加载
+   │  ├─ diorama/            展台几何工具
+   │  ├─ fx/                 后处理 Effect（调色、绘画感等）
+   │  └─ shaders/noise.ts    噪声 GLSL 库
+   ├─ components/         首页与场景 UI
+   │  ├─ home/            HomePage / SceneCard / SceneSelector / HeroPlanet
+   │  └─ scene/           HUD / SceneParamPanel / LoadingScreen / ErrorBoundary
+   ├─ scenes/             四个自包含场景（config.ts + Scene.tsx + 组件 + 着色器）
+   │  ├─ underwater/      海洋
+   │  ├─ nature/          自然
+   │  ├─ city/            城市
+   │  └─ space/           黑洞
+   ├─ types/scene.ts      唯一的类型与参数契约
+   └─ styles/global.css   全站样式
 ```
 
-## 7. 常见问题
+每个场景目录的固定结构：
 
-- **画面全黑**：先看浏览器控制台是否有 shader 编译错误——本项目多数黑屏是着色器编译失败导致的。
-- **改了 shader 画面没变**：`Ctrl+Shift+R` 强制刷新；仍不行则删除 `node_modules/.vite` 再启动。
-- **帧率低**：切到「低」画质档，或在参数面板里把景深强度调 0。
-- **npm 报缓存目录权限**：确保命令带 `--cache ./.npm-cache`（本机缓存被重定向到工程内）。
+```
+scenes/<scene>/
+├─ config.ts        场景元数据 + 参数表（面板与 uniform 的唯一来源）
+├─ Scene.tsx        场景装配（读参数 → 建材质 → 组织组件）
+├─ components/      场景内组件（地形、水体、鱼群、建筑、交通……）
+├─ shaders/         自管着色器（如有）
+└─ terrain.ts 等    该场景的解析几何/噪声工具
+```
 """
 
 
-def build_readme() -> str:
-    """把工程根 README 与运行说明合并成包内说明（保留原 README 全文）。"""
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    return RUN_MD + "\n\n---\n\n" + readme
+def slim_package_json() -> bytes:
+    """裁剪 package.json：只保留 React + Vite 一条路径所需的脚本与依赖。"""
+    data = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    scripts = data.get("scripts", {})
+    keep_scripts = {k: v for k, v in scripts.items() if k in {"dev", "build", "preview"}}
+    data["scripts"] = keep_scripts
+
+    dev = data.get("devDependencies", {})
+    dev.pop("@shaderfrog/glsl-parser", None)
+    data["devDependencies"] = dev
+    return (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
 def main() -> None:
-    dest_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else DEST_DIR
+    dest_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_DEST
     dest_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = ROOT / "report" / ZIP_NAME
 
+    tmp_zip = ROOT / "report" / ZIP_NAME
     written = 0
-    total = 0
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+    raw = 0
+
+    with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for name in INCLUDE_TOP:
             src = ROOT / name
             if not src.exists():
                 continue
-            if name in {"RUN.md", "README.md"}:
-                continue  # 下面用合并后的说明写两份
-            data = src.read_bytes()
+            data = slim_package_json() if name == "package.json" else src.read_bytes()
             zf.writestr(f"VIEW/{name}", data)
             written += 1
-            total += len(data)
+            raw += len(data)
 
-        merged = build_readme().encode("utf-8")
-        zf.writestr("VIEW/RUN.md", merged)
-        zf.writestr("VIEW/README.md", merged)
-        written += 2
-        total += len(merged) * 2
+        readme = README.encode("utf-8")
+        zf.writestr("VIEW/README.md", readme)
+        written += 1
+        raw += len(readme)
 
         for d in INCLUDE_DIRS:
             base = ROOT / d
@@ -151,23 +189,20 @@ def main() -> None:
             for path in sorted(base.rglob("*")):
                 if path.is_dir():
                     continue
-                rel_parts = path.relative_to(ROOT).parts
-                if any(part in EXCLUDE_DIR_NAMES for part in rel_parts):
+                parts = path.relative_to(ROOT).parts
+                if any(p in EXCLUDE_DIR_NAMES for p in parts):
                     continue
-                if path.suffix in {".tsbuildinfo", ".log"}:
-                    continue
-                if path.name.startswith("~$"):
+                if path.suffix in EXCLUDE_SUFFIX or path.name.startswith("~$"):
                     continue
                 data = path.read_bytes()
                 zf.writestr(f"VIEW/{path.relative_to(ROOT).as_posix()}", data)
                 written += 1
-                total += len(data)
+                raw += len(data)
 
-    size_mb = zip_path.stat().st_size / 1024 / 1024
-    print(f"zip: {zip_path}  files={written}  raw={total/1024/1024:.1f} MB  zipped={size_mb:.1f} MB")
-
+    size_mb = tmp_zip.stat().st_size / 1024 / 1024
+    print(f"zip: {tmp_zip}  files={written}  raw={raw/1024:.0f} KB  zipped={size_mb*1024:.0f} KB")
     target = dest_dir / ZIP_NAME
-    target.write_bytes(zip_path.read_bytes())
+    target.write_bytes(tmp_zip.read_bytes())
     print(f"copied: {target}")
 
 
