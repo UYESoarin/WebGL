@@ -1654,3 +1654,78 @@ button {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ── 关于 VIEW（首页 #about） ── */
+.about {
+  max-width: 760px;
+}
+
+.about-kicker {
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  opacity: 0.7;
+  margin: 0 0 6px;
+}
+
+.about-subtitle {
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 34px 0 12px;
+  font-weight: 600;
+}
+
+.about-inspirations {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 22px;
+  display: grid;
+  gap: 10px;
+}
+
+.about-inspirations li {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+
+.about-inspirations a {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  width: fit-content;
+  border-bottom: 1px solid transparent;
+  transition: border-color 160ms ease, color 160ms ease;
+}
+
+.about-inspirations a:hover {
+  color: var(--accent, #7dd3fc);
+  border-bottom-color: currentColor;
+}
+
+.about-inspirations span {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+.about-quote {
+  margin: 28px 0 0;
+  padding-left: 16px;
+  border-left: 2px solid var(--border);
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--text-dim);
+}
+
+.about-quote strong {
+  color: var(--text);
+  letter-spacing: 0.01em;
+}
