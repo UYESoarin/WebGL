@@ -7,6 +7,43 @@
 
 ---
 
+## 关于 VIEW
+
+### Exploring Real-Time Worlds
+
+**VIEW** 是一个基于 Three.js 构建的实时 3D 场景展示项目，尝试将计算机图形学中的渲染技术与沉浸式视觉表达结合起来，探索实时渲染技术在风格化场景创作中的表现力。
+
+### Tech Stack
+
+- **React** — 页面结构与交互界面
+- **TypeScript** — 类型系统与工程组织
+- **Vite** — 开发环境与构建工具
+- **Three.js** — 3D 场景、几何体、材质与渲染
+- **React Three Fiber** — React 生态下的 Three.js 场景管理
+- **GLSL / WebGL** — 自定义着色器与实时视觉效果
+
+### Inspirations
+
+VIEW 的视觉探索参考了多个优秀的实时 3D 与数字艺术项目：
+
+- **Tidebell & MOTHLIGHT / Vesper-9** — 参考其具有叙事感的沉浸式场景表达。
+  <https://github.com/hahaliu1029/fable5.2demo>
+- **Painted Valley** — 参考其风格化自然地貌与色彩氛围。
+  <https://git.patch.gg/blendi/painted-valley>
+- **Petalwake** — 参考其自然主题的视觉设计与交互体验。
+  <https://github.com/jjcm/petalwake>
+- **Gargantua** — 参考其黑洞、引力透镜与宇宙视觉效果的实现思路。
+  <https://arxiv.org/abs/1502.03808>（《星际穿越》中 Gargantua 引力透镜成像的公开论文）
+
+这些作品为项目提供了视觉与技术上的灵感。VIEW 在此基础上进行独立设计与实现，探索属于自己的场景语言。
+
+---
+
+**A playground for graphics, motion and imagination.**  
+让技术成为构建数字世界的工具。
+
+---
+
 ## 快速开始
 
 ```bash
