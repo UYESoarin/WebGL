@@ -154,7 +154,7 @@ def fig_layers() -> Path:
     W, H = 1600, 900
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    d.text((60, 34), "图 5-1  四个场景的画面构成（由下到上）", font=font(30, True), fill=INK)
+    d.text((60, 34), "四个场景的画面构成（由下到上）", font=font(30, True), fill=INK)
     d.text((60, 80), "同一套「展台 + 天空 + 体积雾 + 后处理」骨架，替换中间三层即可得到完全不同的场景", font=font(19), fill=MUTED)
 
     groups = [
@@ -184,7 +184,7 @@ def fig_perf() -> Path:
     W, H = 1500, 700
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    d.text((60, 30), "图 6-2  首屏体积与场景分包体积", font=font(30, True), fill=INK)
+    d.text((60, 30), "首屏体积与场景分包体积", font=font(30, True), fill=INK)
     d.text((60, 74), "左侧为首屏静态依赖闭包，右侧为四个场景的独立分包体积（懒加载）", font=font(19), fill=MUTED)
 
     # 柱状图 1：首屏体积

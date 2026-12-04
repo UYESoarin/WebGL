@@ -15,10 +15,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DEST_DIR = Path(r"C:\Users\叶凯乐\Desktop\Tempwork")
 ZIP_NAME = "VIEW-三维场景实时渲染-工程包.zip"
 
+# 工程包只放「跑起来需要的东西」：源码 + 静态资源 + 校验脚本 + 配置。
+# 开发文档（docs/）、选题存档（init/）、报告（report/）、构建产物（dist/）都不入包。
 INCLUDE_TOP = [
-    ".gitignore",
-    "README.md",
-    "RUN.md",
     "index.html",
     "package.json",
     "package-lock.json",
@@ -27,7 +26,7 @@ INCLUDE_TOP = [
     "tsconfig.node.json",
     "vite.config.ts",
 ]
-INCLUDE_DIRS = ["src", "public", "scripts", "docs", "report", "init", "dist"]
+INCLUDE_DIRS = ["src", "public", "scripts"]
 EXCLUDE_DIR_NAMES = {"node_modules", ".npm-cache", ".git", ".tmp-chrome"}
 
 RUN_MD = """# 运行说明（VIEW · 三维场景实时渲染）
