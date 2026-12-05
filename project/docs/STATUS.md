@@ -15,7 +15,7 @@
 | P3 展示形态 | 从「单场景机位」改为「博物馆展台」：正方体底座 + 薄地基切片 + 统一相机与后处理 | ✅ 完成 |
 | P4 表现力重构 | A 展台 / B 自然 / C 城市 / D 太空 / E 前端 / F 文档 | ✅ 完成 |
 | P5 画面质量 | R1 通用地基（8 项）→ R2 场景精修（24 项）→ R3 实验项 | ✅ R1 8/8、R2 24/24 收口；R3 未做（理由见 §五） |
-| P6 质量重建（V2.2） | 按 `init/refactor/01_场景艺术指导与效果重组方案.md` 重做视觉：灰盒→主形→次级形→材质灯光→特效；目标「典型/协调/自然/精致/小巧/游戏级」 | 🔄 进行中：V0 基线 + V1-U 水下已交付；V1-N/V1-C 待做 |
+| P6 质量重建（V2.2） | 按 `docs/design/refactor/01_场景艺术指导与效果重组方案.md` 重做视觉：灰盒→主形→次级形→材质灯光→特效；目标「典型/协调/自然/精致/小巧/游戏级」 | 🔄 进行中：V0 基线 + V1-U 水下已交付；V1-N/V1-C 待做 |
 
 ---
 
@@ -28,7 +28,7 @@
 
 | 日期 | 提交 | 内容 |
 | --- | --- | --- |
-| 11-24 | `4f1f7e3` | 初始化基线：仓库整理、`init/` 策划包、文档模板 |
+| 11-24 | `4f1f7e3` | 初始化基线：仓库整理、`docs/design/` 策划包、文档模板 |
 | 11-24 | `b1318ab` | 修复进入场景全黑（`setSceneComponent` updater 陷阱），四场景可互切 |
 | 11-24 | `6dfdaa3` | 水下场景地基：海床 fBm、焦散材质补丁、光束、颗粒、InstancedMesh 鱼群、9 参数 |
 | 11-24 | `e5f4fc1` | 自然/城市/太空三场景地基 + 水下焦散回调 |
@@ -119,7 +119,7 @@
 
 ---
 
-## 五、需求对照（vs `init/plan.md`）
+## 五、需求对照（vs `docs/design/plan.md`）
 
 ### 5.1 P0 必须完成项
 
@@ -325,3 +325,4 @@
 | 校验 | `tsc -b` ✅、`npm run check`（32 个 GLSL 单元 0 问题 + 几何自检）✅、`vite build` 628ms ✅（入口 206 KB / gzip 67 KB）、dev 四个场景全部 200 |
 | 2026-12-05 | 收尾 | 清理报告中间产物：删除 build_report_v3.py、_trace_pipeline.py、params.json、_out/、__pycache__/、ThreeJS_PPT_Assets/（20MB，已内嵌 PPT）、fig_frame.png 与 fig_reality.png（已并入表 3-2 / 表 3-1）；`.gitignore` 增加 `__pycache__/`、`report/*.pptx`、`report/*.pdf`、`report/ThreeJS_PPT_Assets/` | 工程 |
 | 2026-12-05 | 收尾 | 报告 / PPT / 周报及其生成脚本整体移出仓库（用户已单独打包归档，共约 11MB）：删除 `report/` 全目录（docx、pptx、工程包 zip、tmpl、content_*、build_*、figs_*、pack_project.py、Image_Source_List）与 `docs/WEEKLY_2026-12-05.md`；`.gitignore` 同步移除报告相关规则 | 工程 |
+| 2026-12-05 | 收尾 | 工程文件二次整理：`init/` 策划包迁入 `docs/design/`（plan.md、instruction/ 8 篇、refactor/ 2 篇、templates/ 2 份、README_策划包.md），删除原始素材（概念视觉板 3.2MB、refactor/screenshots 3.8MB）与整个 `init/`；`docs/README.md` 索引与 4 处旧引用（RESOURCES/STATUS/refactor/terrain.ts 注释）同步改到新路径。仓库 9.5MB → 2.5MB | 工程 |

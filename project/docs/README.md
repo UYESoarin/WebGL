@@ -12,6 +12,12 @@ docs/
 ├─ RESOURCES.md         ← 资源归属、待采购清单、导入步骤
 ├─ ASSET_PIPELINE.md    ← 外部资产接入流程与红线
 ├─ assets/              ← 资产登记（占位件 ↔ 正式资产的替换点）
+├─ design/              ← 阶段性设计文档（原始策划包，已从 init/ 迁入）
+│  ├─ plan.md               ← 总体设计（四场景/展台/参数/技术路线）
+│  ├─ README_策划包.md       ← 策划包原说明
+│  ├─ instruction/          ← 08 篇分阶段实施指令（骨架/水下/自然/城市/黑洞/整合/规范）
+│  ├─ refactor/             ← V2.2 艺术指导方案与原始项目评审材料
+│  └─ templates/            ← 进度/测试报告模板
 └─ refs/
    ├─ mothlight.md          ← 参考项目一：霓虹城市（立面/地面/雨/后处理）
    ├─ painted-valley.md     ← 参考项目二：风格化自然（树/草/石/笔触/后期）
@@ -31,6 +37,8 @@ docs/
 | 交付前要检查什么 | `ACCEPTANCE.md` |
 | 想换成真实模型资产 | `RESOURCES.md` → `ASSET_PIPELINE.md` → `assets/` |
 | 某个效果「为什么这么做」的推导 | `refs/` 下对应的参考拆解文档 |
+| 项目最初的选题与总体设计 | `design/plan.md` |
+| 每个阶段的实施路线与验收口径 | `design/instruction/` |
 
 ## 约定
 

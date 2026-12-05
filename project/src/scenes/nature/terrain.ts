@@ -7,7 +7,7 @@ import * as THREE from 'three'
  * 结果河岸两侧地貌没有本质区别——山脚和平原被同一个噪声函数拉平，
  * 河岸处要么像细缝、要么像悬空水片，读不出「一条河分开两种地貌」。
  *
- * 新做法（参考 init/refactor 的河谷方案，按 diorama 尺度缩化）：
+ * 新做法（参考 docs/design/refactor 的河谷方案，按 diorama 尺度缩化）：
  *   1) 河心线：Catmull-Rom 控制点 → 折线采样（含弧长 t、切线、法线、河宽、水面高度）；
  *   2) signed distance：查询点到河心线的「带符号最近距离」d（d>0 = 山地侧，d<0 = 平原侧）；
  *   3) 两侧独立生成：山地侧 = ridged 多重分形（离河越远振幅越大）；
