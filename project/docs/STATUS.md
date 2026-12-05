@@ -323,3 +323,4 @@
 | 文档删除 | `REBUILD_PLAN.md`、`REVIEW_FOR_CHATGPT.md`、`README_交接说明.md`、`PLAN_REMAINING.md`、`WATER.md`（结论已并入 `ARCHITECTURE.md` 与源码注释） |
 | 新增 | `docs/README.md`（分类索引 + 维护约定） |
 | 校验 | `tsc -b` ✅、`npm run check`（32 个 GLSL 单元 0 问题 + 几何自检）✅、`vite build` 628ms ✅（入口 206 KB / gzip 67 KB）、dev 四个场景全部 200 |
+| 2026-12-05 | 收尾 | 清理报告中间产物：删除 build_report_v3.py、_trace_pipeline.py、params.json、_out/、__pycache__/、ThreeJS_PPT_Assets/（20MB，已内嵌 PPT）、fig_frame.png 与 fig_reality.png（已并入表 3-2 / 表 3-1）；`.gitignore` 增加 `__pycache__/`、`report/*.pptx`、`report/*.pdf`、`report/ThreeJS_PPT_Assets/` | 工程 |
