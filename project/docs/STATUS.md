@@ -324,3 +324,4 @@
 | 新增 | `docs/README.md`（分类索引 + 维护约定） |
 | 校验 | `tsc -b` ✅、`npm run check`（32 个 GLSL 单元 0 问题 + 几何自检）✅、`vite build` 628ms ✅（入口 206 KB / gzip 67 KB）、dev 四个场景全部 200 |
 | 2026-12-05 | 收尾 | 清理报告中间产物：删除 build_report_v3.py、_trace_pipeline.py、params.json、_out/、__pycache__/、ThreeJS_PPT_Assets/（20MB，已内嵌 PPT）、fig_frame.png 与 fig_reality.png（已并入表 3-2 / 表 3-1）；`.gitignore` 增加 `__pycache__/`、`report/*.pptx`、`report/*.pdf`、`report/ThreeJS_PPT_Assets/` | 工程 |
+| 2026-12-05 | 收尾 | 报告 / PPT / 周报及其生成脚本整体移出仓库（用户已单独打包归档，共约 11MB）：删除 `report/` 全目录（docx、pptx、工程包 zip、tmpl、content_*、build_*、figs_*、pack_project.py、Image_Source_List）与 `docs/WEEKLY_2026-12-05.md`；`.gitignore` 同步移除报告相关规则 | 工程 |
