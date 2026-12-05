@@ -1,7 +1,8 @@
 """生成报告用的示意图（纯 Pillow 绘制，避免引入额外依赖）。
 
 用法：python report/figs.py
-输出：report/assets/fig_architecture.png、fig_frame.png、fig_layers.png、fig_perf.png
+输出：report/assets/fig_architecture.png、fig_layers.png、fig_perf.png
+（fig_frame 曾用于第一版报告，现已并入表 3-2，不再生成）
 """
 from __future__ import annotations
 
@@ -215,5 +216,5 @@ def fig_perf() -> Path:
 
 
 if __name__ == "__main__":
-    for fn in (fig_architecture, fig_frame, fig_layers, fig_perf):
+    for fn in (fig_architecture, fig_layers, fig_perf):
         print(fn())

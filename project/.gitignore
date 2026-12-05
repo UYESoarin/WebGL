@@ -37,3 +37,12 @@ node_modules/.tmp/
 # 报告构建产物
 report/_out/
 report/*.zip
+
+# Python 构建脚本的缓存与中间产物
+__pycache__/
+*.pyc
+
+# 报告/PPT 的派生产物（可由 report/ 下脚本重新生成，体积大不入库）
+report/ThreeJS_PPT_Assets/
+report/*.pptx
+report/*.pdf
