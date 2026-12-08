@@ -1,6 +1,6 @@
 # R3 参考驱动的全量优化路径
 
-> 目标：以六个开源参考项目（含黑洞参考 Starless）的**实现方法**与**建模/渲染风格**为依据，对我们已完成的四场景做一次「带参考」的整体提档，最终达到「典型、协调、自然、精致、小巧、游戏级」。
+> 目标：以六个开源参考项目（含黑洞参考 Blackhole2）的**实现方法**与**建模/渲染风格**为依据，对我们已完成的四场景做一次「带参考」的整体提档，最终达到「典型、协调、自然、精致、小巧、游戏级」。
 >
 > 硬约束：**整体结构与框架不变** —— React 19 + TS + Vite + Three 0.187 + R3F、唯一共享 `<Canvas>`、`config.ts` 即参数契约、`app → engine ← scenes` 单向依赖、展台（博物馆底座）形态、四场景独立分包、（当时的 `?hide/?only/?debug` 排查开关已在收尾时移除）。所有改动都落在既有文件 / 既有参数体系内，不引入引擎、不换 WebGPU、不改变路由与场景装配时序。
 
@@ -15,7 +15,7 @@
 | 3 | **Abyssal Garden** | 梦幻海藻林/沉船/蝠鲼 | <https://github.com/Noniv/abyssal-garden> | ✅ `source/src/{world,shaders,main,quality}.js` | **WebGPU 直写**（无引擎），单文件 96 KB，全程序化 |
 | 4 | **Painted Valley** | 绘画感山谷 | <https://git.patch.gg/blendi/painted-valley.git> | ✅ **源码已取到**（自建 git 客户端拉取 95 objects / 82 文件，见 §九）；贴图是 LFS 指针，二进制资产拿不到 | three.js + 全自写 GLSL（`src/lib/{blades,ground,glsl,frame}.js`、`src/valley/*.js`） |
 | 5 | **Petalwake** | 花海/海崖/港口小镇飞行 | <https://github.com/jjcm/petalwake> | ✅ 源码 + README 详述管线 | three.js r187 + 自写 GLSL；地形与建筑由离线脚本烘焙 |
-| 6 | **Starless** | 黑洞（史瓦西/克尔光线追踪） | <https://github.com/rantonels/starless> | ✅ 源码（CPU 光线追踪，C/C++） | 无实时渲染栈；借其**零测地线积分 + 盘面穿盘累积**的思路 |
+| 6 | **Blackhole2** | 黑洞（实时交互演示） | <https://github.com/rossning92/Blackhole2> | ✅ 源码（three.js + GLSL 屏幕空间光追） | three.js + 自写片元着色器；借其**逐像素零测地线积分 + 盘面穿盘累积**的组织方式 |
 
 > 说明：1 与 2 是同一个仓库里的两个 demo，`README.md` 的「How it is made」按项目分节，两个子目录各有自己的报告。3 是 WebGPU，我们**只借技法不借架构**（我们坚持 WebGL2 + R3F）。4 的源码已通过自建客户端取到（`git.patch.gg`，direct `git clone` 在本机因 schannel `SEC_E_NO_CREDENTIALS` 失败），做法见 §九。
 

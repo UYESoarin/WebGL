@@ -327,3 +327,4 @@
 | 2026-12-05 | 收尾 | 报告 / PPT / 周报及其生成脚本整体移出仓库（用户已单独打包归档，共约 11MB）：删除 `report/` 全目录（docx、pptx、工程包 zip、tmpl、content_*、build_*、figs_*、pack_project.py、Image_Source_List）与 `docs/WEEKLY_2026-12-05.md`；`.gitignore` 同步移除报告相关规则 | 工程 |
 | 2026-12-05 | 收尾 | 工程文件二次整理：`init/` 策划包迁入 `docs/design/`（plan.md、instruction/ 8 篇、refactor/ 2 篇、templates/ 2 份、README_策划包.md），删除原始素材（概念视觉板 3.2MB、refactor/screenshots 3.8MB）与整个 `init/`；`docs/README.md` 索引与 4 处旧引用（RESOURCES/STATUS/refactor/terrain.ts 注释）同步改到新路径。仓库 9.5MB → 2.5MB | 工程 |
 | 2026-12-08 | 收尾 | 首页 About 版面加宽至 980px 并降一档字号；Inspirations 去掉逐条附注、改多列网格；补第六个参考项目 Starless（黑洞，零测地线积分）；删除结尾座右铭及死样式。提交 `46ca352` | 首页 |
+| 2026-12-08 | 收尾 | 首页 About 的第 6 个参考项目按负责人最初给出的地址更正为 **Blackhole2**（`github.com/rossning92/Blackhole2`，three.js + GLSL 屏幕空间光追）；此前误补的 Starless 已全部替换，`docs/refs/r3-references.md` 表 6 行同步 | 首页 |

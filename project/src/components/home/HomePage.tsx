@@ -71,7 +71,7 @@ export default function HomePage() {
               <li><a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer noopener">Abyssal Garden</a></li>
               <li><a href="https://patch.gg/blendi/painted-valley/files" target="_blank" rel="noreferrer noopener">Painted Valley</a></li>
               <li><a href="https://github.com/jjcm/petalwake" target="_blank" rel="noreferrer noopener">Petalwake</a></li>
-              <li><a href="https://github.com/rantonels/starless" target="_blank" rel="noreferrer noopener">Starless</a></li>
+              <li><a href="https://github.com/rossning92/Blackhole2" target="_blank" rel="noreferrer noopener">Blackhole2</a></li>
             </ul>
           </div>
         </div>
