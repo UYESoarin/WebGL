@@ -81,7 +81,7 @@ export default function Trees({ active, density, windStrength, windSpeed, fogDen
     // （aBall），整团按一个球被太阳照亮；见 docs/refs/painted-valley.md 3.1。
     const canopyGeometry = buildCrownGeometry({
       crown: 2.45,
-      rise: 4.0,
+      rise: 2.0,
       clumps: 8,
       cards: 48,
       spray: 1.0,
