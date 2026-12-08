@@ -39,3 +39,6 @@ node_modules/.tmp/
 __pycache__/
 *.pyc
 
+
+# 外部低模资产解包目录（只保留挑出的 11 个到 public/models/nature）
+.assets-nature/
