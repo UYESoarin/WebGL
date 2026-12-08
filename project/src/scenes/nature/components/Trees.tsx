@@ -50,7 +50,7 @@ export default function Trees({ active, density, windStrength, windSpeed, fogDen
     // 上一版用外部 FBX 树干，尺寸控制很差（用户反馈「树干太大了」），回到自建模，
     // 但补上分叉，避免树冠下只有一根光秃的圆柱。
     const trunkParts: THREE.BufferGeometry[] = []
-    const trunkH = 3.0
+    const trunkH = 2.7
     const main = new THREE.CylinderGeometry(0.15, 0.34, trunkH, 7)
     main.translate(0, trunkH / 2, 0)
     trunkParts.push(main)
@@ -80,11 +80,11 @@ export default function Trees({ active, density, windStrength, windSpeed, fogDen
     // 树冠（P1）：不再是「一个锥体」，而是叶卡团簇——每张卡片带一个团簇球法线
     // （aBall），整团按一个球被太阳照亮；见 docs/refs/painted-valley.md 3.1。
     const canopyGeometry = buildCrownGeometry({
-      crown: 2.05,
-      rise: 3.5,
-      clumps: 7,
-      cards: 40,
-      spray: 0.92,
+      crown: 2.45,
+      rise: 4.0,
+      clumps: 8,
+      cards: 48,
+      spray: 1.0,
       seed: 20240521,
     })
     // 高饱和四段色阶 + 逆光透射 + 风，全部在材质里完成（不再走 StandardMaterial）
@@ -137,7 +137,7 @@ export default function Trees({ active, density, windStrength, windSpeed, fogDen
       dummy.updateMatrix()
       trunkMesh.setMatrixAt(written, dummy.matrix)
 
-      dummy.position.set(x, y + 2.5 * baseScale, z)
+      dummy.position.set(x, y + 2.35 * baseScale, z)
       dummy.rotation.set(0, yaw, 0)
       dummy.scale.setScalar(baseScale)
       dummy.updateMatrix()
