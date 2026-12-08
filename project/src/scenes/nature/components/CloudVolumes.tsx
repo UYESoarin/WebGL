@@ -174,12 +174,15 @@ export default function CloudVolumes({
         const aspectY = aspectX
         // 团块半径要跟展台大小挂钩：横向半宽最多占展台半径的 55%，
         // 否则 limit 会被压到 0，所有大团块挤到原点变成一朵白蘑菇。
-        const maxPuffR = (radius * 0.55) / aspectX
-        const puffR = Math.min(maxPuffR, (4.2 + rand() * 4.6) * (1.15 - 0.28 * t))
+        // 单个团块半径上限 = 场地半径的一半（保证「中心 + 半径」还能落在场内），
+        // 同时把基础尺寸调小一档：之前 4.2–8.8 会让云团在近景把整个画框撑满。
+        const maxPuffR = (radius * 0.50) / aspectX
+        const puffR = Math.min(maxPuffR, (3.0 + rand() * 3.2) * (1.15 - 0.28 * t))
         // 正方形边界：按「团块横向半宽」留边，避免云伸出展台上空
         const halfW = puffR * aspectX
         // 0.66 -> 0.90：同样在场地内，但云团能铺到接近边缘（原来只到 2/3 处）
-        const limit = Math.max(radius * 0.18, radius * 0.90 - halfW)
+        // 0.86：中心最远到场地半径的 86%，加上团块半径仍留在切块内
+        const limit = Math.max(radius * 0.10, radius * 0.86 - halfW)
         const px = Math.max(-limit, Math.min(limit, cx + Math.cos(a) * clusterR))
         const pz = Math.max(-limit, Math.min(limit, cz + Math.sin(a) * clusterR))
         // 贴地：云底至少离地形 groundY + 0.6，避免插进山体
@@ -246,7 +249,7 @@ export default function CloudVolumes({
       uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
       uFogColor: { value: new THREE.Color('#cfdcea') },
       uFogDensity: { value: 0.012 },
-      uLayerStep: { value: 1.6 },
+      uLayerStep: { value: 0.9 },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],

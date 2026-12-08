@@ -89,7 +89,7 @@ export const natureConfig: SceneConfig = {
       key: 'cloudAmount',
       label: '云量',
       type: 'slider',
-      default: 0.55,
+      default: 0.32,
       min: 0,
       max: 1,
       step: 0.05,
