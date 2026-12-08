@@ -7,7 +7,7 @@ import DioramaBase from '../../engine/diorama/DioramaBase'
 import StageLight from '../../engine/diorama/StageLight'
 import { createDetailNormalTexture } from '../../engine/textures/detailNormal'
 import SkyDome from './components/SkyDome'
-import CloudVolumes from './components/CloudVolumes'
+import VolumetricClouds from './components/VolumetricClouds'
 import Shrubs from './components/Shrubs'
 import MeadowFlora from './components/MeadowFlora'
 import Water from './components/Water'
@@ -203,15 +203,14 @@ export default function NatureScene({
           skyHorizon={look.horizon}
         />
 
-        <CloudVolumes
+        <VolumetricClouds
           baseHeight={cloudHeight}
-          focus={[-AUTHORED_HALF * 0.45, -AUTHORED_HALF * 0.45]}
           thickness={cloudThickness}
-          radius={AUTHORED_HALF} // 云团半径按场地半宽给，避免铺到展台外
           amount={cloudAmount}
-          color={look.cloud}
-          shadowColor={look.cloudShadow}
           sunDir={look.sunDir}
+          sunColor={look.sun}
+          skyColor={look.horizon}
+          shadowColor={look.cloudShadow}
           quality={quality}
         />
 
