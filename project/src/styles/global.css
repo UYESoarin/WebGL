@@ -320,22 +320,49 @@ button {
   font-size: 12.5px;
 }
 
-.about-stack {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+/* 两栏列表统一规格：无底色、无外框，只保留一行一条的文本节奏，
+   靠小圆点与缩进区分层级；亮度整体压到 0.8 左右，hover 才提亮。 */
+.about-stack,
+.about-inspirations {
   list-style: none;
   padding: 0;
-  margin: 24px 0;
+  margin: 0;
+  display: grid;
+  gap: 0;
+  grid-template-columns: 1fr;
 }
 
-.about-stack li {
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 6px 14px;
+.about-stack li,
+.about-inspirations li {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
   font-size: 12px;
+  line-height: 1.6;
   color: var(--text-dim);
+  opacity: 0.82;
+  transition: opacity 160ms ease, color 160ms ease;
+}
+
+.about-stack li::before,
+.about-inspirations li::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+  transform: translateY(-2px);
+}
+
+.about-stack li:hover,
+.about-inspirations li:hover {
+  opacity: 1;
 }
 
 .about-note {
@@ -1697,33 +1724,13 @@ button {
   margin: 0 0 10px;
 }
 
-.about-inspirations {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 8px;
-  /* 右栏内两列并排，六个项目排成 3 行 */
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-}
-
-.about-inspirations li {
-  display: grid;
-  gap: 2px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-soft);
-}
-
 .about-inspirations a {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  color: inherit;
   text-decoration: none;
-  width: fit-content;
   border-bottom: 1px solid transparent;
-  transition: border-color 160ms ease, color 160ms ease;
+  transition: color 160ms ease, border-color 160ms ease;
 }
 
 .about-inspirations a:hover {
