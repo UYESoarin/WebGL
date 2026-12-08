@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import ContactShadows, { type ContactSpot } from '../../../engine/diorama/ContactShadows'
 import { buildCrownGeometry, createCrownMaterial } from '../vegetation/crown'
+import useFbxModel from '../useFbxModel'
 import {
   TERRAIN_SIZE,
   mulberry32,
@@ -39,16 +40,24 @@ export default function Trees({ active, density, windStrength, windSpeed, fogDen
     [],
   )
 
+  // 树干改用低模资产（只保留木质网格，自带叶片丢弃——顶部由原球法线树冠盖住）
+  const trunkModel = useFbxModel('/models/nature/CommonTree_1.fbx', {
+    axis: 'y',
+    size: 2.6,
+    keep: ['wood'],
+    drop: ['green'],
+    shadow: true,
+  })
+
   const { trunks, canopies, spots } = useMemo(() => {
     // 用户要求：树更大、数量再多些，但**分布要稀疏**——所以数量提到 7–9 棵，
     // 同时把落点摊到 9 个互相离得很开的锚点上（每处 1 棵，不再成簇）。
     const count = Math.min(6, Math.max(5, Math.round(5.5 * Math.max(density, 0.75))))
     const rand = mulberry32(20240521)
 
-    // 树干：冠加大后原来的 0.13/0.26 半径显得「蘑菇柄」，加粗加高一档
-    const trunkGeometry = new THREE.CylinderGeometry(0.20, 0.36, 3.1, 7)
-    trunkGeometry.translate(0, 1.55, 0)
-    const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#4b3a2c', roughness: 0.95 })
+    // 树干改用外部低模资产的「木质部分」（见 useFbxModel 的 keep 过滤）：
+    // 原来那根 7 边圆柱在树冠加大后会露出一截光秃的顶部，像「蘑菇柄」。
+    // 这里只负责算落点，真正的模型在下面的 JSX 里逐棵放（数量 5–6 棵，不值得实例化）。
 
     // 树冠（P1）：不再是「一个锥体」，而是叶卡团簇——每张卡片带一个团簇球法线
     // （aBall），整团按一个球被太阳照亮；见 docs/refs/painted-valley.md 3.1。
@@ -64,19 +73,15 @@ export default function Trees({ active, density, windStrength, windSpeed, fogDen
     const canopyMaterial = createCrownMaterial({ fogDensity, fogColor })
     canopyMaterial.uniforms.uWind.value.set(-0.62, 0.16, 1.1)
 
-    const trunkMesh = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, Math.max(count, 1))
     const canopyMesh = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, Math.max(count, 1))
-    trunkMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage)
     canopyMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage)
-    trunkMesh.frustumCulled = false
     canopyMesh.frustumCulled = false
-    trunkMesh.castShadow = true
-    trunkMesh.receiveShadow = true
     canopyMesh.castShadow = false
     canopyMesh.receiveShadow = false
 
     const dummy = new THREE.Object3D()
     const spots: ContactSpot[] = []
+    const trunks: Array<{ x: number; y: number; z: number; yaw: number; scale: number }> = []
     let written = 0
     const half = TERRAIN_SIZE / 2
 
@@ -107,24 +112,23 @@ export default function Trees({ active, density, windStrength, windSpeed, fogDen
       if (riverQuery(x, z).shore < 2) continue
 
       const baseScale = 3.8 + rand() * 1.4
-      dummy.position.set(x, y - 0.1, z)
-      dummy.rotation.set(0, rand() * Math.PI * 2, 0)
-      dummy.scale.setScalar(baseScale)
-      dummy.updateMatrix()
-      trunkMesh.setMatrixAt(written, dummy.matrix)
+      const yaw = rand() * Math.PI * 2
 
-      dummy.position.y = y + 2.5 * baseScale
+      // 树干模型：高度按 3.3 作者单位归一化，再乘 baseScale
+      trunks.push({ x, y: y - 0.08, z, yaw, scale: baseScale })
+
+      dummy.position.set(x, y + 2.5 * baseScale, z)
+      dummy.rotation.set(0, yaw, 0)
+      dummy.scale.setScalar(baseScale)
       dummy.updateMatrix()
       canopyMesh.setMatrixAt(written, dummy.matrix)
       spots.push({ x, z, y: y + 0.04, radius: 1.05 * baseScale, strength: 0.3 })
       written += 1
     }
 
-    trunkMesh.count = written
     canopyMesh.count = written
-    trunkMesh.instanceMatrix.needsUpdate = true
     canopyMesh.instanceMatrix.needsUpdate = true
-    return { trunks: trunkMesh, canopies: canopyMesh, spots }
+    return { trunks, canopies: canopyMesh, spots }
   }, [density, windUniforms])
 
   useEffect(() => {
@@ -137,13 +141,13 @@ export default function Trees({ active, density, windStrength, windSpeed, fogDen
 
   useEffect(
     () => () => {
-      for (const mesh of [trunks, canopies]) {
+      for (const mesh of [canopies]) {
         mesh.geometry.dispose()
         ;(mesh.material as THREE.Material).dispose()
         mesh.dispose()
       }
     },
-    [trunks, canopies],
+    [canopies],
   )
 
   useFrame((_, delta) => {
@@ -217,7 +221,17 @@ export default function Trees({ active, density, windStrength, windSpeed, fogDen
 
   return (
     <group>
-      <primitive object={trunks} />
+      {trunkModel.root
+        ? trunks.map((t, i) => (
+            <primitive
+              key={`trunk-${i}`}
+              object={(trunkModel.root as THREE.Object3D).clone(true)}
+              position={[t.x, t.y, t.z]}
+              rotation={[0, t.yaw, 0]}
+              scale={t.scale}
+            />
+          ))
+        : null}
       <primitive object={canopies} />
       <primitive object={treeline.mesh} />
       <ContactShadows spots={spots} />

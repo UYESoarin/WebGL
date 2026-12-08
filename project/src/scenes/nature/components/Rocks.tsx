@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { useFbxGeometry } from '../useFbxModel'
 import * as THREE from 'three'
 import { TERRAIN_SIZE, mulberry32, riverQuery, sampleHeight, sampleSlope } from '../terrain'
 import { NATURE_STYLE, NATURE_STYLE_GLSL } from '../style'
@@ -24,9 +25,12 @@ export default function Rocks({ density, colored = true, fogDensity, fogColor }:
   const BASE_COUNT = 48
   const half = TERRAIN_SIZE / 2
 
+  // 岩石改用外部低模资产（合并成单几何，仍走一次 InstancedMesh + 自管两色着色器）
+  const fbxGeometry = useFbxGeometry('/models/nature/Rock_1.fbx', { axis: 'y', size: 1.6 }, '#6b6f6d')
+
   const mesh = useMemo(() => {
     const count = Math.max(1, Math.round(BASE_COUNT * density))
-    const geometry = new THREE.IcosahedronGeometry(1, 0)
+    const geometry = fbxGeometry ?? new THREE.IcosahedronGeometry(1, 0)
     // R3.3 统一风格：岩石走 style.ts 的两色 + 窄过渡（几乎不产生中间灰），
     // 再叠地衣/苔藓——PV 用这两样让石头读起来「在这里待了很久」。
     // flatShading 由几何的 Icosahedron(1,0) 天然给出（每个三角面一个平法线）。
@@ -131,7 +135,7 @@ void main() {
     instanced.count = written
     instanced.instanceMatrix.needsUpdate = true
     return instanced
-  }, [density, colored, half])
+  }, [density, colored, half, fbxGeometry])
 
   useEffect(
     () => () => {

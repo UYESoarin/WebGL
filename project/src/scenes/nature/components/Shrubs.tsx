@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { useFbxGeometry } from '../useFbxModel'
 import * as THREE from 'three'
 import { TERRAIN_SIZE, mountainWeight, mulberry32, riverQuery, sampleHeight, sampleSlope } from '../terrain'
 
@@ -16,10 +17,13 @@ export default function Shrubs({ density }: ShrubsProps) {
   const BASE_COUNT = 80
   const half = TERRAIN_SIZE / 2
 
+  // 灌木改用外部低模「Plant」资产（合并成单几何 → 仍是一次 InstancedMesh）
+  const fbxGeometry = useFbxGeometry('/models/nature/Plant_1.fbx', { axis: 'y', size: 2.0 }, '#4c6b3a')
+
   const mesh = useMemo(() => {
     const count = Math.max(1, Math.round(BASE_COUNT * density))
-    const geometry = new THREE.IcosahedronGeometry(1, 1)
-    geometry.scale(1, 0.62, 1)
+    const geometry = fbxGeometry ?? new THREE.IcosahedronGeometry(1, 1)
+    if (!fbxGeometry) geometry.scale(1, 0.62, 1)
     const material = new THREE.MeshStandardMaterial({
       color: '#4c6b3a',
       roughness: 0.92,
@@ -70,7 +74,7 @@ export default function Shrubs({ density }: ShrubsProps) {
     instanced.instanceMatrix.needsUpdate = true
     if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true
     return instanced
-  }, [density, half])
+  }, [density, half, fbxGeometry])
 
   useEffect(
     () => () => {
