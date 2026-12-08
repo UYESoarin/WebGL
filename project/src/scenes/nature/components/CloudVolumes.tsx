@@ -105,7 +105,7 @@ const CLOUD_FRAGMENT = /* glsl */ `
     lit = mix(lit, uFogColor, clamp(fog, 0.0, 0.75));
 
     // 三层叠加，单层 alpha 摊薄到 0.62，避免叠起来过实
-    float alpha = clamp(density, 0.0, 1.0) * uAmount * (0.55 + vTone * 0.35) * 0.62;
+    float alpha = clamp(density, 0.0, 1.0) * uAmount * (0.55 + vTone * 0.35) * 0.45;
     gl_FragColor = vec4(lit, alpha);
   }
 `
