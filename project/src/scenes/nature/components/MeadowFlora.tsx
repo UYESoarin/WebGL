@@ -165,7 +165,7 @@ function collectFlowers(rand: () => number, target: number): Spot[] {
         x,
         y,
         z,
-        scale: 0.7 + rand() * 0.8,
+        scale: 1.5 + rand() * 1.6,
         rot: rand() * Math.PI * 2,
         color: Math.floor(rand() * FLOWER_COLORS.length),
       })
@@ -195,7 +195,7 @@ function collectBushes(rand: () => number, target: number): Spot[] {
       x,
       y,
       z,
-      scale: 0.8 + rand() * 0.9,
+      scale: 1.6 + rand() * 1.8,
       rot: rand() * Math.PI * 2,
       color: Math.floor(rand() * 3),
     })

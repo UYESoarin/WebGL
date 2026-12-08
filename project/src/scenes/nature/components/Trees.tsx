@@ -5,6 +5,7 @@ import ContactShadows, { type ContactSpot } from '../../../engine/diorama/Contac
 import { buildCrownGeometry, createCrownMaterial } from '../vegetation/crown'
 import {
   TERRAIN_SIZE,
+  WATER_LEVEL,
   mulberry32,
   riverQuery,
   mountainWeight,
@@ -88,14 +89,15 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     ]
 
     const pickCenter = (zone: Zone): { cx: number; cz: number } | null => {
-      for (let attempt = 0; attempt < 20; attempt += 1) {
+      for (let attempt = 0; attempt < 60; attempt += 1) {
         const cx = (rand() * 2 - 1) * (half - 4)
         const cz = (rand() * 2 - 1) * (half - 4)
         const qc = riverQuery(cx, cz)
         if (qc.shore < 1.6) continue
         const slope = sampleSlope(cx, cz)
         const y = sampleHeight(cx, cz)
-        if (y < 0.2) continue
+        // 草坪侧地面在 -2 … +2 之间（旧版这里写 y<0.2 会把整片草甸排除）
+        if (y < WATER_LEVEL + 0.4) continue
         const mw = mountainWeight(cx, cz, qc.d)
         const edge = Math.max(Math.abs(cx), Math.abs(cz))
         const rimDist = half - edge
@@ -148,7 +150,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
         if (slope > (zone === 'talus' ? 0.9 : 0.42)) continue
         if (riverQuery(x, z).shore < 1.2) continue
         const y = sampleHeight(x, z)
-        if (y < -1.4 || y > 5) continue
+        if (y < -1.6 || y > 6) continue
 
         // 用户要求：平原上的树挪到场景边缘——平原内部（离切线 > 9）一律不长树，
         // 只有「边缘一圈 + 山脚 + 河岸 + 山坡」有树。这样平原中央保持开阔的草场，

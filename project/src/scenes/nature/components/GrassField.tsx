@@ -30,9 +30,11 @@ function createBladeGeometry(): THREE.BufferGeometry {
   // 叶形：宽度收到「一眼看不出是板子」的量级（0.09 → 0.006），
   // 高度 0.95 左右——上一版 0.20 宽 / 1.28 高在默认机位下太粗太大。
   // 草更稀疏、单株更大：数量减半，叶片宽度 ×1.45、高度 ×1.2
+  // 叶片做成「竖直 + 轻微前倾」：静止时不再各自朝不同方向歪，
+  // 摆动完全由统一风向决定（用户：草有的前摆有的后摆）
   const heights = [0, 0.66, 1.14]
   const widths = [0.128, 0.084, 0.012]
-  const bends = [0, 0.06, 0.16]
+  const bends = [0, 0.02, 0.06]
 
   const positions: number[] = []
   const uvs: number[] = []
@@ -219,7 +221,9 @@ void main() {
         dummy.position.set(x, y - 0.03, z)
         dummy.rotation.set(0, rand() * Math.PI * 2, 0)
         // 单株尺寸差异要明显：高矮差 3 倍以上，才不像一片等高栅栏
-        const s = baseScale * (0.45 + Math.pow(rand(), 0.65) * 1.5)
+        // 层次：主体矮（0.35–0.9），约两成是中高草，极少数是大丛（约 2 倍）
+        const tall = rand() < 0.18 ? 1.5 + rand() * 1.1 : 1
+        const s = baseScale * (0.35 + Math.pow(rand(), 1.1) * 0.55) * tall
         dummy.scale.set(s, s * (0.85 + rand() * 0.55), s)
         dummy.updateMatrix()
         instanced.setMatrixAt(written, dummy.matrix)

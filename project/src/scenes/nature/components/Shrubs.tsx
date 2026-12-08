@@ -53,7 +53,8 @@ export default function Shrubs({ density }: ShrubsProps) {
       if (patch < -0.15) continue
       if (rand() > (onMountain ? 0.34 : 0.66)) continue
 
-      const s = 0.32 + rand() * 0.5
+      // 用户要求：其他植被尺寸一并放大（约 2 倍）
+      const s = 0.7 + rand() * 1.0
       dummy.position.set(x, y + s * 0.28, z)
       dummy.rotation.set(0, rand() * Math.PI * 2, 0)
       dummy.scale.set(s * (0.85 + rand() * 0.4), s * (0.6 + rand() * 0.3), s * (0.85 + rand() * 0.4))

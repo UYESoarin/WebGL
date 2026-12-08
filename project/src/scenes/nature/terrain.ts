@@ -35,7 +35,7 @@ export const WATER_LEVEL = -2.3
 /** 河槽最深处的底高 */
 export const RIVER_BED = WATER_LEVEL - 1.95
 /** 崖顶绝对高度（水面 -2.3 以上约 20 单位；尺度缩小后崖要明显抬高） */
-const CLIFF_TOP = 20.6
+const CLIFF_TOP = 26.0
 /** 沿程水面坡度（视觉上几乎水平） */
 const WATER_SLOPE = 0.001
 
@@ -123,13 +123,16 @@ function ridged(x: number, y: number, octaves = 4): number {
 
 const HALF = TERRAIN_SIZE * 0.5
 
-/** 被弧形河圈住的角：圆心放在展台角外一点，半径让弧从中部绕过 */
-const CORNER = { x: -HALF - 1.5, z: -HALF - 1.5 }
-/** 圆弧基准半径（弧线与展台中心距离 ≈ R - |CORNER|·cos45° ≈ 8，仍在台内） */
+/**
+ * 圆弧圆心放在展台远侧（-z 之外），于是弧线「中间向近侧凸」，
+ * 从 -x 侧一路横穿到 +x 侧、两端伸向远侧角落——即用户红线所示的轨迹。
+ */
+const CORNER = { x: -3.5, z: -HALF - 7.0 }
+/** 圆弧基准半径：圆心到弧线约 30.5，弧线中段落在 z ≈ -3 */
 const RIVER_R = 30.5
-/** 极角扫描范围：从 -z 边到 -x 边，各留一点余量让河「流出画面」 */
-const THETA_FROM = -0.06
-const THETA_TO = Math.PI * 0.5 + 0.06
+/** 极角扫描：15°–165°，两端都流出边界 */
+const THETA_FROM = 0.26
+const THETA_TO = Math.PI - 0.26
 
 /** 半径扰动：3 个波 = 河道在整体弧向上「有一定曲折」 */
 function radiusAt(theta: number): number {
@@ -304,9 +307,9 @@ function channelHeight(perp: number, hw: number, bedNoise: number): number {
 function cliffHeight(x: number, z: number, d: number, hw: number): number {
   const ds = d - hw
   // 倒石锥：崩塌物堆在崖脚，坡角约 32°
-  const talus = smoothstep(0, 2.2, ds) * 1.4
+  const talus = smoothstep(0, 1.8, ds) * 1.2
   // 崖面：4.8 单位水平距离内抬升约 12 单位（≈70°），上段略缓
-  const faceT = clamp01((ds - 1.7) / 5.0)
+  const faceT = clamp01((ds - 1.5) / 4.2)
   const face = Math.pow(faceT, 0.85) * (CLIFF_TOP - 1.4 - WATER_LEVEL)
   // 崖面竖向冲沟：只随 x 变化，形成一条条竖沟而不破坏岩层水平层序
   const groove =
@@ -315,10 +318,10 @@ function cliffHeight(x: number, z: number, d: number, hw: number): number {
     smoothstep(0.05, 0.5, faceT) *
     (1 - smoothstep(0.75, 1.0, faceT))
   // 崖顶台地：略有起伏，越靠外越高
-  const plateau = smoothstep(4.6, 9.6, ds)
+  const plateau = smoothstep(3.8, 8.4, ds)
   const plateauH =
-    plateau * (1.6 * smoothstep(4.6, 9.6, ds) + 1.4 * clamp01(ds / 16)) +
-    (ridged(x * 0.12 + 1.3, z * 0.11 + 4.1, 3) - 0.45) * 1.3 * plateau
+    plateau * (1.2 * smoothstep(4.0, 8.6, ds) + 1.0 * clamp01(ds / 14)) +
+    (ridged(x * 0.12 + 1.3, z * 0.11 + 4.1, 3) - 0.45) * 1.1 * plateau
   return WATER_LEVEL + 0.12 + talus + face + groove + plateauH
 }
 
