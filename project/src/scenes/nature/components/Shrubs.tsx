@@ -45,8 +45,9 @@ export default function Shrubs({ density }: ShrubsProps) {
       const onMountain = mountainWeight(x, z, riverQuery(x, z).d) > 0.25
       // 山坡灌丛：坡度可放宽到 0.5、海拔到 18，但更稀更小（读作高山灌丛）
       if (slope > (onMountain ? 0.5 : 0.34)) continue
-      if (riverQuery(x, z).shore < 2.2) continue
-      if (y < -0.4 || y > (onMountain ? 18 : 15)) continue
+      const qs = riverQuery(x, z)
+      if (qs.d > -1.2 || qs.shore < 2.0) continue
+      if (y < -0.4 || y > (onMountain ? 21 : 4)) continue
       // 成片分布：与树的密度掩码错开相位，形成林缘灌木带
       const patch = Math.sin(x * 0.13 + 1.1) * Math.cos(z * 0.11 - 0.6)
       if (patch < -0.15) continue

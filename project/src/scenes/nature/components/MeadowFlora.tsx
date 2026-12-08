@@ -146,7 +146,7 @@ function collectFlowers(rand: () => number, target: number): Spot[] {
     if (patch < 0.05 + rand() * 0.45) continue
     if (farmMaskAt(cx, cz) > 0.42) continue
     const q = riverQuery(cx, cz)
-    if (q.d < 5 || q.shore < 3) continue
+    if (q.d > -1.2 || q.shore < 2.4) continue
     if (sampleSlope(cx, cz) > 0.32) continue
     const cy = sampleHeight(cx, cz)
     if (cy > 8 || cy < -0.6) continue
@@ -183,7 +183,7 @@ function collectBushes(rand: () => number, target: number): Spot[] {
     const x = (rand() * 2 - 1) * half
     const z = (rand() * 2 - 1) * half
     const q = riverQuery(x, z)
-    if (q.d < 7 || q.shore < 3.5) continue
+    if (q.d > -1.6 || q.shore < 3.0) continue
     if (farmMaskAt(x, z) > 0.55) continue
     if (sampleSlope(x, z) > 0.4) continue
     const y = sampleHeight(x, z)

@@ -7,8 +7,8 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const natureConfig: SceneConfig = {
   camera: {
-    position: [18.5, 14.5, 19.5],
-    target: [-8.5, 5.5, -8.5],
+    position: [18.5, 16.0, 19.5],
+    target: [-8.0, 8.0, -8.0],
     minDistance: 6,
     maxDistance: 78,
     minPolarAngle: 0.2,

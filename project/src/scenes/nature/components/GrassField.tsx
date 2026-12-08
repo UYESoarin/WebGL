@@ -122,10 +122,12 @@ void main() {
 
   float hNorm = clamp(position.y / 1.14, 0.0, 1.0);
   float windW = smoothstep(0.0, 0.95, position.y);
+  // 风向统一：所有草朝同一方向（+x/+z 斜向）摆，相位只差在「谁先动」
+  // —— 上一版 x、z 振幅不同且相位随机，读起来像原地乱抖。
   float phase = dot(instXZ, vec2(0.32, 0.24)) - uTime * uWindSpeed * 1.6;
-  float sway = sin(phase) * 0.62 + sin(phase * 1.7 + 1.3) * 0.38;
-  world.x += sway * windW * uWindStrength * 0.26;
-  world.z += sway * windW * uWindStrength * 0.17;
+  float sway = sin(phase) * 0.72 + sin(phase * 1.7 + 1.3) * 0.28;
+  vec2 windDir = normalize(vec2(0.82, 0.57));
+  world.xz += windDir * sway * windW * uWindStrength * 0.30;
 
   vUv = uv;
   vHeight = hNorm;
@@ -207,7 +209,7 @@ void main() {
 
       const blades = 9 + Math.floor(rand() * 7)
       const radius = 0.38 + rand() * 0.72
-      const baseScale = 0.85 + rand() * 0.45
+      const baseScale = 0.9 + rand() * 0.6
       for (let b = 0; b < blades && written < count; b += 1) {
         const ang = rand() * Math.PI * 2
         const rr = Math.sqrt(rand()) * radius
@@ -216,7 +218,8 @@ void main() {
         const y = sampleHeight(x, z)
         dummy.position.set(x, y - 0.03, z)
         dummy.rotation.set(0, rand() * Math.PI * 2, 0)
-        const s = baseScale * (0.8 + rand() * 0.5)
+        // 单株尺寸差异要明显：高矮差 3 倍以上，才不像一片等高栅栏
+        const s = baseScale * (0.45 + Math.pow(rand(), 0.65) * 1.5)
         dummy.scale.set(s, s * (0.85 + rand() * 0.55), s)
         dummy.updateMatrix()
         instanced.setMatrixAt(written, dummy.matrix)

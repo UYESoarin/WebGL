@@ -19,7 +19,6 @@ interface TreesProps {
   windSpeed: number
 }
 
-const BASE_COUNT = 104
 
 /**
  * 树（instruction/03 §2 的分布规则 + §3 风动）。
@@ -37,7 +36,8 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
   )
 
   const { trunks, canopies, spots } = useMemo(() => {
-    const count = Math.max(0, Math.round(BASE_COUNT * density))
+    // 用户要求：草地上只要 3–5 棵树，作为尺度参照与视觉锚点，不做林带
+    const count = Math.min(5, Math.max(3, Math.round(4 * Math.max(density, 0.6))))
     const rand = mulberry32(20240521)
 
     // 树干：冠加大后原来的 0.13/0.26 半径显得「蘑菇柄」，加粗加高一档
@@ -134,7 +134,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
       const center = pickCenter(zone)
       if (!center) continue
       const { cx, cz } = center
-      const groupSize = zone === 'talus' ? 1 + Math.floor(rand() * 2) : 2 + Math.floor(rand() * 4)
+      const groupSize = 1
       for (let gi = 0; gi < groupSize && written < count; gi += 1) {
         const ang = rand() * Math.PI * 2
         const rr = zone === 'talus' ? 0.8 + Math.sqrt(rand()) * 1.2 : 1.6 + Math.sqrt(rand()) * 2.4

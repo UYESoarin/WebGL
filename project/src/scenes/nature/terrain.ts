@@ -35,7 +35,7 @@ export const WATER_LEVEL = -2.3
 /** 河槽最深处的底高 */
 export const RIVER_BED = WATER_LEVEL - 1.95
 /** 崖顶绝对高度（水面 -2.3 以上约 20 单位；尺度缩小后崖要明显抬高） */
-const CLIFF_TOP = 16.4
+const CLIFF_TOP = 20.6
 /** 沿程水面坡度（视觉上几乎水平） */
 const WATER_SLOPE = 0.001
 
@@ -126,7 +126,7 @@ const HALF = TERRAIN_SIZE * 0.5
 /** 被弧形河圈住的角：圆心放在展台角外一点，半径让弧从中部绕过 */
 const CORNER = { x: -HALF - 1.5, z: -HALF - 1.5 }
 /** 圆弧基准半径（弧线与展台中心距离 ≈ R - |CORNER|·cos45° ≈ 8，仍在台内） */
-const RIVER_R = 25.5
+const RIVER_R = 30.5
 /** 极角扫描范围：从 -z 边到 -x 边，各留一点余量让河「流出画面」 */
 const THETA_FROM = -0.06
 const THETA_TO = Math.PI * 0.5 + 0.06
@@ -306,7 +306,7 @@ function cliffHeight(x: number, z: number, d: number, hw: number): number {
   // 倒石锥：崩塌物堆在崖脚，坡角约 32°
   const talus = smoothstep(0, 2.2, ds) * 1.4
   // 崖面：4.8 单位水平距离内抬升约 12 单位（≈70°），上段略缓
-  const faceT = clamp01((ds - 1.7) / 5.4)
+  const faceT = clamp01((ds - 1.7) / 5.0)
   const face = Math.pow(faceT, 0.85) * (CLIFF_TOP - 1.4 - WATER_LEVEL)
   // 崖面竖向冲沟：只随 x 变化，形成一条条竖沟而不破坏岩层水平层序
   const groove =
@@ -317,8 +317,8 @@ function cliffHeight(x: number, z: number, d: number, hw: number): number {
   // 崖顶台地：略有起伏，越靠外越高
   const plateau = smoothstep(4.6, 9.6, ds)
   const plateauH =
-    plateau * (1.1 * smoothstep(5.0, 10.0, ds) + 0.9 * clamp01(ds / 13)) +
-    (ridged(x * 0.12 + 1.3, z * 0.11 + 4.1, 3) - 0.45) * 1.0 * plateau
+    plateau * (1.6 * smoothstep(4.6, 9.6, ds) + 1.4 * clamp01(ds / 16)) +
+    (ridged(x * 0.12 + 1.3, z * 0.11 + 4.1, 3) - 0.45) * 1.3 * plateau
   return WATER_LEVEL + 0.12 + talus + face + groove + plateauH
 }
 
