@@ -106,10 +106,12 @@ void main() {
       // 陡坡成堆的碎石 / 河岸卵石 / 山腰裸岩与山脊碎石；平地几乎不放
       const steep = slope > 0.42 ? 0.75 : 0
       const bank = riverDist < 7 ? 0.55 * (1 - riverDist / 7) : 0
-      const high = y > 11 ? 0.4 : 0
+      const high = y > 6.5 ? 0.35 : 0
+      // 崖脚倒石锥：碎石最密的地方
+      const talus = q.d > 0 && Math.abs(q.shore) < 3.6 ? 0.7 : 0
       // 山坡点缀：山的裙裾到岩壁之间，石头比平地明显多（读作坡积物）
       const onSlope = y > 3.5 ? Math.min(0.5, 0.16 + slope * 0.45) : 0
-      const chance = steep + bank + high + onSlope + 0.04
+      const chance = steep + bank + high + onSlope + talus + 0.04
       if (rand() > chance) continue
 
       const s = 0.22 + Math.pow(rand(), 2.2) * (0.5 + slope * 1.6)

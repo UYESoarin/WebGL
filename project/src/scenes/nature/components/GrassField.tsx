@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { NATURE_STYLE_GLSL } from '../style'
-import { TERRAIN_SIZE, mulberry32, riverDistance, sampleHeight, sampleSlope } from '../terrain'
+import { TERRAIN_SIZE, mountainWeight, mulberry32, riverDistance, sampleHeight, sampleSlope } from '../terrain'
 
 interface GrassFieldProps {
   active: boolean
@@ -196,7 +196,9 @@ void main() {
       const cx = (rand() * 2 - 1) * SPREAD
       const cz = (rand() * 2 - 1) * SPREAD
       if (Math.hypot(cx, cz) > SPREAD) continue
-      if (sampleSlope(cx, cz) > 0.5) continue
+      if (sampleSlope(cx, cz) > 0.42) continue
+      // 崖侧不长草：那一片是倒石锥与针叶林下地被
+      if (mountainWeight(cx, cz) > 0.18) continue
       // 水面与湿岸不长草
       if (riverDistance(cx, cz) < 1.4) continue
       if (sampleHeight(cx, cz) > 15) continue

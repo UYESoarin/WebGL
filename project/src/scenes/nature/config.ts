@@ -1,13 +1,14 @@
 import type { SceneConfig } from '../../types/scene'
 
 /**
- * 自然场景参数（plan §7.2 / instruction/03 §6）。
- * 尺度基准：地形边长 170、山体最高约 30、相机距离 6–90。
+ * 自然场景参数（R4 地形：河宽 = 边长/4、崖高 ≈ 河宽）。
+ * 尺度基准：地形边长 54、河宽 13.5、崖顶约水面以上 13、相机距离 6–82。
+ * 机位取「近草坪 → 河 → 远崖」的三层景深，俯角约 30°，崖顶留在画面上缘。
  */
 export const natureConfig: SceneConfig = {
   camera: {
-    position: [19, 15, 20],
-    target: [0, -0.4, 0],
+    position: [16.5, 12.5, 19.5],
+    target: [-1.5, 1.2, -3],
     minDistance: 6,
     maxDistance: 82,
     minPolarAngle: 0.2,
@@ -32,7 +33,7 @@ export const natureConfig: SceneConfig = {
     clearColor: '#0a1219',
     // 景深：相机距离约 31、展台跨度 26 → 清晰带 32，前后各虚一点形成移轴感
     // 景深：相机距离约 31，清晰带 20 → 山体清楚、山脚与远空虚开
-    dof: { focusRange: 20, bokehScale: 2.6, targetY: 3 },
+    dof: { focusRange: 22, bokehScale: 2.4, targetY: 2 },
     // N5 绘画感：只抹平坦面（草地/天空/雪坡），山棱与树冠边缘保持锐利
     painterly: { strength: 0.6, brush: 1.9 },
   },
