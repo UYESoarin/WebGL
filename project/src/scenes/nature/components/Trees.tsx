@@ -79,23 +79,22 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     // 树集中在「河流两端的角落」（河道实测：从 (−9.5,−27.4) 进、从 (27.5,23.7) 出）
     // 端 A 的草甸角 = (−27,−27)；端 B 的草甸角 = 右下 (16,24) 一带。
     // 每个角落两簇，中间草甸保持开阔。
-    // 锚点全部落在草甸侧、离水线 ≥4 单位（用 riverQuery.shore 逐个验过），
-    // 彼此间距 8–20 单位，所以「数量多但看起来稀疏」。
+    // 树的落点集中在**河的两个入/出口角落**（用户：主要分布在河边角落）：
+    // 入口端在左上（作者坐标 −x/−z 一带）、出口端在右下（+x/+z 一带），
+    // 每个角落 3–4 棵、彼此相距 ≥5 单位，所以是「几丛散树」而不是林带。
     const anchors: ReadonlyArray<{ x: number; z: number }> = [
       { x: -24, z: -24 },
-      { x: -26, z: -6 },
-      { x: -22, z: -12 },
-      { x: -12, z: 4 },
-      { x: -10, z: 20 },
-      { x: -4, z: 10 },
-      { x: 2, z: 4 },
+      { x: -22, z: -20 },
+      { x: -21, z: -13 },
+      { x: -15, z: -8 },
+      { x: 13, z: 21 },
       { x: 8, z: 18 },
-      { x: 14, z: 22 },
+      { x: 12, z: 12 },
     ]
     for (let i = 0; i < count; i += 1) {
       const anchor = anchors[i % anchors.length]
-      let x = anchor.x + (rand() * 2 - 1) * 3.2
-      let z = anchor.z + (rand() * 2 - 1) * 3.2
+      let x = anchor.x + (rand() * 2 - 1) * 2.0
+      let z = anchor.z + (rand() * 2 - 1) * 2.0
       if (Math.abs(x) > half - 3) x = Math.sign(x) * (half - 4)
       if (Math.abs(z) > half - 3) z = Math.sign(z) * (half - 4)
       const y = sampleHeight(x, z)
