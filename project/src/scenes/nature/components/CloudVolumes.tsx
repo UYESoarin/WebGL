@@ -168,7 +168,8 @@ export default function CloudVolumes({
         const puffR = Math.min(maxPuffR, (4.2 + rand() * 4.6) * (1.15 - 0.28 * t))
         // 正方形边界：按「团块横向半宽」留边，避免云伸出展台上空
         const halfW = puffR * aspectX
-        const limit = Math.max(radius * 0.18, radius * 0.66 - halfW)
+        // 0.66 -> 0.90：同样在场地内，但云团能铺到接近边缘（原来只到 2/3 处）
+        const limit = Math.max(radius * 0.18, radius * 0.90 - halfW)
         const px = Math.max(-limit, Math.min(limit, cx + Math.cos(a) * clusterR))
         const pz = Math.max(-limit, Math.min(limit, cz + Math.sin(a) * clusterR))
         // 贴地：云底至少离地形 groundY + 0.6，避免插进山体

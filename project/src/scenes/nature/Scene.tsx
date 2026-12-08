@@ -207,7 +207,7 @@ export default function NatureScene({
           baseHeight={cloudHeight}
           focus={[-AUTHORED_HALF * 0.45, -AUTHORED_HALF * 0.45]}
           thickness={cloudThickness}
-          radius={AUTHORED_HALF * 2.4}
+          radius={AUTHORED_HALF} // 云团半径按场地半宽给，避免铺到展台外
           amount={cloudAmount}
           color={look.cloud}
           shadowColor={look.cloudShadow}
