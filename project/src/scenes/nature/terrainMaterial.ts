@@ -82,17 +82,18 @@ ${NATURE_STYLE_GLSL}
     float nHigh = view_noise(wp * 0.7 + 41.3);
     float patchy = nLow * 0.5 + nMid * 0.32 + nHigh * 0.18;
 
-    // 高度权重：草甸 → 高山碎石 → 雪线（雪只在较平的地方积）
+    // 高度权重按 R4 峡谷地形重新标定：河面 -2.3、草坪 0 上下、崖顶约 10.5。
+    // 草甸 → 崖脚倒石锥 → 崖面 / 台地裸岩（峡谷海拔低，不设雪线）
     float h = vTerrainWorld.y;
-    float grassW = 1.0 - smoothstep(6.0, 14.0, h);
-    float screeW = smoothstep(6.0, 16.0, h) * (1.0 - smoothstep(21.0, 26.0, h));
-    float snowW = smoothstep(21.0, 23.6, h) * (1.0 - steep * 1.15);
+    float grassW = 1.0 - smoothstep(0.4, 3.2, h);
+    float screeW = smoothstep(0.2, 3.0, h) * (1.0 - smoothstep(7.5, 11.0, h));
+    float snowW = 0.0;
     // 陡壁一律露岩
-    float rockW = clamp(steep * 1.1 + (1.0 - grassW - screeW - snowW) * 0.35, 0.0, 1.0);
+    float rockW = clamp(steep * 1.15 + (1.0 - grassW - screeW) * 0.4, 0.0, 1.0);
 
     // R3.3 统一风格：所有地面元素都从 style.ts 的色板取色
     // 草地按「地块噪声 + 高度」走四段 ramp（低处深青、坡顶黄绿）
-    float grassTone = clamp(patchy * 0.72 + smoothstep(1.0, 7.0, h) * 0.34 + nHigh * 0.10, 0.0, 1.0);
+    float grassTone = clamp(patchy * 0.72 + smoothstep(-0.8, 1.6, h) * 0.30 + nHigh * 0.10, 0.0, 1.0);
     vec3 grass = nsGrass(grassTone);
     // 碎石坡：草与岩的中间态，但**不留中间灰**——只保留「受光暖褐 / 背光冷青」两端
     float screeLit = smoothstep(0.25, 0.75, ndlTerrain * 0.7 + nMid * 0.3);
@@ -100,7 +101,7 @@ ${NATURE_STYLE_GLSL}
     // 山体：两色 + 窄过渡（雪线也收窄，避免大面积灰白）
     float rockLit = smoothstep(0.30, 0.62, ndlTerrain * 0.75 + nHigh * 0.25);
     vec3 rock = mix(vec3(0.20, 0.26, 0.30), vec3(0.66, 0.70, 0.66), rockLit);
-    rock = mix(rock, vec3(0.20, 0.34, 0.22), clamp(0.55 - h * 0.02, 0.0, 0.55)); // 低处混一点草青
+    rock = mix(rock, vec3(0.20, 0.34, 0.22), clamp(0.5 - h * 0.06, 0.0, 0.5)); // 低处混一点草青
     vec3 snow = nsSnow(0.30 + ndlTerrain * 0.55 + nHigh * 0.15);
 
     float totalW = grassW + screeW + snowW + rockW + 1e-4;
@@ -108,7 +109,7 @@ ${NATURE_STYLE_GLSL}
     // 顶点色里已经有「山地岩/雪 + 平原农田格网 + 河岸沙」的基色。
     // 所以这里只在「山地或陡坡」上做细节染色：平原农田要保持自己的色块与格网，
     // 否则整片平原会被草绿冲掉，农田的辨识度就没了。
-    float detailW = clamp(smoothstep(3.0, 9.0, h) * 0.5 + steep * 0.55, 0.0, 0.55);
+    float detailW = clamp(smoothstep(0.6, 4.5, h) * 0.45 + steep * 0.6, 0.0, 0.6);
     diffuseColor.rgb *= mix(vec3(1.0), splat * 1.45, detailW * 0.75);
 
     // R3.3-N1：手绘笔触调子。三尺度采样同一张可平铺笔触图——
@@ -121,12 +122,12 @@ ${NATURE_STYLE_GLSL}
       float tone = toneBroad * 0.52 + toneMid * 0.31 + toneFine * 0.17;
       float paintMul = clamp(tone * 2.0, 0.55, 1.55);
       // 平原上轻一点（保住农田色块），山地/陡坡上重一点（打碎雪线与岩坡）
-      float paintW = mix(0.62, 1.0, clamp(smoothstep(3.0, 10.0, h) * 0.55 + steep * 0.6, 0.0, 1.0));
+      float paintW = mix(0.62, 1.0, clamp(smoothstep(0.8, 5.0, h) * 0.5 + steep * 0.6, 0.0, 1.0));
       diffuseColor.rgb *= mix(1.0, paintMul, paintW);
     }
 
     // R2-N3：云影。低频噪声缓慢漂移，乘到反照率上（不影响自发光/法线）
-    float cloud = smoothstep(0.52, 0.86, view_fbm(wp * 0.016 + vec2(uCloudTime * 0.004, uCloudTime * 0.0025), 3));
+    float cloud = smoothstep(0.56, 0.88, view_fbm(wp * 0.02 + vec2(uCloudTime * 0.004, uCloudTime * 0.0025), 3));
     diffuseColor.rgb *= 1.0 - cloud * 0.42 * smoothstep(0.0, 4.0, h) * 0.6 - cloud * 0.42 * 0.4;
 
     // R3.3 统一风格：整个地面一起推饱和度与对比，避免「树很艳、地面很灰」。
