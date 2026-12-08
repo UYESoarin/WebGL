@@ -326,3 +326,4 @@
 | 2026-12-05 | 收尾 | 清理报告中间产物：删除 build_report_v3.py、_trace_pipeline.py、params.json、_out/、__pycache__/、ThreeJS_PPT_Assets/（20MB，已内嵌 PPT）、fig_frame.png 与 fig_reality.png（已并入表 3-2 / 表 3-1）；`.gitignore` 增加 `__pycache__/`、`report/*.pptx`、`report/*.pdf`、`report/ThreeJS_PPT_Assets/` | 工程 |
 | 2026-12-05 | 收尾 | 报告 / PPT / 周报及其生成脚本整体移出仓库（用户已单独打包归档，共约 11MB）：删除 `report/` 全目录（docx、pptx、工程包 zip、tmpl、content_*、build_*、figs_*、pack_project.py、Image_Source_List）与 `docs/WEEKLY_2026-12-05.md`；`.gitignore` 同步移除报告相关规则 | 工程 |
 | 2026-12-05 | 收尾 | 工程文件二次整理：`init/` 策划包迁入 `docs/design/`（plan.md、instruction/ 8 篇、refactor/ 2 篇、templates/ 2 份、README_策划包.md），删除原始素材（概念视觉板 3.2MB、refactor/screenshots 3.8MB）与整个 `init/`；`docs/README.md` 索引与 4 处旧引用（RESOURCES/STATUS/refactor/terrain.ts 注释）同步改到新路径。仓库 9.5MB → 2.5MB | 工程 |
+| 2026-12-08 | 收尾 | 首页 About 版面加宽至 980px 并降一档字号；Inspirations 去掉逐条附注、改多列网格；补第六个参考项目 Starless（黑洞，零测地线积分）；删除结尾座右铭及死样式。提交 `46ca352` | 首页 |
