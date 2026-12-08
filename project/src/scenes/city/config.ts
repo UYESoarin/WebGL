@@ -15,8 +15,11 @@ export const cityConfig: SceneConfig = {
     // 机位在 +x/+z 象限斜俯视：水平距离 38.9、高差 18.0、视距 42.9，俯角 24.8°。
     // 画面下半是展台与 L 形道路（能看清积水与倒影），上半是楼群立面（塔顶出画）。
     // 想更俯视就抬 position[1]（每 +1 约 +1.4°），想更平视就降。
-    position: [23, 26, 25],
-    target: [-3, 8, -4],
+    // 参考初始视角：从 +x/+z 斜前方、俯角约 28° 看展台；
+    // 画框下缘压住近角与人行道，楼群沿右后方立起、塔顶出画。
+    position: [21, 19.5, 23],
+    target: [-3, 9, -4],
+    fov: 46,
     minDistance: 8,
     maxDistance: 180,
     minPolarAngle: 0.15,
@@ -42,7 +45,7 @@ export const cityConfig: SceneConfig = {
       key: 'neonIntensity',
       label: '霓虹强度',
       type: 'slider',
-      default: 1.1,
+      default: 1.45,
       min: 0,
       max: 2.5,
       step: 0.05,
@@ -75,7 +78,7 @@ export const cityConfig: SceneConfig = {
       key: 'rainAmount',
       label: '雨量',
       type: 'slider',
-      default: 0.3,
+      default: 0.62,
       min: 0,
       max: 1,
       step: 0.05,

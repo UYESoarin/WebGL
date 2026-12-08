@@ -121,7 +121,7 @@ export default function CityGreybox({
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
-        opacity: 0.34,
+        opacity: 0.46,
       }),
       cool: new THREE.SpriteMaterial({
         map: glowTexture,
@@ -130,7 +130,7 @@ export default function CityGreybox({
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
-        opacity: 0.24,
+        opacity: 0.34,
       }),
     }),
     [glowTexture],
@@ -155,13 +155,13 @@ export default function CityGreybox({
       // 路灯体积光锥：开口圆锥 + 加法混合，越往下越淡（片元里按 uv.y 衰减太重，这里靠两层叠）
       // 体积光锥：按视线的正切削薄轮廓（MOTHLIGHT 的 |dot(n,V)|^1.6），
       // 平面法线的 MeshBasicMaterial 从侧面看会出现一条硬边。
-      lampCone: createLightConeMaterial('#ffd9a0', 0.75),
+      lampCone: createLightConeMaterial('#ffd9a0', 0.95),
       // 落地光斑 / 招牌溢光：共用一张径向渐变贴图
       groundGlow: new THREE.MeshBasicMaterial({
         map: glowTexture,
         color: '#ffd9a0',
         transparent: true,
-        opacity: 0.32 * Math.min(1.4, 0.6 + neon * 0.5),
+        opacity: 0.42 * Math.min(1.5, 0.6 + neon * 0.5),
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
@@ -345,7 +345,7 @@ export default function CityGreybox({
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
-          opacity={Math.min(0.5, 0.3 + neon * 0.18)}
+          opacity={Math.min(0.62, 0.3 + neon * 0.2)}
         />
       </mesh>
       <mesh
@@ -360,7 +360,7 @@ export default function CityGreybox({
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
-          opacity={Math.min(0.5, 0.26 + neon * 0.16)}
+          opacity={Math.min(0.62, 0.26 + neon * 0.18)}
         />
       </mesh>
       </group>
@@ -380,7 +380,7 @@ export default function CityGreybox({
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             toneMapped={false}
-            opacity={Math.min(0.42, 0.24 + neon * 0.12)}
+            opacity={Math.min(0.55, 0.24 + neon * 0.14)}
           />
         </mesh>
       ))}
@@ -401,7 +401,7 @@ export default function CityGreybox({
           <meshBasicMaterial
             color={bar.color}
             transparent
-            opacity={Math.min(0.42, 0.22 + neon * 0.12)}
+            opacity={Math.min(0.55, 0.22 + neon * 0.14)}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             toneMapped={false}
