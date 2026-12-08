@@ -190,8 +190,9 @@ void main() {
 
   // 风：整团随风摆动（相位各不同），卡片自身再抖一点
   float high = smoothstep(0.15, 1.0, aRand.z);
-  float sway = sin(uTime * (0.30 + 0.20 * aRand.y) + aRand.y * 37.0);
-  world.xz += uWind.xy * (0.05 + 0.10 * sway) * high * uWind.z;
+  // 单向摆动：0 -> 1 -> 0，不回摆到负方向
+  float sway = 0.5 - 0.5 * cos(uTime * (0.30 + 0.20 * aRand.y) + aRand.y * 37.0);
+  world.xz += uWind.xy * (0.02 + 0.16 * sway) * high * uWind.z;
   world.xyz += vBall * sin(uTime * (2.4 + 1.8 * aRand.x) + aRand.x * 61.0) * 0.02 * uWind.z;
 
   vWorld = world.xyz;

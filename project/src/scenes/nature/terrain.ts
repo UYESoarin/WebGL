@@ -35,7 +35,7 @@ export const WATER_LEVEL = -2.3
 /** 河槽最深处的底高 */
 export const RIVER_BED = WATER_LEVEL - 1.95
 /** 崖顶绝对高度（水面 -2.3 以上约 20 单位；尺度缩小后崖要明显抬高） */
-const CLIFF_TOP = 32.0
+const CLIFF_TOP = 65.0 // 相比上一版（32）再高一倍
 /** 沿程水面坡度（视觉上几乎水平） */
 const WATER_SLOPE = 0.001
 

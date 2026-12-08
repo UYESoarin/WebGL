@@ -128,10 +128,12 @@ void main() {
   // —— 上一版 x、z 振幅不同且相位随机，读起来像原地乱抖。
   // 周期拉长：系数 1.6 -> 0.55，同样的 windSpeed 下摆动慢约 3 倍
   float phase = dot(instXZ, vec2(0.32, 0.24)) - uTime * uWindSpeed * 0.55;
-  float sway = sin(phase) * 0.72 + sin(phase * 1.7 + 1.3) * 0.28;
+  // 单向摆动：0 → 1 → 0（用 1-cos），永远不越过静止姿态——
+  // 用户要求「只朝一个方向弯，回正时不超过原位」，sin 会让草反方向倒。
+  float sway = 0.5 - 0.5 * cos(phase);
   // 风向朝相机（相机在 (−30,13,30)，水平朝向 = normalize(−1,1)）
   vec2 windDir = normalize(vec2(-0.71, 0.71));
-  world.xz += windDir * sway * windW * uWindStrength * 0.30;
+  world.xz += windDir * sway * windW * uWindStrength * 0.42;
 
   vUv = uv;
   vHeight = hNorm;
