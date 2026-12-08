@@ -14,7 +14,6 @@ import * as THREE from 'three'
 import { cameraHandle } from '../camera'
 import type { DepthOfFieldEffect } from 'postprocessing'
 import { GradeEffect } from './gradeEffect'
-import { LdrClampEffect } from './ldrClampEffect'
 import { PainterlyEffect } from './painterlyEffect'
 import type { Quality, ScenePostFxConfig } from '../../types/scene'
 
@@ -82,10 +81,6 @@ export default function ScenePostFx({
 
   const effects: ReactElement[] = []
 
-  // 先钳位到 0–1（见 ldrClampEffect 的说明）：只有钳过之后，Bloom 的阈值
-  // 才真正等于「画面里接近纯白的部分」，而不是「所有超过 1 的自发光」。
-  const ldrClamp = useMemo(() => new LdrClampEffect(), [])
-  effects.push(<primitive key="ldr-clamp" object={ldrClamp} />)
 
   // 景深放最前：先把画面按深度虚化，再让 Bloom 去拾取「糊开的亮部」。
   // 反过来会先用泛光抹亮、再虚化，高光会显得像一块糊掉的塑料。

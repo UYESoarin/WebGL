@@ -38,18 +38,9 @@ export const cityConfig: SceneConfig = {
     cutColor: '#1a2230',
     edgeSegments: 96,
   },
-  // 夜景后处理（这一版重新接回，但不是原来那套「失控 Bloom」）：
-  //   1. 链首先做 LDR 钳位（ldrClampEffect），保证 Bloom 读到的最亮只有 1.0；
-  //   2. 阈值 0.86 只拾取「灯芯 / 白芯贴图 / 车灯」这类真正的纯白点；
-  //   3. 强度 0.24、半径 0.55，泛光范围被限制在灯周围，不会摊成整屏；
-  //   4. 之后是轻微提对比 + 低饱和、最后压一点暗角，做出「霓虹夜里」的对比度。
-  postfx: {
-    bloom: { intensity: 0.24, luminanceThreshold: 0.86, luminanceSmoothing: 0.35, radius: 0.55 },
-    brightness: 0.015,
-    contrast: 0.06,
-    saturation: 0.03,
-    vignette: 0.16,
-  },
+  // 后处理整条关掉（用户要求：不要再接 Bloom，一接就白屏）。
+  // 画面由 renderer 自身的 ACES 色调映射 + MSAA 输出；发光靠材质亮度与假泛光 Sprite。
+  postfx: undefined,
   params: [
     {
       key: 'neonIntensity',
@@ -88,7 +79,7 @@ export const cityConfig: SceneConfig = {
       key: 'rainAmount',
       label: '雨量',
       type: 'slider',
-      default: 0.62,
+      default: 0.8,
       min: 0,
       max: 1,
       step: 0.05,
