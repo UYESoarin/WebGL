@@ -44,55 +44,38 @@ export default function HomePage() {
       <section id="about" className="about">
         <p className="about-kicker">Exploring Real-Time Worlds</p>
         <h2>关于 VIEW</h2>
-        <p>
+        <p className="about-intro">
           <strong>VIEW</strong> 是一个基于 Three.js 构建的实时 3D 场景展示项目，尝试将计算机图形学中的渲染技术
           与沉浸式视觉表达结合起来，探索实时渲染技术在风格化场景创作中的表现力。
         </p>
 
-        <h3 className="about-subtitle">Tech Stack</h3>
-        <ul className="about-stack">
-          <li>React — 页面结构与交互界面</li>
-          <li>TypeScript — 类型系统与工程组织</li>
-          <li>Vite — 开发环境与构建工具</li>
-          <li>Three.js — 3D 场景、几何体、材质与渲染</li>
-          <li>React Three Fiber — React 生态下的 Three.js 场景管理</li>
-          <li>GLSL / WebGL — 自定义着色器与实时视觉效果</li>
-        </ul>
+        <div className="about-body">
+          <div className="about-col">
+            <h3 className="about-subtitle">Tech Stack</h3>
+            <ul className="about-stack">
+              <li>React — 页面结构与交互界面</li>
+              <li>TypeScript — 类型系统与工程组织</li>
+              <li>Vite — 开发环境与构建工具</li>
+              <li>Three.js — 3D 场景、几何体、材质与渲染</li>
+              <li>React Three Fiber — React 生态下的 Three.js 场景管理</li>
+              <li>GLSL / WebGL — 自定义着色器与实时视觉效果</li>
+            </ul>
+          </div>
 
-        <h3 className="about-subtitle">Inspirations</h3>
-        <p>VIEW 的视觉探索参考了多个优秀的实时 3D 与数字艺术项目：</p>
-        <ul className="about-inspirations">
-          <li>
-            <a href="https://github.com/hahaliu1029/fable5.2demo" target="_blank" rel="noreferrer noopener">
-              MOTHLIGHT / Vesper-9
-            </a>
-          </li>
-          <li>
-            <a href="https://github.com/hahaliu1029/fable5.2demo" target="_blank" rel="noreferrer noopener">
-              Tidebell
-            </a>
-          </li>
-          <li>
-            <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer noopener">
-              Abyssal Garden
-            </a>
-          </li>
-          <li>
-            <a href="https://git.patch.gg/blendi/painted-valley" target="_blank" rel="noreferrer noopener">
-              Painted Valley
-            </a>
-          </li>
-          <li>
-            <a href="https://github.com/jjcm/petalwake" target="_blank" rel="noreferrer noopener">
-              Petalwake
-            </a>
-          </li>
-          <li>
-            <a href="https://github.com/rantonels/starless" target="_blank" rel="noreferrer noopener">
-              Starless
-            </a>
-          </li>
-        </ul>
+          <div className="about-col">
+            <h3 className="about-subtitle">Inspirations</h3>
+            <p className="about-lead">VIEW 的视觉探索参考了以下实时 3D 与数字艺术项目：</p>
+            <ul className="about-inspirations">
+              <li><a href="https://github.com/hahaliu1029/fable5.2demo" target="_blank" rel="noreferrer noopener">MOTHLIGHT / Vesper-9</a></li>
+              <li><a href="https://github.com/hahaliu1029/fable5.2demo" target="_blank" rel="noreferrer noopener">Tidebell</a></li>
+              <li><a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer noopener">Abyssal Garden</a></li>
+              <li><a href="https://patch.gg/blendi/painted-valley/files" target="_blank" rel="noreferrer noopener">Painted Valley</a></li>
+              <li><a href="https://github.com/jjcm/petalwake" target="_blank" rel="noreferrer noopener">Petalwake</a></li>
+              <li><a href="https://github.com/rantonels/starless" target="_blank" rel="noreferrer noopener">Starless</a></li>
+            </ul>
+          </div>
+        </div>
+
         <p className="about-note">
           这些作品为项目提供了视觉与技术上的灵感。VIEW 在此基础上进行独立设计与实现，探索属于自己的场景语言。
         </p>
