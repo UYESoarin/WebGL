@@ -330,3 +330,4 @@
 | 2026-12-08 | 收尾 | 首页 About 的第 6 个参考项目按负责人最初给出的地址更正为 **Blackhole2**（`github.com/rossning92/Blackhole2`，three.js + GLSL 屏幕空间光追）；此前误补的 Starless 已全部替换，`docs/refs/r3-references.md` 表 6 行同步 | 首页 |
 | 2026-12-08 | 收尾 | About 两栏卡片统一为「无底色、无外框」的纯文本列表规格（同为 12px / 行高 1.6 / 6px 上下间距 / 4px 圆点前缀），整体亮度压到 opacity 0.82、hover 提亮 | 首页 |
 | 2026-12-08 | 收尾 | About 去掉两句说明文案（「VIEW 的视觉探索参考了以下…」与「这些作品为项目提供了…」），删除随之失效的 `.about-lead` / `.about-note` 样式 | 首页 |
+| 2026-12-08 | 收尾 | 落地字体方案：自托管 Space Grotesk（133KB）+ JetBrains Mono（182KB）变量字体（SIL OFL 1.1，许可证随包），中文用本机 HarmonyOS Sans SC 并回落 PingFang/YaHei；`:root` 增 `--font-sans/--font-mono/--fs-display/--fs-scene-title/--fs-module/--fs-body/--fs-aux` 字号阶；首页主标题 160px max → 48–64px、分区标题 30 → 28–36px、参数数值与性能探针改等宽字体。`docs/RESOURCES.md` 登记字体来源与许可 | 首页 |

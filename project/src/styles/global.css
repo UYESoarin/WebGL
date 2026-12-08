@@ -14,7 +14,17 @@
   /* sticky 导航实际占位高度：首页每个 section 按「一屏减导航」排版， */
   /* 这样滚动时场景选择整段落在下一屏，初始不与 hero 同屏。 */
   --nav-h: 60px;
-  --font-sans: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  /* 字体：Space Grotesk 无中文字形，中文自动回落到本机 HarmonyOS Sans SC → 系统黑体；
+     代码/参数/数值统一 JetBrains Mono（等宽 + tabular 数字对齐）。 */
+  --font-sans: 'Space Grotesk', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC',
+    'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* 字号阶：首页主标题 48–64 / 场景级标题 28–36 / 模块标题 18–22 / 正文 14–16 / 辅助 11–12 */
+  --fs-display: clamp(48px, 5.4vw, 64px);
+  --fs-scene-title: clamp(28px, 2.6vw, 36px);
+  --fs-module: clamp(18px, 1.5vw, 22px);
+  --fs-body: 14px;
+  --fs-aux: 12px;
 }
 
 * {
@@ -114,9 +124,9 @@ button {
 }
 
 .hero-title {
-  font-size: clamp(64px, 14vw, 160px);
-  font-weight: 900;
-  letter-spacing: 0.08em;
+  font-size: var(--fs-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
   margin: 0;
   background: linear-gradient(120deg, #e6e9ef 0%, #38bdf8 55%, #818cf8 100%);
   -webkit-background-clip: text;
@@ -175,7 +185,9 @@ button {
 }
 
 .section-heading h2 {
-  font-size: 30px;
+  font-size: var(--fs-scene-title);
+  font-weight: 600;
+  letter-spacing: 0.01em;
   margin: 0 0 8px;
 }
 
@@ -310,7 +322,8 @@ button {
 }
 
 .about h2 {
-  font-size: 22px;
+  font-size: var(--fs-module);
+  font-weight: 600;
   margin: 0 0 12px;
 }
 
@@ -880,6 +893,8 @@ button {
 
 .param-value {
   color: #e8f4fc;
+  font-family: var(--font-mono);
+  font-size: var(--fs-aux);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -898,8 +913,8 @@ button {
   border: 1px solid rgba(148, 163, 184, 0.18);
   background: rgba(8, 12, 18, 0.62);
   backdrop-filter: blur(8px);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-aux);
   letter-spacing: 0.04em;
   color: #9fb3c8;
   pointer-events: none;

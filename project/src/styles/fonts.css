@@ -1,0 +1,26 @@
+/* ============================================================
+   自托管字体（仅拉丁字形，约 320 KB）
+   - Space Grotesk：英文标题 / 标签（变量字体 300–700）
+   - JetBrains Mono：代码 / 参数 / 数值（变量字体 100–800）
+   两者均为 SIL OFL 1.1，许可证见 public/fonts/OFL-*.txt。
+   中文不随包分发：优先使用本机已安装的 HarmonyOS Sans SC，
+   未安装时回落到 PingFang SC / Microsoft YaHei，避免为 CJK 增加 10 MB 级体积。
+   ============================================================ */
+
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/fonts/SpaceGrotesk-Variable.ttf') format('truetype-variations'),
+    url('/fonts/SpaceGrotesk-Variable.ttf') format('truetype');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/JetBrainsMono-Variable.ttf') format('truetype-variations'),
+    url('/fonts/JetBrainsMono-Variable.ttf') format('truetype');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
