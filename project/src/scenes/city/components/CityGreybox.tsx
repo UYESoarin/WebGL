@@ -1,4 +1,5 @@
 import { registerReflectionExcluded } from '../reflectionExclusions'
+import { useGlbModel } from '../useGlbModel'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import HoloCrosswalk from './HoloCrosswalk'
@@ -106,6 +107,8 @@ export default function CityGreybox({
   hideGround = false,
 }: CityGreyboxProps) {
   const lamps = useMemo(() => createLampPositions(), [])
+  // 路灯模型：street-lamp.glb 原始高度 8.21，臂朝 +z、灯头在顶部；按 LAMP_HEIGHT 归一化
+  const lampModel = useGlbModel('/models/street-lamp.glb', { axis: 'y', size: LAMP_HEIGHT })
   const trafficLight = useMemo(() => trafficLightPosition(), [])
   const glowTexture = useMemo(() => createGlowTexture(), [])
 
@@ -418,36 +421,44 @@ export default function CityGreybox({
 
       <group visible={deco}>
       {/* ── 路灯（灯锥与落地光斑属于装饰层）── */}
-      {lamps.map((lamp, i) => (
-        <group key={`lamp-${i}`} position={[lamp.x, 0, lamp.z]}>
-          <mesh
-            geometry={new THREE.CylinderGeometry(0.09, 0.11, LAMP_HEIGHT, 8)}
-            material={materials.lamp}
-            position={[0, LAMP_HEIGHT / 2, 0]}
-            castShadow
-          />
-          <mesh
-            geometry={new THREE.SphereGeometry(LAMP_HEAD, 12, 10)}
-            material={materials.lampHead}
-            position={[0, LAMP_HEIGHT + LAMP_HEAD * 0.6, 0]}
-          />
-          {/* 体积光锥：圆锥底面贴地、顶点在灯头，配合加法混合形成「光柱」 */}
-          <mesh
-            geometry={new THREE.ConeGeometry(2.0, LAMP_HEIGHT * 0.94, 14, 1, true)}
-            material={materials.lampCone}
-            position={[0, LAMP_HEIGHT * 0.47, 0]}
-          />
-          {/* 灯头光晕（假泛光） */}
-          <sprite material={halos.warm} position={[0, LAMP_HEIGHT + LAMP_HEAD * 0.6, 0]} scale={[3.4, 3.4, 1]} />
-          {/* 落地光斑：径向渐变圆片，让灯下有湿地面反光的感觉 */}
-          <mesh
-            geometry={new THREE.CircleGeometry(3.6, 24)}
-            material={materials.groundGlow}
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, 0.045, 0]}
-          />
-        </group>
-      ))}
+      {lamps.map((lamp, i) => {
+        // 模型灯臂朝 +z；x 较大的那盏转到 +x 侧，灯头因此悬在车行道上方
+        const yaw = lamp.x > 5 ? Math.PI / 2 : 0
+        const armLen = (lampModel.size?.z ?? LAMP_HEIGHT * 0.27) * 0.86
+        return (
+          <group key={`lamp-${i}`} position={[lamp.x, 0, lamp.z]} rotation={[0, yaw, 0]}>
+            {lampModel.root ? (
+              <primitive object={lampModel.root.clone(true)} castShadow />
+            ) : (
+              <mesh
+                geometry={new THREE.CylinderGeometry(0.09, 0.11, LAMP_HEIGHT, 8)}
+                material={materials.lamp}
+                position={[0, LAMP_HEIGHT / 2, 0]}
+                castShadow
+              />
+            )}
+            {/* 灯头（模型自带的灯罩不发光，这里补一个自发光小球 + 光晕 + 光锥） */}
+            <mesh
+              geometry={new THREE.SphereGeometry(LAMP_HEAD, 12, 10)}
+              material={materials.lampHead}
+              position={[0, LAMP_HEIGHT - 0.1, armLen]}
+            />
+            <mesh
+              geometry={new THREE.ConeGeometry(2.0, LAMP_HEIGHT * 0.94, 14, 1, true)}
+              material={materials.lampCone}
+              position={[0, LAMP_HEIGHT * 0.47, armLen]}
+            />
+            <sprite material={halos.warm} position={[0, LAMP_HEIGHT - 0.1, armLen]} scale={[3.4, 3.4, 1]} />
+            {/* 落地光斑：灯头正下方的湿地面反光 */}
+            <mesh
+              geometry={new THREE.CircleGeometry(3.6, 24)}
+              material={materials.groundGlow}
+              rotation={[-Math.PI / 2, 0, 0]}
+              position={[0, 0.045, armLen]}
+            />
+          </group>
+        )
+      })}
       </group>
     </group>
   )

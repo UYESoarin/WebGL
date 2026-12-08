@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Quality } from '../../../types/scene'
 import { CITY_HALF, ROAD_CENTER } from '../roadPlan'
+import { useGlbModel } from '../useGlbModel'
 
 /**
  * 城市地面车流：单车道，只跑一辆车。
@@ -202,6 +203,11 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
     })
   })
 
+  // 车模型：cyberpunk-car.glb 原始长 1.90 / 宽 0.83 / 高 0.54（单位是米），
+  // 按「车长 = CAR_LENGTH」归一化 → 宽 5.42、高 3.52，与原来的盒车比例一致。
+  // 模型长轴是 +z，而车身建模约定朝 -x，所以整体绕 Y 转 -90°。
+  const carModel = useGlbModel('/models/cyberpunk-car.glb', { axis: 'z', size: CAR_LENGTH })
+
   const halfLength = CAR_LENGTH / 2
   const halfWidth = CAR_WIDTH / 2
 
@@ -209,24 +215,16 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
     <group>
       {cars.current.map((_car, i) => (
         <group key={`car-${i}`} ref={(node) => { carRefs.current[i] = node }} visible={false}>
-          <mesh geometry={resources.chassis} material={resources.carBodyMat} castShadow />
-          <mesh geometry={resources.skirt} material={resources.carSkirtMat} />
-          <mesh geometry={resources.cabin} material={resources.carGlassMat} />
-          {/* 四个轮子：轮距比车身略宽一点，侧影才立得住 */}
-          {[
-            [-halfLength * 0.62, 0, -halfWidth * 0.94],
-            [-halfLength * 0.62, 0, halfWidth * 0.94],
-            [halfLength * 0.58, 0, -halfWidth * 0.94],
-            [halfLength * 0.58, 0, halfWidth * 0.94],
-          ].map((pos, wi) => (
-            <mesh
-              key={`wheel-${wi}`}
-              geometry={resources.wheel}
-              material={resources.carWheelMat}
-              position={[pos[0], CAR_HEIGHT * 0.30, pos[2]]}
-              rotation={[0, 0, 0]}
-            />
-          ))}
+          {/* 车体：外部 GLB 模型（自带车身、座舱、轮子、灯） */}
+          {carModel.root ? (
+            <primitive object={carModel.root.clone(true)} rotation={[0, -Math.PI / 2, 0]} castShadow />
+          ) : (
+            <>
+              <mesh geometry={resources.chassis} material={resources.carBodyMat} castShadow />
+              <mesh geometry={resources.skirt} material={resources.carSkirtMat} />
+              <mesh geometry={resources.cabin} material={resources.carGlassMat} />
+            </>
+          )}
           {/* 前大灯 / 尾灯：横贯车头车尾的灯条 */}
           <mesh position={[-halfLength - 0.03, CAR_HEIGHT * 0.44, 0]} material={resources.headLightMat}>
             <boxGeometry args={[0.1, 0.3, halfWidth * 1.6]} />
