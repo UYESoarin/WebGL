@@ -55,6 +55,72 @@ function styledColor(name: string): string | null {
   return null
 }
 
+
+/**
+ * 把「一个网格 + 多材质 + geometry.groups」拆成「每个材质组一个网格」。
+ *
+ * 为什么必须拆：这些资产的树干与叶片在**同一个网格**里（靠 groups 分材质），
+ * 按材质名过滤只能删除整个网格——结果就是要留树干就得连叶片一起留，
+ * 于是树冠外面又套了一层模型自带的深色叶片。拆开后才能只保留 Wood 组。
+ */
+function splitMaterialGroups(root: THREE.Object3D) {
+  const targets: THREE.Mesh[] = []
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh
+    if (mesh.isMesh && Array.isArray(mesh.material) && mesh.geometry.groups.length > 0) {
+      targets.push(mesh)
+    }
+  })
+
+  for (const mesh of targets) {
+    const parent = mesh.parent
+    if (!parent) continue
+    const geo = mesh.geometry
+    const mats = mesh.material as THREE.Material[]
+    const index = geo.index
+
+    geo.groups.forEach((group, gi) => {
+      const start = group.start
+      const count = group.count
+      if (!count) return
+      const sub = new THREE.BufferGeometry()
+
+      // 有索引：按索引区间切片；没有索引（这些 FBX 就是非索引的）：
+      // group.start / count 直接是顶点区间，按顶点切片。
+      if (index) {
+        const src = index.array as ArrayLike<number>
+        const sliced = new Uint32Array(count)
+        for (let i = 0; i < count; i += 1) sliced[i] = src[start + i]
+        sub.setIndex(new THREE.BufferAttribute(sliced, 1))
+        for (const name of Object.keys(geo.attributes)) {
+          sub.setAttribute(name, geo.attributes[name].clone())
+        }
+      } else {
+        for (const name of Object.keys(geo.attributes)) {
+          const attr = geo.attributes[name] as THREE.BufferAttribute
+          const itemSize = attr.itemSize
+          const out = new Float32Array(count * itemSize)
+          for (let i = 0; i < count; i += 1) {
+            for (let c = 0; c < itemSize; c += 1) {
+              out[i * itemSize + c] = attr.getComponent(start + i, c)
+            }
+          }
+          sub.setAttribute(name, new THREE.BufferAttribute(out, itemSize))
+        }
+      }
+
+      const mat = mats[group.materialIndex ?? gi] ?? mats[0]
+      const piece = new THREE.Mesh(sub, mat)
+      piece.name = `${mesh.name || 'part'}-${gi}`
+      piece.position.copy(mesh.position)
+      piece.quaternion.copy(mesh.quaternion)
+      piece.scale.copy(mesh.scale)
+      parent.add(piece)
+    })
+    mesh.removeFromParent()
+  }
+}
+
 function loadFbx(url: string): Promise<THREE.Object3D> {
   if (!cache.has(url)) {
     cache.set(
@@ -152,6 +218,7 @@ export default function useFbxModel(url: string, fit: FbxFit): FbxModelState {
       .then((src) => {
         if (!alive) return
         const copy = src.clone(true)
+        splitMaterialGroups(copy)
         filterMeshes(copy, fit)
         restyle(copy, fit)
         normalize(copy, fit)
@@ -197,6 +264,7 @@ export function useFbxGeometry(
       .then((src) => {
         if (!alive) return
         const copy = src.clone(true)
+        splitMaterialGroups(copy)
         filterMeshes(copy, fit)
         restyle(copy, fit)
         normalize(copy, fit)

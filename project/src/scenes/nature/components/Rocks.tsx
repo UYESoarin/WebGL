@@ -26,7 +26,7 @@ export default function Rocks({ density, colored = true, fogDensity, fogColor }:
   const half = TERRAIN_SIZE / 2
 
   // 岩石改用外部低模资产（合并成单几何，仍走一次 InstancedMesh + 自管两色着色器）
-  const fbxGeometry = useFbxGeometry('/models/nature/Rock_1.fbx', { axis: 'y', size: 1.6 }, '#6b6f6d')
+  const fbxGeometry = useFbxGeometry('/models/nature/Rock_1.fbx', { axis: 'y', size: 2.6 }, '#6b6f6d')
 
   const mesh = useMemo(() => {
     const count = Math.max(1, Math.round(BASE_COUNT * density))
