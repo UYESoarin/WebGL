@@ -160,8 +160,11 @@ function buildRibbonGeometry(amount: number): THREE.BufferGeometry {
     for (let s = 0; s < 4; s += 1) {
       const k = s / 3
       const off = (k * 2 - 1) * halfWidth
-      const x = n.x + n.nx * off
-      const z = n.z + n.nz * off
+      // 顶点必须留在展台切片内：河在出口贴着右/下边缘时，
+      // 条带外侧会伸到方块外面，看起来就是一块悬空的薄片 —— 这里把顶点夹回边界。
+      const lim = TERRAIN_SIZE / 2 - 0.15
+      const x = Math.max(-lim, Math.min(lim, n.x + n.nx * off))
+      const z = Math.max(-lim, Math.min(lim, n.z + n.nz * off))
       const groundY = sampleHeight(x, z)
       const depth = Math.max(0.02, n.waterY - groundY)
       positions.push(x, n.waterY, z)
