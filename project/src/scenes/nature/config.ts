@@ -7,8 +7,10 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const natureConfig: SceneConfig = {
   camera: {
-    position: [-44.0, 27.5, 44.0],
-    target: [0.0, 7.0, 0.0],
+    position: [-36.0, 23.0, 36.0],
+    target: [0.0, 8.0, 0.0],
+    // 近景构图：fov 50 + 机位缩到 53 单位（原来 65），底座四角仍在画内
+    fov: 50,
     minDistance: 6,
     maxDistance: 160,
     minPolarAngle: 0.2,
@@ -168,9 +170,9 @@ export const natureConfig: SceneConfig = {
       key: 'fogDensity',
       label: '雾浓度',
       type: 'slider',
-      default: 0.013,
+      default: 0.025,
       min: 0.0005,
-      max: 0.015,
+      max: 0.05,
       step: 0.0005,
       description: 'FogExp2 密度；越大远景山体越淡',
       group: '大气',

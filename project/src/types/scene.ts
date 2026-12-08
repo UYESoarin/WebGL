@@ -29,6 +29,8 @@ export interface SceneCameraConfig {
   minPolarAngle?: number
   /** 极角上限（弧度，可选，默认 Math.PI） */
   maxPolarAngle?: number
+  /** 透视相机视场角（度，可选，默认 42）：近景构图可适当放大 */
+  fov?: number
 }
 
 /**

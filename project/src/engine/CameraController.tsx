@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
+import * as THREE from 'three'
 import { MOUSE } from 'three'
 import type { ElementRef } from 'react'
 import type { SceneCameraConfig } from '../types/scene'
@@ -26,6 +27,15 @@ export default function CameraController({
 }: CameraControllerProps) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
   const camera = useThree((s) => s.camera)
+
+  // 每个场景可覆写视场角：近景构图用更大 fov，退远看全貌用默认 42
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera
+    const fov = config.fov ?? 42
+    if (Math.abs(cam.fov - fov) < 0.01) return
+    cam.fov = fov
+    cam.updateProjectionMatrix()
+  }, [camera, config.fov])
 
   // 「能退多远」：至少能退到看清整个展台
   const maxDistance = useMemo(

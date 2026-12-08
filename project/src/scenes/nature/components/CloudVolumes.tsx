@@ -146,12 +146,12 @@ export default function CloudVolumes({
     const rand = mulberry32(20240620)
     const list: Puff[] = []
     const budget = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1
-    const clusterCount = Math.round(16 * budget)
+    const clusterCount = Math.round(20 * budget)
     // 云在整个切块上**均匀撒簇**，只朝主峰方向（focus）做轻度加权，
     // 这样左右两半都有云，而不是全挤在山的对角线一侧。
     for (let c = 0; c < clusterCount; c += 1) {
       const t = Math.pow(rand(), 0.85) * 0.9
-      const span = radius * 1.05
+      const span = radius * 1.30
       const jitter = (rand() * 2 - 1) * span
       const jitterB = (rand() * 2 - 1) * span
       const cx = jitter + focus[0] * 0.22
@@ -179,7 +179,7 @@ export default function CloudVolumes({
         const halfW = puffR * aspectX
         // 0.66 -> 0.90：同样在场地内，但云团能铺到接近边缘（原来只到 2/3 处）
         // 0.86：中心最远到场地半径的 86%，加上团块半径仍留在切块内
-        const limit = Math.max(radius * 0.10, radius * 1.02 - halfW)
+        const limit = Math.max(radius * 0.10, radius * 1.22 - halfW)
         const px = Math.max(-limit, Math.min(limit, cx + Math.cos(a) * clusterR))
         const pz = Math.max(-limit, Math.min(limit, cz + Math.sin(a) * clusterR))
         // 贴地：云底至少离地形 groundY + 0.6，避免插进山体
