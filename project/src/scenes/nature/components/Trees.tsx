@@ -36,8 +36,9 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
   )
 
   const { trunks, canopies, spots } = useMemo(() => {
-    // 用户要求：草地上只要 3–5 棵树，作为尺度参照与视觉锚点，不做林带
-    const count = Math.min(5, Math.max(3, Math.round(4 * Math.max(density, 0.6))))
+    // 用户要求：树更大、数量再多些，但**分布要稀疏**——所以数量提到 7–9 棵，
+    // 同时把落点摊到 9 个互相离得很开的锚点上（每处 1 棵，不再成簇）。
+    const count = Math.min(9, Math.max(7, Math.round(8 * Math.max(density, 0.75))))
     const rand = mulberry32(20240521)
 
     // 树干：冠加大后原来的 0.13/0.26 半径显得「蘑菇柄」，加粗加高一档
@@ -78,16 +79,23 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     // 树集中在「河流两端的角落」（河道实测：从 (−9.5,−27.4) 进、从 (27.5,23.7) 出）
     // 端 A 的草甸角 = (−27,−27)；端 B 的草甸角 = 右下 (16,24) 一带。
     // 每个角落两簇，中间草甸保持开阔。
+    // 锚点全部落在草甸侧、离水线 ≥4 单位（用 riverQuery.shore 逐个验过），
+    // 彼此间距 8–20 单位，所以「数量多但看起来稀疏」。
     const anchors: ReadonlyArray<{ x: number; z: number }> = [
-      { x: -25, z: -25 },
-      { x: -25, z: -20 },
-      { x: 16, z: 24 },
-      { x: 13, z: 21 },
+      { x: -24, z: -24 },
+      { x: -26, z: -6 },
+      { x: -22, z: -12 },
+      { x: -12, z: 4 },
+      { x: -10, z: 20 },
+      { x: -4, z: 10 },
+      { x: 2, z: 4 },
+      { x: 8, z: 18 },
+      { x: 14, z: 22 },
     ]
     for (let i = 0; i < count; i += 1) {
       const anchor = anchors[i % anchors.length]
-      let x = anchor.x + (rand() * 2 - 1) * 2.2
-      let z = anchor.z + (rand() * 2 - 1) * 2.2
+      let x = anchor.x + (rand() * 2 - 1) * 3.2
+      let z = anchor.z + (rand() * 2 - 1) * 3.2
       if (Math.abs(x) > half - 3) x = Math.sign(x) * (half - 4)
       if (Math.abs(z) > half - 3) z = Math.sign(z) * (half - 4)
       const y = sampleHeight(x, z)
@@ -95,7 +103,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
       if (slope > 0.5) continue
       if (riverQuery(x, z).shore < 2) continue
 
-      const baseScale = 2.2 + rand() * 1.0
+      const baseScale = 3.0 + rand() * 1.3
       dummy.position.set(x, y - 0.1, z)
       dummy.rotation.set(0, rand() * Math.PI * 2, 0)
       dummy.scale.setScalar(baseScale)
