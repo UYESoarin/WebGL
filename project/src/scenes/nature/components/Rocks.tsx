@@ -8,6 +8,10 @@ interface RocksProps {
   density: number
   /** 0/1 是否输出颜色变化（低画质可关） */
   colored?: boolean
+  /** 雾浓度：与 scene.fog 同值 */
+  fogDensity: number
+  /** 雾色 */
+  fogColor: string
 }
 
 /**
@@ -16,7 +20,7 @@ interface RocksProps {
  * 与树的分布逻辑互补：树喜欢缓坡+高处，岩石偏陡坡、林线以上与河岸——
  * 这样「同一片地形」在不同高度上读起来才有层次。
  */
-export default function Rocks({ density, colored = true }: RocksProps) {
+export default function Rocks({ density, colored = true, fogDensity, fogColor }: RocksProps) {
   const BASE_COUNT = 48
   const half = TERRAIN_SIZE / 2
 
@@ -31,8 +35,8 @@ export default function Rocks({ density, colored = true }: RocksProps) {
         uSunDir: { value: new THREE.Vector3(0.42, 0.78, 0.34).normalize() },
         uSunColor: { value: new THREE.Color('#fff1cf') },
         uSkyColor: { value: new THREE.Color('#bfe0ff') },
-        uFogColor: { value: new THREE.Color('#cfe3f2') },
-        uFogDensity: { value: 0.0075 },
+        uFogColor: { value: new THREE.Color(fogColor) },
+        uFogDensity: { value: fogDensity },
         uLichen: { value: new THREE.Color(NATURE_STYLE.lichen) },
         uMoss: { value: new THREE.Color(NATURE_STYLE.moss) },
       },

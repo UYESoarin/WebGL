@@ -17,6 +17,10 @@ interface CloudVolumesProps {
   focus: readonly [number, number]
   color: string
   shadowColor: string
+  /** 雾浓度：与 scene.fog 同值 */
+  fogDensity: number
+  /** 雾色 */
+  fogColor: string
   sunDir: readonly [number, number, number]
   quality: 'low' | 'medium' | 'high'
 }
@@ -139,6 +143,8 @@ export default function CloudVolumes({
   shadowColor,
   sunDir,
   quality,
+  fogDensity,
+  fogColor,
 }: CloudVolumesProps) {
   const timeRef = useRef(0)
 
@@ -243,8 +249,8 @@ export default function CloudVolumes({
       uColor: { value: new THREE.Color(color) },
       uShadowColor: { value: new THREE.Color(shadowColor) },
       uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
-      uFogColor: { value: new THREE.Color('#cfdcea') },
-      uFogDensity: { value: 0.012 },
+      uFogColor: { value: new THREE.Color(fogColor) },
+      uFogDensity: { value: fogDensity },
       uLayerStep: { value: 0.9 },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

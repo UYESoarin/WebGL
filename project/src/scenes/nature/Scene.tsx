@@ -189,9 +189,13 @@ export default function NatureScene({
       <group scale={k}>
         <mesh geometry={terrainGeometry} material={terrain.material} castShadow receiveShadow />
 
-        <Rocks density={rockDensity} colored={!lowQuality} />
+        <Rocks
+          fogDensity={fogDensity}
+          fogColor={look.fog} density={rockDensity} colored={!lowQuality} />
 
         <Water
+          fogDensity={fogDensity}
+          fogColor={look.fog}
           amount={1}
           flowSpeed={flowSpeed}
           transmission={waterTransmission}
@@ -204,6 +208,8 @@ export default function NatureScene({
         />
 
         <CloudVolumes
+          fogDensity={fogDensity}
+          fogColor={look.fog}
           baseHeight={cloudHeight}
           thickness={cloudThickness}
           amount={cloudAmount}
@@ -219,6 +225,8 @@ export default function NatureScene({
         <MeadowFlora quality={quality} />
 
         <Trees
+          fogDensity={fogDensity}
+          fogColor={look.fog}
           active={active}
           density={vegetationDensity}
           windStrength={windStrength}
@@ -226,6 +234,8 @@ export default function NatureScene({
         />
 
         <GrassField
+          fogDensity={fogDensity}
+          fogColor={look.fog}
           key={`${grassDensity}-${windStrength}-${windSpeed}`}
           active={active}
           density={grassDensity}

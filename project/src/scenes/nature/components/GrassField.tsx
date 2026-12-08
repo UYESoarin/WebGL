@@ -12,6 +12,10 @@ interface GrassFieldProps {
   windStrength: number
   /** 风速 0–3 */
   windSpeed: number
+  /** 雾浓度：与 scene.fog 同值 */
+  fogDensity: number
+  /** 雾色 */
+  fogColor: string
 }
 
 const BASE_COUNT = 13000
@@ -77,7 +81,14 @@ function createBladeGeometry(): THREE.BufferGeometry {
  * 顶点位移按「叶片高度」加权：根部几乎不动、叶尖摆幅最大；
  * 相位由实例位置与世界风向点积决定，因此每株草不同步。
  */
-export default function GrassField({ active, density, windStrength, windSpeed }: GrassFieldProps) {
+export default function GrassField({
+  active,
+  density,
+  windStrength,
+  windSpeed,
+  fogDensity,
+  fogColor,
+}: GrassFieldProps) {
   const windUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
@@ -99,8 +110,8 @@ export default function GrassField({ active, density, windStrength, windSpeed }:
         uSunDir: { value: new THREE.Vector3(0.42, 0.78, 0.34).normalize() },
         uSunColor: { value: new THREE.Color('#fff1cf') },
         uSkyColor: { value: new THREE.Color('#bfe0ff') },
-        uFogColor: { value: new THREE.Color('#cfe8f2') },
-        uFogDensity: { value: 0.0075 },
+        uFogColor: { value: new THREE.Color(fogColor) },
+        uFogDensity: { value: fogDensity },
       },
       vertexShader: /* glsl */ `
 uniform float uTime;

@@ -7,10 +7,10 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const natureConfig: SceneConfig = {
   camera: {
-    position: [-36.0, 23.0, 36.0],
-    target: [0.0, 8.0, 0.0],
-    // 近景构图：fov 50 + 机位缩到 53 单位（原来 65），底座四角仍在画内
-    fov: 50,
+    position: [-25.0, 31.0, 25.0],
+    target: [0.0, 5.0, 0.0],
+    // 更近 + 更大俯角：距离 47（原 56），俯角 16° -> 36°，底座四角仍在画内（max|ndc| 0.98）
+    fov: 52,
     minDistance: 6,
     maxDistance: 160,
     minPolarAngle: 0.2,

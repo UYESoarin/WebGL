@@ -17,6 +17,10 @@ interface TreesProps {
   density: number
   windStrength: number
   windSpeed: number
+  /** 雾浓度：与 scene.fog 同值 */
+  fogDensity: number
+  /** 雾色 */
+  fogColor: string
 }
 
 
@@ -25,7 +29,7 @@ interface TreesProps {
  * 分布不是均匀撒点：坡度、海拔、河谷留白、密度噪声共同决定。
  * 树干与树冠分两个 InstancedMesh（材质不同），树冠用高度加权风动。
  */
-export default function Trees({ active, density, windStrength, windSpeed }: TreesProps) {
+export default function Trees({ active, density, windStrength, windSpeed, fogDensity, fogColor }: TreesProps) {
   const windUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
@@ -57,7 +61,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
       seed: 20240521,
     })
     // 高饱和四段色阶 + 逆光透射 + 风，全部在材质里完成（不再走 StandardMaterial）
-    const canopyMaterial = createCrownMaterial()
+    const canopyMaterial = createCrownMaterial({ fogDensity, fogColor })
     canopyMaterial.uniforms.uWind.value.set(-0.62, 0.16, 1.1)
 
     const trunkMesh = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, Math.max(count, 1))

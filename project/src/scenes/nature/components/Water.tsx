@@ -26,6 +26,10 @@ interface WaterProps {
   sunColor: string
   skyTop: string
   skyHorizon: string
+  /** 雾浓度：与 scene.fog 同值 */
+  fogDensity: number
+  /** 雾色 */
+  fogColor: string
 }
 
 const WATER_VERTEX = /* glsl */ `
@@ -82,6 +86,8 @@ const WATER_FRAGMENT = /* glsl */ `
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
   uniform float uQuality;
+  uniform vec3 uFogColor;
+  uniform float uFogDensity;
 
   varying vec3 vWorld;
   varying vec3 vNormalW;
@@ -137,6 +143,12 @@ const WATER_FRAGMENT = /* glsl */ `
     // 岸边薄薄一圈更透（水线处不该有硬边）
     alpha *= smoothstep(0.0, 0.12, vDepth + 0.06);
     alpha = clamp(alpha, 0.0, 0.95) * uAmount;
+
+    // 与 scene.fog 同公式：水色也要随雾浓度退向雾色，
+    // 否则「地面/岩石被雾洗白、河却依旧饱和」，两层对不上
+    float fogDist = length(cameraPosition - vWorld);
+    float fogAmt = 1.0 - exp(-uFogDensity * uFogDensity * fogDist * fogDist);
+    body = mix(body, uFogColor, clamp(fogAmt, 0.0, 0.85));
 
     gl_FragColor = vec4(body, alpha);
   }
@@ -211,6 +223,8 @@ export default function Water({
   sunColor,
   skyTop,
   skyHorizon,
+  fogDensity,
+  fogColor,
 }: WaterProps) {
   const timeRef = useRef(0)
 
@@ -233,6 +247,8 @@ export default function Water({
       uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
       uSunColor: { value: new THREE.Color(sunColor) },
       uQuality: { value: quality === 'full' ? 1 : quality === 'basic' ? 0.55 : 0.25 },
+      uFogColor: { value: new THREE.Color(fogColor) },
+      uFogDensity: { value: fogDensity },
     }),
     // 颜色/方向是每帧常量，创建一次即可；标量参数通过下面同步
     // eslint-disable-next-line react-hooks/exhaustive-deps
