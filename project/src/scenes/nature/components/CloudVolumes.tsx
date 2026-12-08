@@ -26,6 +26,9 @@ const CLOUD_VERTEX = /* glsl */ `
   attribute vec2 aSize;   // x = 半径, y = 明暗偏移
   attribute vec2 aAspect; // x = 横向拉伸, y = 纵向压缩（椭圆团块）
   attribute float aSeed;
+  attribute float aLayer;  // -1 / 0 / +1：同团块的三层
+
+  uniform float uLayerStep;
 
   varying vec2 vQuad;
   varying float vSeed;
@@ -39,6 +42,9 @@ const CLOUD_VERTEX = /* glsl */ `
     vQuad = position.xy * 2.0;
     // 椭圆：横向拉宽、纵向压扁，读作「横卧的云团」而不是圆片
     vec3 world = aCenter + (right * position.x * aAspect.x + up * position.y * aAspect.y) * aSize.x;
+    // 三层沿「相机到团块」的方向前后错开：转动相机时层与层之间产生视差，
+    // 叠加时也会互相遮挡，读起来才有厚度（B 方案的 raymarch 已撤回）
+    world += normalize(cameraPosition - world) * aLayer * uLayerStep;
     vWorld = world;
     vSeed = aSeed;
     vTone = aSize.y;
@@ -95,7 +101,8 @@ const CLOUD_FRAGMENT = /* glsl */ `
     float fog = 1.0 - exp(-pow(dist * uFogDensity * 0.55, 2.0));
     lit = mix(lit, uFogColor, clamp(fog, 0.0, 0.75));
 
-    float alpha = clamp(density, 0.0, 1.0) * uAmount * (0.55 + vTone * 0.35);
+    // 三层叠加，单层 alpha 摊薄到 0.62，避免叠起来过实
+    float alpha = clamp(density, 0.0, 1.0) * uAmount * (0.55 + vTone * 0.35) * 0.62;
     gl_FragColor = vec4(lit, alpha);
   }
 `
@@ -105,7 +112,9 @@ interface Puff {
   radius: number
   tone: number
   seed: number
-  /** 椭圆拉伸：横向放大 / 纵向压缩 */
+  /** 层偏移（A 方案：每个 puff 沿视线方向叠 3 层，制造视差与自遮挡） */
+  layer: number
+  /** 圆度：1 = 正圆 */
   aspect: [number, number]
 }
 
@@ -160,8 +169,9 @@ export default function CloudVolumes({
       for (let i = 0; i < perCluster; i += 1) {
         const a = rand() * Math.PI * 2
         const clusterR = Math.pow(rand(), 0.65) * (2.2 + 2.6 * t) * thickness
-        const aspectX = 1.35 + rand() * 0.6
-        const aspectY = 0.42 + rand() * 0.16
+        // A 方案：云团用**圆形**（用户要求），圆度 0.92–1.08，不再横向拉伸成椭圆
+        const aspectX = 0.92 + rand() * 0.16
+        const aspectY = aspectX
         // 团块半径要跟展台大小挂钩：横向半宽最多占展台半径的 55%，
         // 否则 limit 会被压到 0，所有大团块挤到原点变成一朵白蘑菇。
         const maxPuffR = (radius * 0.55) / aspectX
@@ -174,13 +184,22 @@ export default function CloudVolumes({
         const pz = Math.max(-limit, Math.min(limit, cz + Math.sin(a) * clusterR))
         // 贴地：云底至少离地形 groundY + 0.6，避免插进山体
         const localGround = Math.max(0, sampleHeight(px, pz))
-        list.push({
-          center: [px, Math.max(localGround + 0.6, cy + rand() * 0.9 * thickness), pz],
-          radius: puffR,
-          tone: rand(),
-          seed: rand() * 13.7,
-          aspect: [aspectX, aspectY],
-        })
+        // 每个团块沿视线方向叠 3 层（layer = -1/0/+1），让云有前后层次而不是一张片
+        for (let k = 0; k < 3; k += 1) {
+          const layer = k - 1
+          list.push({
+            center: [
+              px + (rand() - 0.5) * 0.6 * thickness,
+              Math.max(localGround + 0.6, cy + rand() * 0.9 * thickness) + layer * 0.35 * thickness,
+              pz + (rand() - 0.5) * 0.6 * thickness,
+            ],
+            radius: puffR * (0.92 + rand() * 0.14),
+            tone: rand(),
+            seed: rand() * 13.7 + k * 3.7,
+            layer,
+            aspect: [aspectX, aspectY],
+          })
+        }
       }
     }
     return list
@@ -196,6 +215,7 @@ export default function CloudVolumes({
     const sizes = new Float32Array(puffs.length * 2)
     const seeds = new Float32Array(puffs.length)
     const aspects = new Float32Array(puffs.length * 2)
+    const layers = new Float32Array(puffs.length)
     puffs.forEach((p, i) => {
       centers.set(p.center, i * 3)
       sizes[i * 2] = p.radius
@@ -203,11 +223,13 @@ export default function CloudVolumes({
       seeds[i] = p.seed
       aspects[i * 2] = p.aspect[0]
       aspects[i * 2 + 1] = p.aspect[1]
+      layers[i] = p.layer
     })
     inst.setAttribute('aCenter', new THREE.InstancedBufferAttribute(centers, 3))
     inst.setAttribute('aSize', new THREE.InstancedBufferAttribute(sizes, 2))
     inst.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1))
     inst.setAttribute('aAspect', new THREE.InstancedBufferAttribute(aspects, 2))
+    inst.setAttribute('aLayer', new THREE.InstancedBufferAttribute(layers, 1))
     inst.instanceCount = puffs.length
     quad.dispose()
     return inst
@@ -224,6 +246,7 @@ export default function CloudVolumes({
       uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
       uFogColor: { value: new THREE.Color('#cfdcea') },
       uFogDensity: { value: 0.012 },
+      uLayerStep: { value: 1.6 },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
