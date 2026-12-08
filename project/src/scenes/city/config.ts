@@ -38,17 +38,24 @@ export const cityConfig: SceneConfig = {
     cutColor: '#1a2230',
     edgeSegments: 96,
   },
-  // 后处理整条关掉（用户 m11517「把后处理关了」）：
-  // Bloom 会把任何越过阈值的亮片在屏幕上摊开，是这一轮反复「全白」的放大器。
-  // 关掉后画面由 renderer 自身的 ACES 色调映射 + 抗锯齿输出，先要「不白」，
-  // 再按需把 Bloom 以更保守的阈值（>=2.2）单独接回来。
-  postfx: undefined,
+  // 夜景后处理（这一版重新接回，但不是原来那套「失控 Bloom」）：
+  //   1. 链首先做 LDR 钳位（ldrClampEffect），保证 Bloom 读到的最亮只有 1.0；
+  //   2. 阈值 0.86 只拾取「灯芯 / 白芯贴图 / 车灯」这类真正的纯白点；
+  //   3. 强度 0.24、半径 0.55，泛光范围被限制在灯周围，不会摊成整屏；
+  //   4. 之后是轻微提对比 + 低饱和、最后压一点暗角，做出「霓虹夜里」的对比度。
+  postfx: {
+    bloom: { intensity: 0.24, luminanceThreshold: 0.86, luminanceSmoothing: 0.35, radius: 0.55 },
+    brightness: 0.015,
+    contrast: 0.06,
+    saturation: 0.03,
+    vignette: 0.16,
+  },
   params: [
     {
       key: 'neonIntensity',
       label: '霓虹强度',
       type: 'slider',
-      default: 1.45,
+      default: 1.35,
       min: 0,
       max: 2.5,
       step: 0.05,
