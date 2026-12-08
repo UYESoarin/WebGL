@@ -79,7 +79,7 @@ export const cityConfig: SceneConfig = {
       key: 'rainAmount',
       label: '雨量',
       type: 'slider',
-      default: 0.8,
+      default: 0.62,
       min: 0,
       max: 1,
       step: 0.05,

@@ -14,7 +14,7 @@ import { CITY_HALF, ROAD_INNER } from '../roadPlan'
  * - 全静态几何 + 每帧只更新 uniform，draw call 2。
  */
 
-const DROP_COUNT_HIGH = 3000
+const DROP_COUNT_HIGH = 2200
 const DROP_COUNT_LOW = 700
 const SPLASH_COUNT_HIGH = 56
 const SPLASH_COUNT_LOW = 22
@@ -27,7 +27,6 @@ uniform float uTime;
 uniform float uAmount;
 uniform vec3 uCameraPos;
 uniform vec3 uBox;
-uniform vec3 uViewDir;
 varying float vFade;
 
 void main() {
@@ -36,18 +35,14 @@ void main() {
   // 雨滴在「自己的盒子」里循环下落；盒子每帧被搬到相机周围（MOTHLIGHT 的做法），
   // 所以相机怎么移动，雨都始终铺满视野，不会出现「只有展台上空在下雨」。
   vec3 p = aOrigin * uBox + vec3(0.0, -uTime * fallSpeed, uTime * wind * 6.0);
-  // 盒子中心放在「相机前方偏下」：本项目机位是俯视，若把盒子套在相机上，
-  // 一半雨滴落在相机头后方、只有很小一部分进画（实测进画率 ~1.7%，
-  // 表现为「雨几乎看不见」）。沿视线前推 + 向下偏移后，雨才铺满画面。
-  vec3 center = uCameraPos + uViewDir * (uBox.z * 0.26) - vec3(0.0, uBox.y * 0.30, 0.0);
-  p = mod(p - center, uBox) - uBox * 0.5 + center;
+  p = mod(p - uCameraPos, uBox) - uBox * 0.5 + uCameraPos;
   // 每滴是一条短竖线：两个端点靠 aTail(0/1) 拉开
-  p.y += aTail * 0.55;
-  p.x += aTail * wind * 0.22;
+  p.y += aTail * 0.36;
+  p.x += aTail * wind * 0.18;
 
-  // 远处淡出，避免盒子边界被看出是一堵雨墙（用三维距离，近处不淡）
-  vec3 rel = (p - center) / (uBox * 0.5);
-  vFade = (0.45 + aSeed * 0.55) * uAmount * (1.0 - smoothstep(0.72, 1.05, length(rel)));
+  // 远处淡出，避免盒子边界被看出是一堵雨墙
+  vec2 rel = (p.xz - uCameraPos.xz) / (uBox.xz * 0.5);
+  vFade = (0.35 + aSeed * 0.65) * uAmount * (1.0 - smoothstep(0.55, 1.0, length(rel)));
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `
@@ -57,7 +52,7 @@ uniform float uColor;
 varying float vFade;
 
 void main() {
-  gl_FragColor = vec4(vec3(0.70, 0.84, 0.99), vFade * 0.85);
+  gl_FragColor = vec4(vec3(0.62, 0.78, 0.95), vFade * 0.55);
 }
 `
 
@@ -146,8 +141,6 @@ export default function CityRain({ amount = 0.3, quality = 'high' }: CityRainPro
       uCameraPos: { value: new THREE.Vector3() },
       // 盒子尺寸：横向覆盖整条街 + 一圈余量，竖向略高于塔
       uBox: { value: new THREE.Vector3(46, 40, 46) },
-      // 视线方向：盒子沿它前推，让雨铺在「相机前方偏下」而不是套在相机上
-      uViewDir: { value: new THREE.Vector3(0, -0.4, -1) },
       uAmount: { value: amount },
       uColor: { value: 0 },
     }
@@ -224,7 +217,6 @@ export default function CityRain({ amount = 0.3, quality = 'high' }: CityRainPro
     const t = state.clock.elapsedTime
     rain.uniforms.uTime.value = t
     rain.uniforms.uAmount.value = amount
-    state.camera.getWorldDirection(rain.uniforms.uViewDir.value as THREE.Vector3)
     splash.uniforms.uTime.value = t
     splash.uniforms.uAmount.value = amount
     if (rainRef.current) rainRef.current.visible = amount > 0.02
