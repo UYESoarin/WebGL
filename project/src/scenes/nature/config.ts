@@ -7,10 +7,10 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const natureConfig: SceneConfig = {
   camera: {
-    position: [-74.0, 44.0, 74.0],
-    target: [2.0, 28.0, -6.0],
+    position: [-36.0, 20.0, 36.0],
+    target: [2.0, 15.0, -6.0],
     minDistance: 6,
-    maxDistance: 180,
+    maxDistance: 120,
     minPolarAngle: 0.2,
     maxPolarAngle: 1.45,
   },
@@ -33,7 +33,7 @@ export const natureConfig: SceneConfig = {
     clearColor: '#0a1219',
     // 景深：相机距离约 31、展台跨度 26 → 清晰带 32，前后各虚一点形成移轴感
     // 景深：相机距离约 31，清晰带 20 → 山体清楚、山脚与远空虚开
-    dof: { focusRange: 60, bokehScale: 2.0, targetY: 26 },
+    dof: { focusRange: 34, bokehScale: 2.1, targetY: 14 },
     // N5 绘画感：只抹平坦面（草地/天空/雪坡），山棱与树冠边缘保持锐利
     painterly: { strength: 0.6, brush: 1.9 },
   },
@@ -56,9 +56,9 @@ export const natureConfig: SceneConfig = {
       key: 'windStrength',
       label: '风力',
       type: 'slider',
-      default: 1,
+      default: 1.7,
       min: 0,
-      max: 2,
+      max: 3,
       step: 0.05,
       description: '顶点位移幅度；根部不动、叶尖摆幅最大',
       group: '风动',
@@ -67,11 +67,11 @@ export const natureConfig: SceneConfig = {
       key: 'windSpeed',
       label: '风速',
       type: 'slider',
-      default: 0.45,
+      default: 0.8,
       min: 0,
       max: 3,
       step: 0.05,
-      description: '波动相位推进速度（默认 0.45 = 长周期慢摆）',
+      description: '波动相位推进速度',
       group: '风动',
     },
     {

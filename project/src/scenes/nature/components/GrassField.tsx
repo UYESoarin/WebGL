@@ -123,7 +123,8 @@ void main() {
   vHash = hash12(instXZ * 3.7);
 
   float hNorm = clamp(position.y / 1.14, 0.0, 1.0);
-  float windW = smoothstep(0.0, 0.95, position.y);
+  // 弯曲权重：下半段几乎不动、越靠叶尖摆幅越大（用户：下半减小、顶端增大）
+  float windW = pow(smoothstep(0.28, 1.0, hNorm), 1.45);
   // 风向统一：所有草朝同一方向（+x/+z 斜向）摆，相位只差在「谁先动」
   // —— 上一版 x、z 振幅不同且相位随机，读起来像原地乱抖。
   // 周期拉长：系数 1.6 -> 0.55，同样的 windSpeed 下摆动慢约 3 倍
@@ -133,7 +134,7 @@ void main() {
   float sway = 0.5 - 0.5 * cos(phase);
   // 风向朝相机（相机在 (−30,13,30)，水平朝向 = normalize(−1,1)）
   vec2 windDir = normalize(vec2(-0.71, 0.71));
-  world.xz += windDir * sway * windW * uWindStrength * 0.42;
+  world.xz += windDir * sway * windW * uWindStrength * 0.46;
 
   vUv = uv;
   vHeight = hNorm;
