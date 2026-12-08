@@ -151,7 +151,7 @@ export default function CloudVolumes({
     // 这样左右两半都有云，而不是全挤在山的对角线一侧。
     for (let c = 0; c < clusterCount; c += 1) {
       const t = Math.pow(rand(), 0.85) * 0.9
-      const span = radius * 0.80
+      const span = radius * 1.05
       const jitter = (rand() * 2 - 1) * span
       const jitterB = (rand() * 2 - 1) * span
       const cx = jitter + focus[0] * 0.22
@@ -173,13 +173,13 @@ export default function CloudVolumes({
         // 否则 limit 会被压到 0，所有大团块挤到原点变成一朵白蘑菇。
         // 单个团块半径上限 = 场地半径的一半（保证「中心 + 半径」还能落在场内），
         // 同时把基础尺寸调小一档：之前 4.2–8.8 会让云团在近景把整个画框撑满。
-        const maxPuffR = (radius * 0.50) / aspectX
+        const maxPuffR = (radius * 0.62) / aspectX
         const puffR = Math.min(maxPuffR, (5.6 + rand() * 5.2) * (1.15 - 0.28 * t))
         // 正方形边界：按「团块横向半宽」留边，避免云伸出展台上空
         const halfW = puffR * aspectX
         // 0.66 -> 0.90：同样在场地内，但云团能铺到接近边缘（原来只到 2/3 处）
         // 0.86：中心最远到场地半径的 86%，加上团块半径仍留在切块内
-        const limit = Math.max(radius * 0.10, radius * 0.86 - halfW)
+        const limit = Math.max(radius * 0.10, radius * 1.02 - halfW)
         const px = Math.max(-limit, Math.min(limit, cx + Math.cos(a) * clusterR))
         const pz = Math.max(-limit, Math.min(limit, cz + Math.sin(a) * clusterR))
         // 贴地：云底至少离地形 groundY + 0.6，避免插进山体
