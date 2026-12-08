@@ -75,17 +75,16 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     let written = 0
     const half = TERRAIN_SIZE / 2
 
-    // 成组生长：先选一个「林斑」中心，再在其周围 1.6–3.4 半径内放 2–5 棵。
-    // 分四类生境（按用户要求补足「草场边缘 / 山脚」并给山坡加点缀）：
-    //   1. foot   山脚林带：山坡刚起势的裙裾（mountainWeight 0.05–0.30）
-    //   2. rim    草场边缘：平原靠近切片边缘的一圈（形成林缘收口）
-    //   3. slope  山坡点缀：中高坡的稀疏针叶（小尺寸、低密度）
-    //   4. riparian 河岸林：贴河的两岸
-    type Zone = 'foot' | 'rim' | 'slope' | 'riparian'
-    // 崖顶台地是这幅地形的主体林带（占三成三），河岸阔叶次之，
-    // 草坪边缘一圈收口，崖脚倒石锥上只留零星小树。
+    // 成组生长：先选一个「林斑」中心，再在其周围放 2–5 棵。
+    // 三类生境（崖顶不种树，只展示崖边）：
+    //   1. bank   河岸阔叶林：草坪侧河漫滩（离水 1.2–9）
+    //   2. rim    草场边缘：靠展台边的一圈，形成林缘收口
+    //   3. talus  崖脚倒石锥：偶尔一两棵小树
+    type Zone = 'talus' | 'rim' | 'bank'
+    // 崖顶不长树（用户：展示的只是崖边）。树只出现在草坪：河岸阔叶为主，
+    // 边缘一圈收口，崖脚倒石锥上偶尔一两棵。
     const ZONE_ORDER: readonly Zone[] = [
-      'slope', 'slope', 'slope', 'riparian', 'riparian', 'rim', 'rim', 'foot', 'foot',
+      'bank', 'bank', 'bank', 'bank', 'rim', 'rim', 'rim', 'talus',
     ]
 
     const pickCenter = (zone: Zone): { cx: number; cz: number } | null => {
@@ -101,12 +100,12 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
         const edge = Math.max(Math.abs(cx), Math.abs(cz))
         const rimDist = half - edge
 
-        if (zone === 'foot') {
+        if (zone === 'talus') {
           // 崖脚倒石锥：碎石坡上偶尔能站住的小树（光照差、土层薄）
-          if (mw < 0.05 || mw > 0.55) continue
-          if (slope > 0.8) continue
-          if (qc.shore > 6) continue
-          if (y > 4.5) continue
+          if (mw < 0.35 || mw > 0.9) continue
+          if (slope > 0.85) continue
+          if (qc.shore > 4.5) continue
+          if (y > 5) continue
           return { cx, cz }
         }
         if (zone === 'rim') {
@@ -114,21 +113,16 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
           // 平原边缘：从切片边界内 1.2 到 9 单位的一整圈都算（原来只 1.8–6，
           // 于是最外沿留出一条光秃秃的带状区域）
           if (rimDist > 9 || rimDist < 1.2) continue
-          if (mw > 0.14) continue
-          if (slope > 0.34) continue
+          if (mw > 0.1) continue
+          if (slope > 0.3) continue
           return { cx, cz }
         }
-        if (zone === 'slope') {
-          // 崖顶台地：排水好、风大，针叶林连片（崖面本身太陡，长不住）
-          if (mw < 0.55) continue
-          if (slope > 0.45) continue
-          if (y < 2.5 || y > 13) continue
-          return { cx, cz }
-        }
+
         // 河岸阔叶林：只长在草坪侧的河漫滩上
-        if (qc.shore > 8.5) continue
+        if (mw > 0.12) continue
+        if (qc.shore > 9) continue
         if (slope > 0.4) continue
-        if (y > 3) continue
+        if (y > 2) continue
         return { cx, cz }
       }
       return null
@@ -140,10 +134,10 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
       const center = pickCenter(zone)
       if (!center) continue
       const { cx, cz } = center
-      const groupSize = zone === 'slope' ? 1 + Math.floor(rand() * 3) : 2 + Math.floor(rand() * 4)
+      const groupSize = zone === 'talus' ? 1 + Math.floor(rand() * 2) : 2 + Math.floor(rand() * 4)
       for (let gi = 0; gi < groupSize && written < count; gi += 1) {
         const ang = rand() * Math.PI * 2
-        const rr = zone === 'slope' ? 0.8 + Math.sqrt(rand()) * 1.4 : 1.4 + Math.sqrt(rand()) * 2.0
+        const rr = zone === 'talus' ? 0.8 + Math.sqrt(rand()) * 1.2 : 1.6 + Math.sqrt(rand()) * 2.4
         const x = cx + Math.cos(ang) * rr
         const z = cz + Math.sin(ang) * rr
         if (Math.abs(x) > half - 2.5 || Math.abs(z) > half - 2.5) continue
@@ -151,23 +145,23 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
         const mwHere = mountainWeight(x, z, riverQuery(x, z).d)
         if (mwHere < 0.12 && Math.hypot(x, z) < half * 0.52) continue
         const slope = sampleSlope(x, z)
-        if (slope > (zone === 'slope' ? 0.5 : zone === 'foot' ? 0.85 : 0.42)) continue
+        if (slope > (zone === 'talus' ? 0.9 : 0.42)) continue
         if (riverQuery(x, z).shore < 1.2) continue
         const y = sampleHeight(x, z)
-        if (y < 0.2 || y > 14) continue
+        if (y < -1.4 || y > 5) continue
 
         // 用户要求：平原上的树挪到场景边缘——平原内部（离切线 > 9）一律不长树，
         // 只有「边缘一圈 + 山脚 + 河岸 + 山坡」有树。这样平原中央保持开阔的草场，
         // 林的边界由切片边缘收口。
         const rimDist = half - Math.max(Math.abs(x), Math.abs(z))
-        if (zone !== 'slope' && zone !== 'foot' && rimDist > 9) continue
+        if (zone !== 'talus' && rimDist > 11) continue
 
         // 山坡上的树更小（高海拔/风大）；平原与边缘的整体放大一档
         // （用户反馈：平原树木偏小）
-        let baseScale = 1.0 + rand() * 0.7
-        if (zone === 'slope') baseScale = 1.0 + rand() * 0.55
-        else if (zone === 'foot') baseScale = 0.7 + rand() * 0.45
-        else if (zone === 'rim') baseScale = 1.1 + rand() * 0.7
+        // 用户要求：树木放大两倍（以树冠为尺度基准，树高约 5-6 世界单位）
+        let baseScale = 2.1 + rand() * 1.1
+        if (zone === 'talus') baseScale = 1.0 + rand() * 0.5
+        else if (zone === 'rim') baseScale = 2.2 + rand() * 1.2
         const s = baseScale
         dummy.position.set(x, y - 0.1, z)
         dummy.rotation.set(0, rand() * Math.PI * 2, 0)

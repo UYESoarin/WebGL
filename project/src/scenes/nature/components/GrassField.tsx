@@ -14,7 +14,7 @@ interface GrassFieldProps {
   windSpeed: number
 }
 
-const BASE_COUNT = 26000
+const BASE_COUNT = 13000
 // 散布半径必须由地形边长推导：写死常量会在「裁到一半范围」后让草长到展台外
 const SPREAD = (TERRAIN_SIZE / 2) * 0.99
 
@@ -29,8 +29,9 @@ function createBladeGeometry(): THREE.BufferGeometry {
   const rows = 3
   // 叶形：宽度收到「一眼看不出是板子」的量级（0.09 → 0.006），
   // 高度 0.95 左右——上一版 0.20 宽 / 1.28 高在默认机位下太粗太大。
-  const heights = [0, 0.55, 0.95]
-  const widths = [0.088, 0.058, 0.008]
+  // 草更稀疏、单株更大：数量减半，叶片宽度 ×1.45、高度 ×1.2
+  const heights = [0, 0.66, 1.14]
+  const widths = [0.128, 0.084, 0.012]
   const bends = [0, 0.06, 0.16]
 
   const positions: number[] = []
@@ -119,7 +120,7 @@ void main() {
   vec2 instXZ = instanceMatrix[3].xz;
   vHash = hash12(instXZ * 3.7);
 
-  float hNorm = clamp(position.y / 0.95, 0.0, 1.0);
+  float hNorm = clamp(position.y / 1.14, 0.0, 1.0);
   float windW = smoothstep(0.0, 0.95, position.y);
   float phase = dot(instXZ, vec2(0.32, 0.24)) - uTime * uWindSpeed * 1.6;
   float sway = sin(phase) * 0.62 + sin(phase * 1.7 + 1.3) * 0.38;

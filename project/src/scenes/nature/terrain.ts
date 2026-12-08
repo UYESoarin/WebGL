@@ -1,15 +1,17 @@
 import * as THREE from 'three'
 
 /**
- * 自然场景地形（R4 重构：河宽 1/4 底座 + 轻微 S 曲流 + 崖岸 / 凸岸砂洲）。
+ * 自然场景地形（R4.1：崖角 + 弧形河 + 轻曲折，尺度按「树冠」标定）。
  *
  * 为什么再重构一次：上一版把「山脚弧线」当河心线，山地与平原的**占比**由
  * 弧半径决定，于是河成了一条细缝（宽 4.6–8.2 / 边长 54），而山体铺满半张
  * 展台，导致「场景比例范围偏大」——看上去像把一整条河谷缩进底座，而不是
  * 一段可以观赏的河岸。
  *
- * 这一版换尺子：**河宽 = 底座边长 / 4**（13.5 / 54），其余要素按真实河谷的
- * 比例关系反推：
+ * 这一版再换尺子：以**树冠**为参照（用户：一条小河不该有好几棵树宽）。
+ * 河宽 13.5 → **9**（约为树冠 1.5 倍，读作「小河」），此后所有横向尺度都缩小、
+ * 纵向（崖高）放大，得到「崖旁一条小河」的陡峻感。地形布局从直线河道改为
+ * **以展台一角为圆心的弧形河**：山崖占住那个角，河沿崖脚绕行，草甸在外侧。
  *   - 曲流：河流在粉砂/黏土质平原上天然走蛇形，弯道波长约为河宽的 8–12 倍，
  *     幅度约为河宽的 1/4；diorama 尺度上取「两个弯、幅度 3.4」（轻微 S）。
  *   - 凹岸 / 凸岸：弯道外侧流速快→侵蚀成陡岸（这里做成崖），内侧流速慢→
@@ -26,16 +28,16 @@ import * as THREE from 'three'
 
 /** 地形边长（作者尺度）。展台 halfSize 11 / k≈0.407 → 世界约 22 m */
 export const TERRAIN_SIZE = 54
-/** 河宽 = 边长 / 4（用户指定的比例尺） */
-export const RIVER_WIDTH = TERRAIN_SIZE / 4
+/** 河宽：以树冠（直径约 6 作者单位）为参照，取 9 ≈ 1.5 倍树冠 */
+export const RIVER_WIDTH = 9
 /** 水面基准高度 */
 export const WATER_LEVEL = -2.3
 /** 河槽最深处的底高 */
 export const RIVER_BED = WATER_LEVEL - 1.95
-/** 崖顶相对水面的高度 */
-const CLIFF_TOP = 8.2
+/** 崖顶绝对高度（水面 -2.3 以上约 20 单位；尺度缩小后崖要明显抬高） */
+const CLIFF_TOP = 16.4
 /** 沿程水面坡度（视觉上几乎水平） */
-const WATER_SLOPE = 0.0012
+const WATER_SLOPE = 0.001
 
 /** 确定性伪随机（mulberry32），植被散布共用 */
 export function mulberry32(seed: number): () => number {
@@ -121,28 +123,41 @@ function ridged(x: number, y: number, octaves = 4): number {
 
 const HALF = TERRAIN_SIZE * 0.5
 
-/** 河心线 z(x)：两个正弦叠加 = 两个弯的蛇形（主波长 = 整个底座宽） */
-function centerZ(x: number): number {
-  const u = (x + HALF) / TERRAIN_SIZE
-  return 3.4 * Math.sin(u * Math.PI * 2 - 0.55) + 0.9 * Math.sin(u * Math.PI * 4 + 1.75) - 0.6
-}
+/** 被弧形河圈住的角：圆心放在展台角外一点，半径让弧从中部绕过 */
+const CORNER = { x: -HALF - 1.5, z: -HALF - 1.5 }
+/** 圆弧基准半径（弧线与展台中心距离 ≈ R - |CORNER|·cos45° ≈ 8，仍在台内） */
+const RIVER_R = 25.5
+/** 极角扫描范围：从 -z 边到 -x 边，各留一点余量让河「流出画面」 */
+const THETA_FROM = -0.06
+const THETA_TO = Math.PI * 0.5 + 0.06
 
-/** dz/dx：把「到中心线的 z 距离」换算成垂直距离 */
-function centerSlope(x: number): number {
-  const u = (x + HALF) / TERRAIN_SIZE
-  const k = (Math.PI * 2) / TERRAIN_SIZE
-  return 3.4 * Math.cos(u * Math.PI * 2 - 0.55) * k + 0.9 * Math.cos(u * Math.PI * 4 + 1.75) * 2 * k
+/** 半径扰动：3 个波 = 河道在整体弧向上「有一定曲折」 */
+function radiusAt(theta: number): number {
+  return RIVER_R + 2.3 * Math.sin(theta * 3.0 + 0.7) + 0.9 * Math.sin(theta * 5.0 - 1.1)
 }
 
 /** 河宽沿程微变：弯道外侧略宽（凹岸侵蚀），幅度 ±6% */
-function widthAt(x: number): number {
-  const u = (x + HALF) / TERRAIN_SIZE
-  return RIVER_WIDTH * (1 + 0.06 * Math.sin(u * Math.PI * 3 + 0.9))
+function widthAt(theta: number): number {
+  return RIVER_WIDTH * (1 + 0.06 * Math.sin(theta * 4.0 + 0.9))
 }
 
 /** 水位：沿程极缓慢下降 */
-function waterYAt(x: number): number {
-  return WATER_LEVEL - (x + HALF) * WATER_SLOPE
+function waterYAt(theta: number): number {
+  return WATER_LEVEL - (theta - THETA_FROM) * 3.2 * WATER_SLOPE
+}
+
+/** 极坐标 → 世界坐标（同时给出切线/法线，Water 的条带要用） */
+function polarPoint(theta: number): { x: number; z: number; tx: number; tz: number; nx: number; nz: number } {
+  const r = radiusAt(theta)
+  const dr = 6.9 * Math.cos(theta * 3.0 + 0.7) + 3.6 * Math.cos(theta * 5.0 - 1.1) // dR/dθ
+  const x = CORNER.x + r * Math.cos(theta)
+  const z = CORNER.z + r * Math.sin(theta)
+  const dx = dr * Math.cos(theta) - r * Math.sin(theta)
+  const dz = dr * Math.sin(theta) + r * Math.cos(theta)
+  const len = Math.hypot(dx, dz) || 1
+  const tx = dx / len
+  const tz = dz / len
+  return { x, z, tx, tz, nx: -tz, nz: tx }
 }
 
 export interface RiverNode {
@@ -160,27 +175,28 @@ export interface RiverNode {
   waterY: number
 }
 
-const PATH_STEPS = 240
+const PATH_STEPS = 260
 
 function buildRiverPath(): RiverNode[] {
   const nodes: RiverNode[] = []
   let travelled = 0
-  let prevX = -HALF
-  let prevZ = centerZ(-HALF)
+  let prev = polarPoint(THETA_FROM)
   for (let i = 0; i <= PATH_STEPS; i += 1) {
-    const x = -HALF + (i / PATH_STEPS) * TERRAIN_SIZE
-    const z = centerZ(x)
-    const s = centerSlope(x)
-    const len = Math.hypot(1, s)
-    const tx = 1 / len
-    const tz = s / len
-    // 切线顺时针转 90° → 指向崖侧（-z）
-    const nx = tz
-    const nz = -tx
-    if (i > 0) travelled += Math.hypot(x - prevX, z - prevZ)
-    prevX = x
-    prevZ = z
-    nodes.push({ x, z, t: travelled, tx, tz, nx, nz, width: widthAt(x), waterY: waterYAt(x) })
+    const theta = THETA_FROM + (i / PATH_STEPS) * (THETA_TO - THETA_FROM)
+    const p = polarPoint(theta)
+    if (i > 0) travelled += Math.hypot(p.x - prev.x, p.z - prev.z)
+    prev = p
+    nodes.push({
+      x: p.x,
+      z: p.z,
+      t: travelled,
+      tx: p.tx,
+      tz: p.tz,
+      nx: p.nx,
+      nz: p.nz,
+      width: widthAt(theta),
+      waterY: waterYAt(theta),
+    })
   }
   return nodes
 }
@@ -194,7 +210,7 @@ export function riverPath(): readonly RiverNode[] {
 
 export interface RiverQuery {
   t: number
-  /** 到河心线的带符号垂直距离（>0 = 崖侧，<0 = 草坪侧） */
+  /** 到河心线的带符号距离（>0 = 崖侧，<0 = 草坪侧） */
   d: number
   width: number
   waterY: number
@@ -202,31 +218,51 @@ export interface RiverQuery {
   shore: number
 }
 
-/** 解析查询：不建 SDF 网格，直接按坡度换算垂直距离（更快也更准） */
+/** 解析查询：极坐标下 d 就是「到圆弧的距离」，比 SDF 网格更准 */
 export function riverQuery(x: number, z: number): RiverQuery {
-  const zc = centerZ(x)
-  const s = centerSlope(x)
-  const perp = (zc - z) / Math.sqrt(1 + s * s)
-  const width = widthAt(x)
+  const dx = x - CORNER.x
+  const dz = z - CORNER.z
+  const theta = Math.atan2(dz, dx)
+  const r = Math.hypot(dx, dz)
+  const d = radiusAt(theta) - r
+  const width = widthAt(theta)
   return {
-    t: (x + HALF) / TERRAIN_SIZE,
-    d: perp,
+    t: (theta - THETA_FROM) / (THETA_TO - THETA_FROM),
+    d,
     width,
-    waterY: waterYAt(x),
-    shore: Math.abs(perp) - width * 0.5,
+    waterY: waterYAt(theta),
+    shore: Math.abs(d) - width * 0.5,
   }
 }
 
 // --- 兼容旧 API -------------------------------------------------------------
 
-/** 给定 x，返回河心线 z */
+/** 给定 x，返回该处河心线的 z（取弧线上离 x 最近的点） */
 export function riverCenter(x: number): number {
-  return centerZ(x)
+  let best = RIVER_PATH[0]
+  let bestDx = Infinity
+  for (const n of RIVER_PATH) {
+    const dx = Math.abs(n.x - x)
+    if (dx < bestDx) {
+      bestDx = dx
+      best = n
+    }
+  }
+  return best?.z ?? 0
 }
 
-/** 给定 x，返回河面宽度 */
+/** 给定 x，返回该处河面宽度 */
 export function riverWidth(x: number): number {
-  return widthAt(x)
+  let best = RIVER_PATH[0]
+  let bestDx = Infinity
+  for (const n of RIVER_PATH) {
+    const dx = Math.abs(n.x - x)
+    if (dx < bestDx) {
+      bestDx = dx
+      best = n
+    }
+  }
+  return best?.width ?? RIVER_WIDTH
 }
 
 /** 到水缘的距离（<=0 在水里） */
@@ -265,13 +301,13 @@ function channelHeight(perp: number, hw: number, bedNoise: number): number {
 }
 
 /** 凹岸（崖）：倒石锥 → 崖面 → 台地 */
-function cliffHeight(x: number, perp: number, hw: number): number {
-  const ds = perp - hw
+function cliffHeight(x: number, z: number, d: number, hw: number): number {
+  const ds = d - hw
   // 倒石锥：崩塌物堆在崖脚，坡角约 32°
-  const talus = smoothstep(0, 2.6, ds) * 1.6
+  const talus = smoothstep(0, 2.2, ds) * 1.4
   // 崖面：4.8 单位水平距离内抬升约 12 单位（≈70°），上段略缓
-  const faceT = clamp01((ds - 1.9) / 5.6)
-  const face = Math.pow(faceT, 0.9) * (CLIFF_TOP - 1.6 - WATER_LEVEL)
+  const faceT = clamp01((ds - 1.7) / 5.4)
+  const face = Math.pow(faceT, 0.85) * (CLIFF_TOP - 1.4 - WATER_LEVEL)
   // 崖面竖向冲沟：只随 x 变化，形成一条条竖沟而不破坏岩层水平层序
   const groove =
     (fbm(x * 0.42 + 3.7, 11.3, 3) - 0.5) *
@@ -279,36 +315,34 @@ function cliffHeight(x: number, perp: number, hw: number): number {
     smoothstep(0.05, 0.5, faceT) *
     (1 - smoothstep(0.75, 1.0, faceT))
   // 崖顶台地：略有起伏，越靠外越高
-  const plateau = smoothstep(5.2, 11.0, ds)
+  const plateau = smoothstep(4.6, 9.6, ds)
   const plateauH =
-    plateau * (1.3 * smoothstep(5.6, 11.0, ds) + 1.1 * clamp01(ds / 15)) +
-    (ridged(x * 0.12 + 1.3, perp * 0.11 + 4.1, 3) - 0.45) * 1.2 * plateau
+    plateau * (1.1 * smoothstep(5.0, 10.0, ds) + 0.9 * clamp01(ds / 13)) +
+    (ridged(x * 0.12 + 1.3, z * 0.11 + 4.1, 3) - 0.45) * 1.0 * plateau
   return WATER_LEVEL + 0.12 + talus + face + groove + plateauH
 }
 
 /** 凸岸（草坪）：砾砂边滩 → 河漫滩草甸 → 远处缓坡 */
-function meadowHeight(x: number, perp: number, hw: number): number {
-  const ds = -perp - hw
+function meadowHeight(x: number, z: number, d: number, hw: number): number {
+  const ds = -d - hw
   // 边滩：出水面 0.32，3.6 单位内基本平（砂洲是平的）
-  const bar = smoothstep(0, 3.6, ds) * 0.32
+  const bar = smoothstep(0, 2.8, ds) * 0.30
   // 河漫滩：缓慢抬升，低洼处略微下沉（为积水/湿草留位置）
-  const floodplain = smoothstep(2.4, 20, ds) * 2.1
-  const undulation = (fbm(x * 0.085 + 5.2, perp * 0.085 + 2.7, 4) - 0.5) * 1.05
+  const floodplain = smoothstep(2.0, 16, ds) * 1.6
+  const undulation = (fbm(x * 0.085 + 5.2, z * 0.085 + 2.7, 4) - 0.5) * 0.85
   // 靠近展台边缘再抬一点，避免边缘一刀切
-  const rimRise = smoothstep(20, 27, ds) * 0.9
+  const rimRise = smoothstep(16, 24, ds) * 0.8
   return WATER_LEVEL + 0.16 + bar + floodplain + undulation + rimRise
 }
 
 function height(x: number, z: number): number {
-  const zc = centerZ(x)
-  const s = centerSlope(x)
-  const perp = (zc - z) / Math.sqrt(1 + s * s)
-  const hw = widthAt(x) * 0.5
-  const bedNoise = fbm(x * 0.5 + 9.1, perp * 0.5 + 2.3, 3)
+  const q = riverQuery(x, z)
+  const hw = q.width * 0.5
+  const bedNoise = fbm(x * 0.5 + 9.1, q.d * 0.5 + 2.3, 3)
 
-  if (Math.abs(perp) <= hw) return channelHeight(perp, hw, bedNoise)
-  if (perp > 0) return cliffHeight(x, perp, hw)
-  return meadowHeight(x, perp, hw)
+  if (Math.abs(q.d) <= hw) return channelHeight(q.d, hw, bedNoise)
+  if (q.d > 0) return cliffHeight(x, z, q.d, hw)
+  return meadowHeight(x, z, q.d, hw)
 }
 
 // 高度缓存：生成网格时每点会多次调用 height（差分求坡、AO），缓存后只算一次
