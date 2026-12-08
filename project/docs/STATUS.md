@@ -329,3 +329,4 @@
 | 2026-12-08 | 收尾 | 首页 About 版面加宽至 980px 并降一档字号；Inspirations 去掉逐条附注、改多列网格；补第六个参考项目 Starless（黑洞，零测地线积分）；删除结尾座右铭及死样式。提交 `46ca352` | 首页 |
 | 2026-12-08 | 收尾 | 首页 About 的第 6 个参考项目按负责人最初给出的地址更正为 **Blackhole2**（`github.com/rossning92/Blackhole2`，three.js + GLSL 屏幕空间光追）；此前误补的 Starless 已全部替换，`docs/refs/r3-references.md` 表 6 行同步 | 首页 |
 | 2026-12-08 | 收尾 | About 两栏卡片统一为「无底色、无外框」的纯文本列表规格（同为 12px / 行高 1.6 / 6px 上下间距 / 4px 圆点前缀），整体亮度压到 opacity 0.82、hover 提亮 | 首页 |
+| 2026-12-08 | 收尾 | About 去掉两句说明文案（「VIEW 的视觉探索参考了以下…」与「这些作品为项目提供了…」），删除随之失效的 `.about-lead` / `.about-note` 样式 | 首页 |

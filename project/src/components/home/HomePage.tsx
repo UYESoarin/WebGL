@@ -64,7 +64,6 @@ export default function HomePage() {
 
           <div className="about-col">
             <h3 className="about-subtitle">Inspirations</h3>
-            <p className="about-lead">VIEW 的视觉探索参考了以下实时 3D 与数字艺术项目：</p>
             <ul className="about-inspirations">
               <li><a href="https://github.com/hahaliu1029/fable5.2demo" target="_blank" rel="noreferrer noopener">MOTHLIGHT / Vesper-9</a></li>
               <li><a href="https://github.com/hahaliu1029/fable5.2demo" target="_blank" rel="noreferrer noopener">Tidebell</a></li>
@@ -75,10 +74,6 @@ export default function HomePage() {
             </ul>
           </div>
         </div>
-
-        <p className="about-note">
-          这些作品为项目提供了视觉与技术上的灵感。VIEW 在此基础上进行独立设计与实现，探索属于自己的场景语言。
-        </p>
       </section>
 
       <footer className="footer">VIEW · WebGL 实时渲染</footer>

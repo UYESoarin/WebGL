@@ -365,12 +365,6 @@ button {
   opacity: 1;
 }
 
-.about-note {
-  font-size: 12px;
-  margin-top: 26px;
-  max-width: 880px;
-}
-
 .footer {
   text-align: center;
   color: var(--text-dim);
@@ -1718,10 +1712,6 @@ button {
 
 .about-intro {
   max-width: 880px;
-}
-
-.about-lead {
-  margin: 0 0 10px;
 }
 
 .about-inspirations a {
