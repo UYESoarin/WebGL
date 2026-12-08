@@ -17,8 +17,10 @@ export const cityConfig: SceneConfig = {
     // 想更俯视就抬 position[1]（每 +1 约 +1.4°），想更平视就降。
     // 参考初始视角：从 +x/+z 斜前方、俯角约 28° 看展台；
     // 画框下缘压住近角与人行道，楼群沿右后方立起、塔顶出画。
-    position: [21, 19.5, 23],
-    target: [-3, 9, -4],
+    // 俯角与距离：抬 position.y、降 target.y 即「更俯视」，同时把机位整体后移。
+    // 现：水平距离 40.0、高差 24.0、视距 45.4、俯角 34.5°（原 16.2° / 37.6）。
+    position: [23, 30, 26],
+    target: [-3, 6, -4],
     fov: 46,
     minDistance: 8,
     maxDistance: 180,
