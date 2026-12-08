@@ -6,7 +6,6 @@ import { buildCrownGeometry, createCrownMaterial } from '../vegetation/crown'
 import {
   TERRAIN_SIZE,
   mulberry32,
-  riverCenter,
   riverQuery,
   mountainWeight,
   sampleHeight,
@@ -76,19 +75,19 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     let written = 0
     const half = TERRAIN_SIZE / 2
 
-    // 按俯视图的四个树簇：草甸侧（+z）三个在左部、一个在右下角
-    const anchors: ReadonlyArray<{ x: number; dz: number }> = [
-      { x: -20, dz: 6.0 },
-      { x: -13, dz: 12.0 },
-      { x: -22, dz: 15.0 },
-      { x: 19, dz: 17.0 },
-      { x: -4, dz: 20.0 },
+    // 树集中在「河流两端的角落」（河道实测：从 (−9.5,−27.4) 进、从 (27.5,23.7) 出）
+    // 端 A 的草甸角 = (−27,−27)；端 B 的草甸角 = 右下 (16,24) 一带。
+    // 每个角落两簇，中间草甸保持开阔。
+    const anchors: ReadonlyArray<{ x: number; z: number }> = [
+      { x: -25, z: -25 },
+      { x: -25, z: -20 },
+      { x: 16, z: 24 },
+      { x: 13, z: 21 },
     ]
     for (let i = 0; i < count; i += 1) {
       const anchor = anchors[i % anchors.length]
-      const zc = riverCenter(anchor.x).z
-      let x = anchor.x + (rand() * 2 - 1) * 1.5
-      let z = zc + anchor.dz + (rand() * 2 - 1) * 1.5
+      let x = anchor.x + (rand() * 2 - 1) * 2.2
+      let z = anchor.z + (rand() * 2 - 1) * 2.2
       if (Math.abs(x) > half - 3) x = Math.sign(x) * (half - 4)
       if (Math.abs(z) > half - 3) z = Math.sign(z) * (half - 4)
       const y = sampleHeight(x, z)

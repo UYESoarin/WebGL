@@ -11,7 +11,7 @@ import {
 
 const path = riverPath()
 const rows: string[] = []
-for (const i of [10, 60, 130, 200, 250]) {
+for (const i of [20, 90, 150, 210, 270]) {
   const n = path[i]
   // 沿法线找水面边界（n 指向崖侧）
   let lo = Infinity

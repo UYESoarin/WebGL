@@ -131,39 +131,81 @@ function ridged(x: number, y: number, octaves = 4): number {
  * 这里取「两个弯 + 幅度 3.4」——窄河（9）配这个幅度，弯就看出来了。
  */
 /**
- * 河道走向（第七次，按用户给的俯视图重排）。
+ * 河道走向（第八次，按用户第二张俯视图）。
  *
- * 俯视图约定（用户画的那张）：x 向右、z 向下（屏幕向下 = +z）。
- *   · 草甸 = 绿色，占左侧与下部；
- *   · 山崖 = 米白，占右上角；
- *   · 河   = 蓝色，从左上角斜向右中，S 形穿过。
- * 于是河心线写成 z = zc(x)（沿 +x 流、整体往 −z 折），
- * 崖在 z < zc（俯视图的上侧），草甸在 z > zc（下侧）。
- * 相机放在俯视图的左下角 ≈ (−x, +z)，看向右上。
+ * 俯视图约定：x 向右、z 向上（屏幕上方 = −z）。
+ *   · 草甸 = 左下大半区（−x / +z）；
+ *   · 山崖 = 右上角（+x / −z）；相机画在左下角外侧。
+ *   · 河  = 从**上边缘**进入、从**右边缘**出去，S 形斜穿，把右上角切出来。
+ * 于是取沿河/横向坐标：
+ *   along  = (x + z)/√2   （沿 NE–SW 走）
+ *   lateral = (x − z)/√2  （指向 NE 角）
+ * 河心线 lateral = c(along)，c 从 ≈25.5 递减到 ≈14.1（沿程 slope ≈ −0.31），
+ * 叠两个正弦做 S 弯；lateral > c 即右上角 = 崖。
  */
-const HALF = TERRAIN_SIZE * 0.5
+const DIAG = Math.SQRT1_2
 
-/** 河心线 z(x)：线性从左上折到右中 + 一个正弦做 S 形 */
-function centerZ(x: number): number {
-  const u = (x + HALF) / TERRAIN_SIZE
-  return -13 + 14 * u + 2.8 * Math.sin(u * Math.PI * 2.2 - 0.25)
+/** 作者坐标 → 河道坐标：along 沿流向（+x+z），lateral 垂直流向（+x−z，指向崖侧）。 */
+function alongOf(x: number, z: number): number {
+  return (x + z) * DIAG
 }
 
-function centerSlope(x: number): number {
-  const u = (x + HALF) / TERRAIN_SIZE
-  const k = (Math.PI * 2.2) / TERRAIN_SIZE
-  return 14 / TERRAIN_SIZE + 2.8 * Math.cos(u * Math.PI * 2.2 - 0.25) * k
+function lateralOf(x: number, z: number): number {
+  return (x - z) * DIAG
+}
+// 河道必须铺满到切片边缘（否则角上留空地）：数值扫一遍，取中心线出界的 along
+/**
+ * 河心线：**两段曲率相反的圆弧**，整体斜着一个“M”（用户 2026-12-09 的蓝色曲线）。
+ * 在 (along, lateral) 平面里 c(a) = 两段二次函数，交接处有轻微折角：
+ *   入口  (x,z)=(−8,−27)  → a=−24.75, c=13.43
+ *   折点  (x,z)=( 8, −2)  → a=  4.24, c= 7.07   （先向 NE 鼓、后向 SW 鼓）
+ *   出口  (x,z)=(27, 18)  → a= 31.82, c= 6.36
+ *   段 A: c'' = +0.0228（上游，弯向 NE，半径 ≈ 44）
+ *   段 B: c'' = −0.0098（下游，弯向 SW，半径 ≈ 102）
+ */
+const ALONG_FROM = -30
+const ALONG_TO = 36
+
+const ARC_A0 = -24.75 // 入口 (x,z) = (−8, −27)
+const ARC_C0 = 13.43
+const ARC_AJ = 2.83 // 折点（更靠近右上角）= (13, −9)
+const ARC_CJ = 15.56
+const ARC_A1 = 31.82 // 出口 (x,z) = (27, 18)
+const ARC_S0 = -0.35
+const ARC_K1 = 0.031
+const ARC_K2 = -0.0568
+
+/** 整条河沿法线向场地中心平移的量（正值 = 往 −x/+z 草甸侧挪，looks 更居中） */
+const RIVER_SHIFT = -6.5
+
+function centerLateral(along: number): number {
+  return centerLateralRaw(along) + RIVER_SHIFT
+}
+
+function centerLateralRaw(along: number): number {
+  if (along <= ARC_AJ) {
+    const t = Math.min(along, ARC_AJ) - ARC_A0
+    return ARC_C0 + ARC_S0 * t + 0.5 * ARC_K1 * t * t
+  }
+  const sJ = ARC_S0 + ARC_K1 * (ARC_AJ - ARC_A0)
+  const u = Math.min(along, ARC_A1) - ARC_AJ
+  return ARC_CJ + sJ * u + 0.5 * ARC_K2 * u * u
+}
+
+function centerLateralSlope(along: number): number {
+  if (along <= ARC_AJ) return ARC_S0 + ARC_K1 * (Math.min(along, ARC_AJ) - ARC_A0)
+  const sJ = ARC_S0 + ARC_K1 * (ARC_AJ - ARC_A0)
+  return sJ + ARC_K2 * (Math.min(along, ARC_A1) - ARC_AJ)
 }
 
 /** 河宽沿程微变：弯道外侧略宽（凹岸侵蚀），幅度 ±6% */
-function widthAt(x: number): number {
-  const u = (x + HALF) / TERRAIN_SIZE
-  return RIVER_WIDTH * (1 + 0.06 * Math.sin(u * Math.PI * 3 + 0.9))
+function widthAt(along: number): number {
+  return RIVER_WIDTH * (1 + 0.06 * Math.sin(along * 0.30 + 0.9))
 }
 
 /** 水位：沿程极缓慢下降 */
-function waterYAt(x: number): number {
-  return WATER_LEVEL - (x + HALF) * WATER_SLOPE
+function waterYAt(along: number): number {
+  return WATER_LEVEL - (along - ALONG_FROM) * WATER_SLOPE * 4
 }
 
 export interface RiverNode {
@@ -172,27 +214,38 @@ export interface RiverNode {
   t: number
   tx: number
   tz: number
-  /** 单位法线（指向崖侧，即 −z） */
+  /** 单位法线（指向崖侧，即 NE 角） */
   nx: number
   nz: number
   width: number
   waterY: number
 }
 
-const PATH_STEPS = 260
+const PATH_STEPS = 300
 
 function buildRiverPath(): RiverNode[] {
   const nodes: RiverNode[] = []
   let travelled = 0
-  let prevX = -HALF
-  let prevZ = centerZ(-HALF)
+  let prevX = 0
+  let prevZ = 0
   for (let i = 0; i <= PATH_STEPS; i += 1) {
-    const x = -HALF + (i / PATH_STEPS) * TERRAIN_SIZE
-    const z = centerZ(x)
-    const sl = centerSlope(x)
-    const len = Math.hypot(1, sl) || 1
-    const tx = 1 / len
-    const tz = sl / len
+    const a = ALONG_FROM + (i / PATH_STEPS) * (ALONG_TO - ALONG_FROM)
+    const sc = centerLateral(a)
+    // x + z = a·√2，x − z = sc·√2 → x = (a + sc)/√2，z = (a − sc)/√2
+    const x = (a + sc) * DIAG
+    const z = (a - sc) * DIAG
+    const sl = centerLateralSlope(a)
+    const tx0 = 1 + sl
+    const tz0 = 1 - sl
+    const len = Math.hypot(tx0, tz0) || 1
+    const tx = tx0 / len
+    const tz = tz0 / len
+    // 河只画在切片内：出界即停（否则水带会悬在展台外）
+    const limit = TERRAIN_SIZE * 0.5 + 0.6
+    if (Math.abs(x) > limit || Math.abs(z) > limit) {
+      if (nodes.length === 0) continue
+      break
+    }
     if (i > 0) travelled += Math.hypot(x - prevX, z - prevZ)
     prevX = x
     prevZ = z
@@ -202,11 +255,11 @@ function buildRiverPath(): RiverNode[] {
       t: travelled,
       tx,
       tz,
-      // 法线指向崖侧（−z）：切向 (tx,tz) 顺时针转 90° = (tz, −tx)
+      // 法线指向崖侧（NE）：切向 (tx,tz) 顺时针 90° = (tz, −tx)
       nx: tz,
       nz: -tx,
-      width: widthAt(x),
-      waterY: waterYAt(x),
+      width: widthAt(a),
+      waterY: waterYAt(a),
     })
   }
   return nodes
@@ -221,7 +274,7 @@ export function riverPath(): readonly RiverNode[] {
 
 export interface RiverQuery {
   t: number
-  /** 到河心线的带符号距离（>0 = 崖侧 −z，<0 = 草坪侧 +z） */
+  /** 到河心线的带符号距离（>0 = 崖侧 NE，<0 = 草甸 SW） */
   d: number
   width: number
   waterY: number
@@ -229,29 +282,30 @@ export interface RiverQuery {
 }
 
 export function riverQuery(x: number, z: number): RiverQuery {
-  const zc = centerZ(x)
-  const sl = centerSlope(x)
-  const d = (zc - z) / Math.sqrt(1 + sl * sl)
-  const width = widthAt(x)
+  const a = alongOf(x, z)
+  const sl = centerLateralSlope(a)
+  const d = (lateralOf(x, z) - centerLateral(a)) / Math.sqrt(1 + sl * sl)
+  const width = widthAt(a)
   return {
-    t: (x + HALF) / TERRAIN_SIZE,
+    t: (a - ALONG_FROM) / (ALONG_TO - ALONG_FROM),
     d,
     width,
-    waterY: waterYAt(x),
+    waterY: waterYAt(a),
     shore: Math.abs(d) - width * 0.5,
   }
 }
 
 // --- 兼容旧 API -------------------------------------------------------------
 
-/** 给定 x，返回河心线的世界坐标（供锚点定位用） */
-export function riverCenter(x: number): { x: number; z: number } {
-  return { x, z: centerZ(x) }
+/** 给定 along，返回河心线的世界坐标（供锚点定位用） */
+export function riverCenter(along: number): { x: number; z: number } {
+  const sc = centerLateral(along)
+  return { x: (along + sc) * DIAG, z: (along - sc) * DIAG }
 }
 
-/** 给定 x，返回河面宽度 */
-export function riverWidth(x: number): number {
-  return widthAt(x)
+/** 给定 along，返回河面宽度 */
+export function riverWidth(along: number): number {
+  return widthAt(along)
 }
 
 /** 到水缘的距离（<=0 在水里） */
