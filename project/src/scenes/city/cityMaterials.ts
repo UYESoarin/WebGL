@@ -444,9 +444,20 @@ export function createHoloScreenTexture(seed = 1): THREE.CanvasTexture {
   canvas.height = size
   const ctx = canvas.getContext('2d')
   if (!ctx) return new THREE.CanvasTexture(canvas)
-  ctx.fillStyle = '#03080f'
+  // 霓虹底：深紫黑 + 品红/青的辉光，替代原来偏工业风的青绿
+  ctx.fillStyle = '#0a0418'
   ctx.fillRect(0, 0, size, size)
-  const hue = seed % 2 === 0 ? '#59d4ff' : '#7cf0c0'
+  const NEON = ['#00e5ff', '#ff2df5', '#8b5cf6']
+  const hue = NEON[seed % NEON.length]
+  const glow = ctx.createRadialGradient(size * 0.5, size * 0.45, 8, size * 0.5, size * 0.45, size * 0.62)
+  glow.addColorStop(0, hue)
+  glow.addColorStop(0.45, hue + '55')
+  glow.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.globalAlpha = 0.35
+  ctx.fillStyle = glow
+  ctx.fillRect(0, 0, size, size)
+  ctx.globalAlpha = 1
+  ctx.strokeStyle = hue
   ctx.strokeStyle = hue
   ctx.globalAlpha = 0.9
   ctx.lineWidth = 2
@@ -469,11 +480,12 @@ export function createHoloScreenTexture(seed = 1): THREE.CanvasTexture {
   ctx.closePath()
   ctx.fillStyle = hue
   ctx.fill()
-  // 信息条
+  // 信息条（霓虹粉 + 青交替）
   ctx.globalAlpha = 0.75
   for (let i = 0; i < 6; i += 1) {
     const y = size * 0.72 + i * 12
     const w = 40 + ((seed * 37 + i * 53) % 90)
+    ctx.fillStyle = i % 2 === 0 ? '#ff2df5' : '#00e5ff'
     ctx.fillRect(24, y, w, 5)
   }
   // 扫描线
