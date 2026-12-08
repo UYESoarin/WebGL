@@ -130,7 +130,7 @@ export default function CityGreybox({
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
-        opacity: 0.34,
+        opacity: 0.55,
       }),
     }),
     [glowTexture],
@@ -336,8 +336,8 @@ export default function CityGreybox({
         position={[X0 + TOWER_SIZE + 0.05, 46, Z0 + TOWER_SIZE * 0.55]}
         rotation={[0, Math.PI / 2, 0]}
       >
-        <planeGeometry args={[16, 16]} />
-        <sprite material={halos.cool} position={[0, 0, 0.3]} scale={[22, 22, 1]} />
+        <planeGeometry args={[17.5, 17.5]} />
+        <sprite material={halos.cool} position={[0, 0, 0.3]} scale={[26, 26, 1]} />
         <meshBasicMaterial
           map={screens.holo[0]}
           color="#9fc6d8"
@@ -345,7 +345,7 @@ export default function CityGreybox({
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
-          opacity={Math.min(0.62, 0.3 + neon * 0.2)}
+          opacity={Math.min(0.92, 0.45 + neon * 0.3)}
         />
       </mesh>
       <mesh
@@ -360,7 +360,7 @@ export default function CityGreybox({
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
-          opacity={Math.min(0.62, 0.26 + neon * 0.18)}
+          opacity={Math.min(0.88, 0.4 + neon * 0.28)}
         />
       </mesh>
       </group>
@@ -380,7 +380,7 @@ export default function CityGreybox({
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             toneMapped={false}
-            opacity={Math.min(0.55, 0.24 + neon * 0.14)}
+            opacity={Math.min(0.88, 0.45 + neon * 0.3)}
           />
         </mesh>
       ))}
@@ -401,7 +401,7 @@ export default function CityGreybox({
           <meshBasicMaterial
             color={bar.color}
             transparent
-            opacity={Math.min(0.55, 0.22 + neon * 0.14)}
+            opacity={Math.min(0.88, 0.45 + neon * 0.3)}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             toneMapped={false}

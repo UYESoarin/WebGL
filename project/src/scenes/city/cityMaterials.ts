@@ -459,8 +459,8 @@ export function createHoloScreenTexture(seed = 1): THREE.CanvasTexture {
   ctx.globalAlpha = 1
   ctx.strokeStyle = hue
   ctx.strokeStyle = hue
-  ctx.globalAlpha = 0.9
-  ctx.lineWidth = 2
+  ctx.globalAlpha = 1
+  ctx.lineWidth = 3
   // 外框
   ctx.strokeRect(10, 10, size - 20, size - 20)
   // 雷达环
@@ -488,6 +488,14 @@ export function createHoloScreenTexture(seed = 1): THREE.CanvasTexture {
     ctx.fillStyle = i % 2 === 0 ? '#ff2df5' : '#00e5ff'
     ctx.fillRect(24, y, w, 5)
   }
+  // 白芯：屏幕中心有过曝高光，远看更像一块「亮着的屏」
+  const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, 90)
+  core.addColorStop(0, 'rgba(255,255,255,0.95)')
+  core.addColorStop(0.35, 'rgba(255,255,255,0.35)')
+  core.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.globalAlpha = 1
+  ctx.fillStyle = core
+  ctx.fillRect(0, 0, size, size)
   // 扫描线
   ctx.globalAlpha = 0.16
   ctx.fillStyle = '#ffffff'
