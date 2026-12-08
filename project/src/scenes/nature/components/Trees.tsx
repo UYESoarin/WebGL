@@ -5,8 +5,8 @@ import ContactShadows, { type ContactSpot } from '../../../engine/diorama/Contac
 import { buildCrownGeometry, createCrownMaterial } from '../vegetation/crown'
 import {
   TERRAIN_SIZE,
-  WATER_LEVEL,
   mulberry32,
+  riverCenter,
   riverQuery,
   mountainWeight,
   sampleHeight,
@@ -76,107 +76,38 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     let written = 0
     const half = TERRAIN_SIZE / 2
 
-    // 成组生长：先选一个「林斑」中心，再在其周围放 2–5 棵。
-    // 三类生境（崖顶不种树，只展示崖边）：
-    //   1. bank   河岸阔叶林：草坪侧河漫滩（离水 1.2–9）
-    //   2. rim    草场边缘：靠展台边的一圈，形成林缘收口
-    //   3. talus  崖脚倒石锥：偶尔一两棵小树
-    type Zone = 'talus' | 'rim' | 'bank'
-    // 崖顶不长树（用户：展示的只是崖边）。树只出现在草坪：河岸阔叶为主，
-    // 边缘一圈收口，崖脚倒石锥上偶尔一两棵。
-    const ZONE_ORDER: readonly Zone[] = [
-      'bank', 'bank', 'bank', 'bank', 'rim', 'rim', 'rim', 'talus',
+    // 按俯视图的四个树簇：草甸侧（+z）三个在左部、一个在右下角
+    const anchors: ReadonlyArray<{ x: number; dz: number }> = [
+      { x: -20, dz: 6.0 },
+      { x: -13, dz: 12.0 },
+      { x: -22, dz: 15.0 },
+      { x: 19, dz: 17.0 },
+      { x: -4, dz: 20.0 },
     ]
+    for (let i = 0; i < count; i += 1) {
+      const anchor = anchors[i % anchors.length]
+      const zc = riverCenter(anchor.x).z
+      let x = anchor.x + (rand() * 2 - 1) * 1.5
+      let z = zc + anchor.dz + (rand() * 2 - 1) * 1.5
+      if (Math.abs(x) > half - 3) x = Math.sign(x) * (half - 4)
+      if (Math.abs(z) > half - 3) z = Math.sign(z) * (half - 4)
+      const y = sampleHeight(x, z)
+      const slope = sampleSlope(x, z)
+      if (slope > 0.5) continue
+      if (riverQuery(x, z).shore < 2) continue
 
-    const pickCenter = (zone: Zone): { cx: number; cz: number } | null => {
-      for (let attempt = 0; attempt < 60; attempt += 1) {
-        const cx = (rand() * 2 - 1) * (half - 4)
-        const cz = (rand() * 2 - 1) * (half - 4)
-        const qc = riverQuery(cx, cz)
-        if (qc.shore < 1.6) continue
-        const slope = sampleSlope(cx, cz)
-        const y = sampleHeight(cx, cz)
-        // 草坪侧地面在 -2 … +2 之间（旧版这里写 y<0.2 会把整片草甸排除）
-        if (y < WATER_LEVEL + 0.4) continue
-        const mw = mountainWeight(cx, cz, qc.d)
-        const edge = Math.max(Math.abs(cx), Math.abs(cz))
-        const rimDist = half - edge
+      const baseScale = 2.2 + rand() * 1.0
+      dummy.position.set(x, y - 0.1, z)
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0)
+      dummy.scale.setScalar(baseScale)
+      dummy.updateMatrix()
+      trunkMesh.setMatrixAt(written, dummy.matrix)
 
-        if (zone === 'talus') {
-          // 崖脚倒石锥：碎石坡上偶尔能站住的小树（光照差、土层薄）
-          if (mw < 0.35 || mw > 0.9) continue
-          if (slope > 0.85) continue
-          if (qc.shore > 4.5) continue
-          if (y > 5) continue
-          return { cx, cz }
-        }
-        if (zone === 'rim') {
-          // 草场边缘：平原侧靠近切片边界的一圈（避免贴到切面，留 2 单位）
-          // 平原边缘：从切片边界内 1.2 到 9 单位的一整圈都算（原来只 1.8–6，
-          // 于是最外沿留出一条光秃秃的带状区域）
-          if (rimDist > 9 || rimDist < 1.2) continue
-          if (mw > 0.1) continue
-          if (slope > 0.3) continue
-          return { cx, cz }
-        }
-
-        // 河岸阔叶林：只长在草坪侧的河漫滩上
-        if (mw > 0.12) continue
-        if (qc.shore > 9) continue
-        if (slope > 0.4) continue
-        if (y > 2) continue
-        return { cx, cz }
-      }
-      return null
-    }
-
-    const clusterCount = Math.max(1, Math.ceil(count / 3.4))
-    for (let c = 0; c < clusterCount * 3 && written < count; c += 1) {
-      const zone = ZONE_ORDER[c % ZONE_ORDER.length]
-      const center = pickCenter(zone)
-      if (!center) continue
-      const { cx, cz } = center
-      const groupSize = 1
-      for (let gi = 0; gi < groupSize && written < count; gi += 1) {
-        const ang = rand() * Math.PI * 2
-        const rr = zone === 'talus' ? 0.8 + Math.sqrt(rand()) * 1.2 : 1.6 + Math.sqrt(rand()) * 2.4
-        const x = cx + Math.cos(ang) * rr
-        const z = cz + Math.sin(ang) * rr
-        if (Math.abs(x) > half - 2.5 || Math.abs(z) > half - 2.5) continue
-        // 草场中心留空：平原侧靠近场景中心的位置不放树，保住「敞亮的草甸」
-        const mwHere = mountainWeight(x, z, riverQuery(x, z).d)
-        if (mwHere < 0.12 && Math.hypot(x, z) < half * 0.52) continue
-        const slope = sampleSlope(x, z)
-        if (slope > (zone === 'talus' ? 0.9 : 0.42)) continue
-        if (riverQuery(x, z).shore < 1.2) continue
-        const y = sampleHeight(x, z)
-        if (y < -1.6 || y > 6) continue
-
-        // 用户要求：平原上的树挪到场景边缘——平原内部（离切线 > 9）一律不长树，
-        // 只有「边缘一圈 + 山脚 + 河岸 + 山坡」有树。这样平原中央保持开阔的草场，
-        // 林的边界由切片边缘收口。
-        const rimDist = half - Math.max(Math.abs(x), Math.abs(z))
-        if (zone !== 'talus' && rimDist > 11) continue
-
-        // 山坡上的树更小（高海拔/风大）；平原与边缘的整体放大一档
-        // （用户反馈：平原树木偏小）
-        // 用户要求：树木放大两倍（以树冠为尺度基准，树高约 5-6 世界单位）
-        let baseScale = 2.1 + rand() * 1.1
-        if (zone === 'talus') baseScale = 1.0 + rand() * 0.5
-        else if (zone === 'rim') baseScale = 2.2 + rand() * 1.2
-        const s = baseScale
-        dummy.position.set(x, y - 0.1, z)
-        dummy.rotation.set(0, rand() * Math.PI * 2, 0)
-        dummy.scale.setScalar(s)
-        dummy.updateMatrix()
-        trunkMesh.setMatrixAt(written, dummy.matrix)
-
-        dummy.position.y = y + 2.5 * s
-        dummy.updateMatrix()
-        canopyMesh.setMatrixAt(written, dummy.matrix)
-        spots.push({ x, z, y: y + 0.04, radius: 1.05 * s, strength: 0.3 })
-        written += 1
-      }
+      dummy.position.y = y + 2.5 * baseScale
+      dummy.updateMatrix()
+      canopyMesh.setMatrixAt(written, dummy.matrix)
+      spots.push({ x, z, y: y + 0.04, radius: 1.05 * baseScale, strength: 0.3 })
+      written += 1
     }
 
     trunkMesh.count = written

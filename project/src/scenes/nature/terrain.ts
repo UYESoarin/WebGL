@@ -121,59 +121,60 @@ function ridged(x: number, y: number, octaves = 4): number {
 // 河心线（解析式：轻微 S 形曲流）
 // ---------------------------------------------------------------------------
 
+/**
+ * 河道布局（按用户红线第三次重画）：**横穿画面中部的 S 形河**。
+ * 上一版用「圆弧 + 圆心在远侧」得到的是贴着崖脚绕行的一条弧，
+ * 在默认机位下会被崖体遮住、看不出走向；这里回到「z = zc(x)」的解析形式，
+ * 河在第 x 方向横穿、在两个波长内摆两次，草甸在近侧（+z）、崖在远侧（−z）。
+ *
+ * 现实依据：蛇形河在冲积平原上弯曲，弯道波长约为河宽 8–12 倍、幅度约 1/4 宽；
+ * 这里取「两个弯 + 幅度 3.4」——窄河（9）配这个幅度，弯就看出来了。
+ */
+/**
+ * 河道走向（第七次，按用户给的俯视图重排）。
+ *
+ * 俯视图约定（用户画的那张）：x 向右、z 向下（屏幕向下 = +z）。
+ *   · 草甸 = 绿色，占左侧与下部；
+ *   · 山崖 = 米白，占右上角；
+ *   · 河   = 蓝色，从左上角斜向右中，S 形穿过。
+ * 于是河心线写成 z = zc(x)（沿 +x 流、整体往 −z 折），
+ * 崖在 z < zc（俯视图的上侧），草甸在 z > zc（下侧）。
+ * 相机放在俯视图的左下角 ≈ (−x, +z)，看向右上。
+ */
 const HALF = TERRAIN_SIZE * 0.5
 
-/**
- * 圆弧圆心放在展台远侧（-z 之外），于是弧线「中间向近侧凸」，
- * 从 -x 侧一路横穿到 +x 侧、两端伸向远侧角落——即用户红线所示的轨迹。
- */
-const CORNER = { x: -3.5, z: -HALF - 7.0 }
-/** 圆弧基准半径：圆心到弧线约 30.5，弧线中段落在 z ≈ -3 */
-const RIVER_R = 30.5
-/** 极角扫描：15°–165°，两端都流出边界 */
-const THETA_FROM = 0.26
-const THETA_TO = Math.PI - 0.26
+/** 河心线 z(x)：线性从左上折到右中 + 一个正弦做 S 形 */
+function centerZ(x: number): number {
+  const u = (x + HALF) / TERRAIN_SIZE
+  return -13 + 14 * u + 2.8 * Math.sin(u * Math.PI * 2.2 - 0.25)
+}
 
-/** 半径扰动：3 个波 = 河道在整体弧向上「有一定曲折」 */
-function radiusAt(theta: number): number {
-  return RIVER_R + 2.3 * Math.sin(theta * 3.0 + 0.7) + 0.9 * Math.sin(theta * 5.0 - 1.1)
+function centerSlope(x: number): number {
+  const u = (x + HALF) / TERRAIN_SIZE
+  const k = (Math.PI * 2.2) / TERRAIN_SIZE
+  return 14 / TERRAIN_SIZE + 2.8 * Math.cos(u * Math.PI * 2.2 - 0.25) * k
 }
 
 /** 河宽沿程微变：弯道外侧略宽（凹岸侵蚀），幅度 ±6% */
-function widthAt(theta: number): number {
-  return RIVER_WIDTH * (1 + 0.06 * Math.sin(theta * 4.0 + 0.9))
+function widthAt(x: number): number {
+  const u = (x + HALF) / TERRAIN_SIZE
+  return RIVER_WIDTH * (1 + 0.06 * Math.sin(u * Math.PI * 3 + 0.9))
 }
 
 /** 水位：沿程极缓慢下降 */
-function waterYAt(theta: number): number {
-  return WATER_LEVEL - (theta - THETA_FROM) * 3.2 * WATER_SLOPE
-}
-
-/** 极坐标 → 世界坐标（同时给出切线/法线，Water 的条带要用） */
-function polarPoint(theta: number): { x: number; z: number; tx: number; tz: number; nx: number; nz: number } {
-  const r = radiusAt(theta)
-  const dr = 6.9 * Math.cos(theta * 3.0 + 0.7) + 3.6 * Math.cos(theta * 5.0 - 1.1) // dR/dθ
-  const x = CORNER.x + r * Math.cos(theta)
-  const z = CORNER.z + r * Math.sin(theta)
-  const dx = dr * Math.cos(theta) - r * Math.sin(theta)
-  const dz = dr * Math.sin(theta) + r * Math.cos(theta)
-  const len = Math.hypot(dx, dz) || 1
-  const tx = dx / len
-  const tz = dz / len
-  return { x, z, tx, tz, nx: -tz, nz: tx }
+function waterYAt(x: number): number {
+  return WATER_LEVEL - (x + HALF) * WATER_SLOPE
 }
 
 export interface RiverNode {
   x: number
   z: number
-  /** 沿程弧长（Water 用 t / RIVER_LENGTH 做 UV） */
   t: number
   tx: number
   tz: number
-  /** 单位法线（指向崖侧） */
+  /** 单位法线（指向崖侧，即 −z） */
   nx: number
   nz: number
-  /** 河面宽度（全宽） */
   width: number
   waterY: number
 }
@@ -183,22 +184,29 @@ const PATH_STEPS = 260
 function buildRiverPath(): RiverNode[] {
   const nodes: RiverNode[] = []
   let travelled = 0
-  let prev = polarPoint(THETA_FROM)
+  let prevX = -HALF
+  let prevZ = centerZ(-HALF)
   for (let i = 0; i <= PATH_STEPS; i += 1) {
-    const theta = THETA_FROM + (i / PATH_STEPS) * (THETA_TO - THETA_FROM)
-    const p = polarPoint(theta)
-    if (i > 0) travelled += Math.hypot(p.x - prev.x, p.z - prev.z)
-    prev = p
+    const x = -HALF + (i / PATH_STEPS) * TERRAIN_SIZE
+    const z = centerZ(x)
+    const sl = centerSlope(x)
+    const len = Math.hypot(1, sl) || 1
+    const tx = 1 / len
+    const tz = sl / len
+    if (i > 0) travelled += Math.hypot(x - prevX, z - prevZ)
+    prevX = x
+    prevZ = z
     nodes.push({
-      x: p.x,
-      z: p.z,
+      x,
+      z,
       t: travelled,
-      tx: p.tx,
-      tz: p.tz,
-      nx: p.nx,
-      nz: p.nz,
-      width: widthAt(theta),
-      waterY: waterYAt(theta),
+      tx,
+      tz,
+      // 法线指向崖侧（−z）：切向 (tx,tz) 顺时针转 90° = (tz, −tx)
+      nx: tz,
+      nz: -tx,
+      width: widthAt(x),
+      waterY: waterYAt(x),
     })
   }
   return nodes
@@ -213,59 +221,37 @@ export function riverPath(): readonly RiverNode[] {
 
 export interface RiverQuery {
   t: number
-  /** 到河心线的带符号距离（>0 = 崖侧，<0 = 草坪侧） */
+  /** 到河心线的带符号距离（>0 = 崖侧 −z，<0 = 草坪侧 +z） */
   d: number
   width: number
   waterY: number
-  /** 到水缘的距离（<=0 表示在水面内） */
   shore: number
 }
 
-/** 解析查询：极坐标下 d 就是「到圆弧的距离」，比 SDF 网格更准 */
 export function riverQuery(x: number, z: number): RiverQuery {
-  const dx = x - CORNER.x
-  const dz = z - CORNER.z
-  const theta = Math.atan2(dz, dx)
-  const r = Math.hypot(dx, dz)
-  const d = radiusAt(theta) - r
-  const width = widthAt(theta)
+  const zc = centerZ(x)
+  const sl = centerSlope(x)
+  const d = (zc - z) / Math.sqrt(1 + sl * sl)
+  const width = widthAt(x)
   return {
-    t: (theta - THETA_FROM) / (THETA_TO - THETA_FROM),
+    t: (x + HALF) / TERRAIN_SIZE,
     d,
     width,
-    waterY: waterYAt(theta),
+    waterY: waterYAt(x),
     shore: Math.abs(d) - width * 0.5,
   }
 }
 
 // --- 兼容旧 API -------------------------------------------------------------
 
-/** 给定 x，返回该处河心线的 z（取弧线上离 x 最近的点） */
-export function riverCenter(x: number): number {
-  let best = RIVER_PATH[0]
-  let bestDx = Infinity
-  for (const n of RIVER_PATH) {
-    const dx = Math.abs(n.x - x)
-    if (dx < bestDx) {
-      bestDx = dx
-      best = n
-    }
-  }
-  return best?.z ?? 0
+/** 给定 x，返回河心线的世界坐标（供锚点定位用） */
+export function riverCenter(x: number): { x: number; z: number } {
+  return { x, z: centerZ(x) }
 }
 
-/** 给定 x，返回该处河面宽度 */
+/** 给定 x，返回河面宽度 */
 export function riverWidth(x: number): number {
-  let best = RIVER_PATH[0]
-  let bestDx = Infinity
-  for (const n of RIVER_PATH) {
-    const dx = Math.abs(n.x - x)
-    if (dx < bestDx) {
-      bestDx = dx
-      best = n
-    }
-  }
-  return best?.width ?? RIVER_WIDTH
+  return widthAt(x)
 }
 
 /** 到水缘的距离（<=0 在水里） */
@@ -273,17 +259,17 @@ export function riverDistance(x: number, z: number): number {
   return riverQuery(x, z).shore
 }
 
-/** 崖侧权重：崖脚倒石锥以上为 1，草坪侧为 0（Trees/Shrubs 用它选树种） */
+/** 崖侧权重：崖面与台地为 1，草坪侧为 0（植被分带用） */
 export function mountainWeight(x: number, z: number, d = riverQuery(x, z).d): number {
-  const q = riverQuery(x, z)
-  return smoothstep(1.6, 5.0, d - q.width * 0.5)
+  const hw = riverQuery(x, z).width * 0.5
+  return smoothstep(1.2, 4.2, d - hw)
 }
 
 export function isMountainSide(x: number, z: number): boolean {
   return mountainWeight(x, z) > 0.5
 }
 
-// 旧版农田接口保留为「无农田」：MeadowFlora 依赖它做避让判断
+// 旧版农田接口：本版地形没有农田，保持「无农田」语义
 export const FARM_CELL = 7.5
 export function farmMaskAt(_x: number, _z: number): number {
   return 0
