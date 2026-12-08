@@ -7,7 +7,7 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const natureConfig: SceneConfig = {
   camera: {
-    position: [-48.0, 30.0, 48.0],
+    position: [-44.0, 27.5, 44.0],
     target: [0.0, 7.0, 0.0],
     minDistance: 6,
     maxDistance: 160,
@@ -89,7 +89,7 @@ export const natureConfig: SceneConfig = {
       key: 'cloudAmount',
       label: '云量',
       type: 'slider',
-      default: 0.28,
+      default: 0.55,
       min: 0,
       max: 1,
       step: 0.05,
@@ -100,9 +100,9 @@ export const natureConfig: SceneConfig = {
       key: 'cloudHeight',
       label: '云层高度',
       type: 'slider',
-      default: 16,
+      default: 23,
       min: 1,
-      max: 26,
+      max: 64,
       step: 0.5,
       description: '云团离地高度：崖顶约 13，16 左右是「悬在崖上」的高度',
       group: '大气',
