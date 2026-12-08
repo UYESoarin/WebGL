@@ -38,7 +38,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
   const { trunks, canopies, spots } = useMemo(() => {
     // 用户要求：树更大、数量再多些，但**分布要稀疏**——所以数量提到 7–9 棵，
     // 同时把落点摊到 9 个互相离得很开的锚点上（每处 1 棵，不再成簇）。
-    const count = Math.min(9, Math.max(7, Math.round(8 * Math.max(density, 0.75))))
+    const count = Math.min(6, Math.max(5, Math.round(5.5 * Math.max(density, 0.75))))
     const rand = mulberry32(20240521)
 
     // 树干：冠加大后原来的 0.13/0.26 半径显得「蘑菇柄」，加粗加高一档
@@ -58,7 +58,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     })
     // 高饱和四段色阶 + 逆光透射 + 风，全部在材质里完成（不再走 StandardMaterial）
     const canopyMaterial = createCrownMaterial()
-    canopyMaterial.uniforms.uWind.value.set(0.7, 0.25, 1)
+    canopyMaterial.uniforms.uWind.value.set(-0.62, 0.16, 1.1)
 
     const trunkMesh = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, Math.max(count, 1))
     const canopyMesh = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, Math.max(count, 1))
@@ -93,8 +93,8 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
     ]
     for (let i = 0; i < count; i += 1) {
       const anchor = anchors[i % anchors.length]
-      let x = anchor.x + (rand() * 2 - 1) * 2.0
-      let z = anchor.z + (rand() * 2 - 1) * 2.0
+      let x = anchor.x + (rand() * 2 - 1) * 3.0
+      let z = anchor.z + (rand() * 2 - 1) * 3.0
       if (Math.abs(x) > half - 3) x = Math.sign(x) * (half - 4)
       if (Math.abs(z) > half - 3) z = Math.sign(z) * (half - 4)
       const y = sampleHeight(x, z)
@@ -102,7 +102,7 @@ export default function Trees({ active, density, windStrength, windSpeed }: Tree
       if (slope > 0.5) continue
       if (riverQuery(x, z).shore < 2) continue
 
-      const baseScale = 3.0 + rand() * 1.3
+      const baseScale = 3.8 + rand() * 1.4
       dummy.position.set(x, y - 0.1, z)
       dummy.rotation.set(0, rand() * Math.PI * 2, 0)
       dummy.scale.setScalar(baseScale)

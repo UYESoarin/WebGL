@@ -126,9 +126,11 @@ void main() {
   float windW = smoothstep(0.0, 0.95, position.y);
   // 风向统一：所有草朝同一方向（+x/+z 斜向）摆，相位只差在「谁先动」
   // —— 上一版 x、z 振幅不同且相位随机，读起来像原地乱抖。
-  float phase = dot(instXZ, vec2(0.32, 0.24)) - uTime * uWindSpeed * 1.6;
+  // 周期拉长：系数 1.6 -> 0.55，同样的 windSpeed 下摆动慢约 3 倍
+  float phase = dot(instXZ, vec2(0.32, 0.24)) - uTime * uWindSpeed * 0.55;
   float sway = sin(phase) * 0.72 + sin(phase * 1.7 + 1.3) * 0.28;
-  vec2 windDir = normalize(vec2(0.82, 0.57));
+  // 风向朝相机（相机在 (−30,13,30)，水平朝向 = normalize(−1,1)）
+  vec2 windDir = normalize(vec2(-0.71, 0.71));
   world.xz += windDir * sway * windW * uWindStrength * 0.30;
 
   vUv = uv;

@@ -190,7 +190,7 @@ void main() {
 
   // 风：整团随风摆动（相位各不同），卡片自身再抖一点
   float high = smoothstep(0.15, 1.0, aRand.z);
-  float sway = sin(uTime * (0.9 + 0.6 * aRand.y) + aRand.y * 37.0);
+  float sway = sin(uTime * (0.30 + 0.20 * aRand.y) + aRand.y * 37.0);
   world.xz += uWind.xy * (0.05 + 0.10 * sway) * high * uWind.z;
   world.xyz += vBall * sin(uTime * (2.4 + 1.8 * aRand.x) + aRand.x * 61.0) * 0.02 * uWind.z;
 
@@ -270,7 +270,7 @@ export function createCrownMaterial(options: CrownMaterialOptions = {}): THREE.S
     uniforms: {
       tLeaf: { value: createLeafTexture() },
       uTime: { value: 0 },
-      uWind: { value: new THREE.Vector3(0.6, 0.2, 1) },
+      uWind: { value: new THREE.Vector3(-0.62, 0.16, 1.1) },
       uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
       uSunColor: { value: new THREE.Color(sunColor) },
       uSkyColor: { value: new THREE.Color(skyColor) },
