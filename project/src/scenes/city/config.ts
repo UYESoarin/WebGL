@@ -19,8 +19,9 @@ export const cityConfig: SceneConfig = {
     // 画框下缘压住近角与人行道，楼群沿右后方立起、塔顶出画。
     // 俯角与距离：抬 position.y、降 target.y 即「更俯视」，同时把机位整体后移。
     // 现：水平距离 40.0、高差 24.0、视距 45.4、俯角 34.5°（原 16.2° / 37.6）。
-    position: [23, 30, 26],
-    target: [-3, 6, -4],
+    // 「视图往下拖」＝压 target 看更低处：展台上移、去掉画框底部空黑。
+    position: [23, 32, 26],
+    target: [-3, 0, -4],
     fov: 46,
     minDistance: 8,
     maxDistance: 180,

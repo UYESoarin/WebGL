@@ -123,6 +123,24 @@ export default function CityGreybox({
         toneMapped: false,
         opacity: 0.46,
       }),
+      blue: new THREE.SpriteMaterial({
+        map: glowTexture,
+        color: '#5b9bff',
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+        opacity: 0.30,
+      }),
+      red: new THREE.SpriteMaterial({
+        map: glowTexture,
+        color: '#ff5570',
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+        opacity: 0.26,
+      }),
       cool: new THREE.SpriteMaterial({
         map: glowTexture,
         color: '#9fe8ff',
@@ -167,6 +185,9 @@ export default function CityGreybox({
         toneMapped: false,
       }),
       pole: new THREE.MeshStandardMaterial({ color: '#2a2f36', roughness: 0.62, metalness: 0.4 }),
+      // 未来风霓虹边条：蓝 / 红两色，细长条 + toneMapped:false
+      neonBlue: new THREE.MeshBasicMaterial({ color: '#3b82f6', toneMapped: false }),
+      neonRed: new THREE.MeshBasicMaterial({ color: '#ff3b5c', toneMapped: false }),
       red: new THREE.MeshBasicMaterial({ color: '#ff4d4d' }),
       greenLight: new THREE.MeshBasicMaterial({ color: '#57e08a' }),
     }),
@@ -280,6 +301,39 @@ export default function CityGreybox({
         position={[-plazaSize / 2, PODIUM_HEIGHT + 0.015, -plazaSize / 2]}
         receiveShadow
       />
+
+      {/* ── 楼体棱边霓虹（未来风）：蓝在左棱、红在右棱，半高处一段横向灯带 ── */}
+      {CITY_BUILDINGS.map((b, bi) => {
+        const tiers = tiersByBuilding[b.id]
+        const top = tiers[tiers.length - 1]
+        const h = top.y + top.height
+        const cx = (b.xMin + b.xMax) / 2
+        const cz = (b.zMin + b.zMax) / 2
+        const w = b.xMax - b.xMin
+        const d = b.zMax - b.zMin
+        const stripW = 0.14
+        const stripH = Math.min(h, 26)
+        const neonA = bi % 2 === 0 ? materials.neonBlue : materials.neonRed
+        const neonB = bi % 2 === 0 ? materials.neonRed : materials.neonBlue
+        const haloA = bi % 2 === 0 ? halos.blue : halos.red
+        const haloB = bi % 2 === 0 ? halos.red : halos.blue
+        return (
+          <group key={`neon-${b.id}`}>
+            {/* 朝 +x 一侧的两条竖棱 */}
+            <mesh material={neonA} geometry={new THREE.BoxGeometry(stripW, stripH, stripW)} position={[b.xMax + 0.05, PODIUM_HEIGHT + stripH / 2, cz + d / 2]} />
+            <mesh material={neonB} geometry={new THREE.BoxGeometry(stripW, stripH, stripW)} position={[b.xMax + 0.05, PODIUM_HEIGHT + stripH / 2, cz - d / 2]} />
+            {/* 朝 +z 一侧的两条竖棱 */}
+            <mesh material={neonB} geometry={new THREE.BoxGeometry(stripW, stripH, stripW)} position={[cx + w / 2, PODIUM_HEIGHT + stripH / 2, b.zMax + 0.05]} />
+            <mesh material={neonA} geometry={new THREE.BoxGeometry(stripW, stripH, stripW)} position={[cx - w / 2, PODIUM_HEIGHT + stripH / 2, b.zMax + 0.05]} />
+            {/* 半高处横向灯带（贴 +x / +z 面） */}
+            <mesh material={neonA} geometry={new THREE.BoxGeometry(0.06, 0.1, d)} position={[b.xMax + 0.04, PODIUM_HEIGHT + stripH * 0.52, cz]} />
+            <mesh material={neonB} geometry={new THREE.BoxGeometry(w, 0.1, 0.06)} position={[cx, PODIUM_HEIGHT + stripH * 0.52, b.zMax + 0.04]} />
+            {/* 棱顶光晕 */}
+            <sprite material={haloA} position={[b.xMax + 0.05, PODIUM_HEIGHT + stripH, cz + d / 2]} scale={[2.2, 2.2, 1]} />
+            <sprite material={haloB} position={[cx - w / 2, PODIUM_HEIGHT + stripH, b.zMax + 0.05]} scale={[2.2, 2.2, 1]} />
+          </group>
+        )
+      })}
 
       {/* ── 三栋楼（阶梯段）── */}
       {CITY_BUILDINGS.map((b) => {

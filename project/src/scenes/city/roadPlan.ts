@@ -101,7 +101,7 @@ export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
     zMax: Z0 + TOWER_SIZE,
     height: 90,
     tiers: [{ inset: 0, top: 90 }],
-    color: '#2a3a63',
+    color: '#1b2a44',   // 未来风：冷蓝钢（原 #2a3a63 偏亮宝蓝）
   },
   // 办公楼（深绿）：12×13.5，贴 -x 边铺到人行道边界，单一体量，总高 52（用户要求抬高）
   {
@@ -112,7 +112,7 @@ export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
     zMax: BLOCK_EDGE,
     height: 52,
     tiers: [{ inset: 0, top: 52 }],
-    color: '#22403a',
+    color: '#1a2f38',   // 未来风：青灰（原 #22403a 偏墨绿）
   },
   // 商业楼（浅绿）：13.5×25.5 把余下街区铺满（贴 -z 边与人行道边界），切角正对道路转角，总高 26（用户要求降低）
   {
@@ -125,7 +125,7 @@ export const CITY_BUILDINGS: readonly CityBuildingSpec[] = [
     tiers: [{ inset: 0, top: 26 }],
     crown: 'chamfer',
     chamfer: 3.6,
-    color: '#5b6b33',
+    color: '#2b3a45',   // 未来风：冷灰蓝（原 #5b6b33 偏橄榄绿）
   },
 ] as const
 
