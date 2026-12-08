@@ -7,10 +7,10 @@ import type { SceneConfig } from '../../types/scene'
  */
 export const natureConfig: SceneConfig = {
   camera: {
-    position: [-36.0, 20.0, 36.0],
-    target: [2.0, 15.0, -6.0],
+    position: [-48.0, 30.0, 48.0],
+    target: [0.0, 7.0, 0.0],
     minDistance: 6,
-    maxDistance: 120,
+    maxDistance: 160,
     minPolarAngle: 0.2,
     maxPolarAngle: 1.45,
   },
@@ -33,7 +33,7 @@ export const natureConfig: SceneConfig = {
     clearColor: '#0a1219',
     // 景深：相机距离约 31、展台跨度 26 → 清晰带 32，前后各虚一点形成移轴感
     // 景深：相机距离约 31，清晰带 20 → 山体清楚、山脚与远空虚开
-    dof: { focusRange: 34, bokehScale: 2.1, targetY: 14 },
+    dof: { focusRange: 68, bokehScale: 1.9, targetY: 7 },
     // N5 绘画感：只抹平坦面（草地/天空/雪坡），山棱与树冠边缘保持锐利
     painterly: { strength: 0.6, brush: 1.9 },
   },
