@@ -66,41 +66,35 @@ export default function HomePage() {
             <a href="https://github.com/hahaliu1029/fable5.2demo" target="_blank" rel="noreferrer noopener">
               MOTHLIGHT / Vesper-9
             </a>
-            <span>参考其具有叙事感的沉浸式场景表达。</span>
           </li>
           <li>
             <a href="https://github.com/hahaliu1029/fable5.2demo" target="_blank" rel="noreferrer noopener">
               Tidebell
             </a>
-            <span>参考其水下光线的通透感与逐通道衰减的处理。</span>
           </li>
           <li>
             <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noreferrer noopener">
               Abyssal Garden
             </a>
-            <span>参考其程序化海底生态与实例化海草的层次组织。</span>
           </li>
           <li>
             <a href="https://git.patch.gg/blendi/painted-valley" target="_blank" rel="noreferrer noopener">
               Painted Valley
             </a>
-            <span>参考其风格化自然地貌与色彩氛围。</span>
           </li>
           <li>
             <a href="https://github.com/jjcm/petalwake" target="_blank" rel="noreferrer noopener">
               Petalwake
             </a>
-            <span>参考其自然主题的视觉设计与交互体验。</span>
+          </li>
+          <li>
+            <a href="https://github.com/rantonels/starless" target="_blank" rel="noreferrer noopener">
+              Starless
+            </a>
           </li>
         </ul>
         <p className="about-note">
           这些作品为项目提供了视觉与技术上的灵感。VIEW 在此基础上进行独立设计与实现，探索属于自己的场景语言。
-        </p>
-
-        <p className="about-quote">
-          <strong>A playground for graphics, motion and imagination.</strong>
-          <br />
-          让技术成为构建数字世界的工具。
         </p>
       </section>
 

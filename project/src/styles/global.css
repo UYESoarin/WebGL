@@ -305,19 +305,19 @@ button {
 
 .about {
   padding: 64px 32px;
-  max-width: 720px;
+  max-width: 980px;
   margin: 0 auto;
 }
 
 .about h2 {
-  font-size: 26px;
-  margin: 0 0 16px;
+  font-size: 24px;
+  margin: 0 0 14px;
 }
 
 .about p {
   color: var(--text-dim);
-  line-height: 1.8;
-  font-size: 15px;
+  line-height: 1.75;
+  font-size: 13.5px;
 }
 
 .about-stack {
@@ -339,7 +339,7 @@ button {
 }
 
 .about-note {
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .footer {
@@ -1657,11 +1657,11 @@ button {
 
 /* ── 关于 VIEW（首页 #about） ── */
 .about {
-  max-width: 760px;
+  max-width: 980px;
 }
 
 .about-kicker {
-  font-size: 12px;
+  font-size: 11.5px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--text-dim);
@@ -1670,7 +1670,7 @@ button {
 }
 
 .about-subtitle {
-  font-size: 15px;
+  font-size: 13.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-dim);
@@ -1684,6 +1684,8 @@ button {
   margin: 16px 0 22px;
   display: grid;
   gap: 10px;
+  /* 加宽后参考项目排成多列，避免一条占一整行 */
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
 }
 
 .about-inspirations li {
@@ -1696,7 +1698,7 @@ button {
 }
 
 .about-inspirations a {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text);
   text-decoration: none;
@@ -1708,24 +1710,4 @@ button {
 .about-inspirations a:hover {
   color: var(--accent, #7dd3fc);
   border-bottom-color: currentColor;
-}
-
-.about-inspirations span {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text-dim);
-}
-
-.about-quote {
-  margin: 28px 0 0;
-  padding-left: 16px;
-  border-left: 2px solid var(--border);
-  font-size: 14px;
-  line-height: 1.9;
-  color: var(--text-dim);
-}
-
-.about-quote strong {
-  color: var(--text);
-  letter-spacing: 0.01em;
 }
