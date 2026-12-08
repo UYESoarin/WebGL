@@ -20,6 +20,11 @@ export interface GlbFit {
   /** 缩放到这个轴向尺寸（作者单位） */
   size: number
   axis: 'x' | 'y' | 'z'
+  /**
+   * 是否让模型参与阴影。注意 R3F 的 `<primitive castShadow>` 只设根节点开关，
+   * 子网格不会继承——必须自己 traverse 才会真的投出影子。
+   */
+  shadow?: boolean
 }
 
 export interface GlbModelState {
@@ -54,6 +59,15 @@ function normalize(source: THREE.Object3D, fit: GlbFit): { root: THREE.Object3D;
   const raw = size[fit.axis] || 1
   const scale = fit.size / raw
   root.scale.setScalar(scale)
+  if (fit.shadow) {
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh
+      if (!(mesh as unknown as { isMesh?: boolean }).isMesh) return
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      mesh.frustumCulled = false
+    })
+  }
   root.updateWorldMatrix(true, true)
 
   const box2 = new THREE.Box3().setFromObject(root)
@@ -69,7 +83,7 @@ function normalize(source: THREE.Object3D, fit: GlbFit): { root: THREE.Object3D;
 
 export function useGlbModel(url: string, fit: GlbFit): GlbModelState {
   const [state, setState] = useState<GlbModelState>({ root: null, size: null })
-  const key = `${fit.axis}:${fit.size}`
+  const key = `${fit.axis}:${fit.size}:${fit.shadow ? 1 : 0}`
   useEffect(() => {
     let alive = true
     load(url)

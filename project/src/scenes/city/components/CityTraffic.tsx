@@ -135,19 +135,7 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
       carGlassMat: new THREE.MeshStandardMaterial({ color: '#0d1a28', roughness: 0.12, metalness: 0.9 }),
       carSkirtMat: new THREE.MeshStandardMaterial({ color: '#1a2230', roughness: 0.55, metalness: 0.4 }),
       carWheelMat: new THREE.MeshStandardMaterial({ color: '#0b0e14', roughness: 0.85, metalness: 0.1 }),
-      headLightMat: new THREE.MeshBasicMaterial({ color: '#e4f4ff', toneMapped: false }),
       tailLightMat: new THREE.MeshBasicMaterial({ color: '#ff5a5a', toneMapped: false }),
-      // 前照灯光锥：开口圆锥 + 加法混合，夜雨里能看出「车在照路」
-      headConeMat: new THREE.MeshBasicMaterial({
-        color: '#bfe6ff',
-        transparent: true,
-        opacity: 0.085,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      }),
-      headCone: new THREE.ConeGeometry(1.3, 6.2, 14, 1, true),
     }
   }, [])
 
@@ -206,7 +194,7 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
   // 车模型：cyberpunk-car.glb 原始长 1.90 / 宽 0.83 / 高 0.54（单位是米），
   // 按「车长 = CAR_LENGTH」归一化 → 宽 5.42、高 3.52，与原来的盒车比例一致。
   // 模型长轴是 +z，而车身建模约定朝 -x，所以整体绕 Y 转 -90°。
-  const carModel = useGlbModel('/models/cyberpunk-car.glb', { axis: 'z', size: CAR_LENGTH })
+  const carModel = useGlbModel('/models/cyberpunk-car.glb', { axis: 'z', size: CAR_LENGTH, shadow: true })
 
   const halfLength = CAR_LENGTH / 2
   const halfWidth = CAR_WIDTH / 2
@@ -225,10 +213,7 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
               <mesh geometry={resources.cabin} material={resources.carGlassMat} />
             </>
           )}
-          {/* 前大灯 / 尾灯：横贯车头车尾的灯条 */}
-          <mesh position={[-halfLength - 0.03, CAR_HEIGHT * 0.44, 0]} material={resources.headLightMat}>
-            <boxGeometry args={[0.1, 0.3, halfWidth * 1.6]} />
-          </mesh>
+          {/* 尾灯：横贯车尾的灯条（车头灯已按要求移除，只留模型自带的车头细节） */}
           <mesh position={[halfLength + 0.1, CAR_HEIGHT * 0.52, 0]} material={resources.tailLightMat}>
             <boxGeometry args={[0.34, 0.7, halfWidth * 1.5]} />
           </mesh>
@@ -236,13 +221,6 @@ export default function CityTraffic({ speed = 1, quality = 'high' }: CityTraffic
           <mesh position={[halfLength + 0.26, CAR_HEIGHT * 0.54, 0]} material={brakeGlowMat}>
             <boxGeometry args={[0.46, 0.9, halfWidth * 1.7]} />
           </mesh>
-          {/* 前照灯锥：尖端朝车头，向 -x 铺开 */}
-          <mesh
-            geometry={resources.headCone}
-            material={resources.headConeMat}
-            position={[-halfLength - 3.1, CAR_HEIGHT * 0.28, 0]}
-            rotation={[0, 0, -Math.PI / 2]}
-          />
         </group>
       ))}
     </group>

@@ -118,12 +118,12 @@ assert(HOLO_HEIGHT < byId.tower.height, '全息路应低于最高塔')
 // ── 4. 以路宽为基准的比例 ──
 // 尺度口径（用户 m10472 / m10599）：这版是「车身 = 0.8 路宽」的小尺度 diorama，
 // 街道家具按车辆与路宽成比例，而不是真实米制：路灯 ≈ 0.9 车宽、交通灯 ≈ 0.65 车宽。
-assert(LAMP_HEIGHT / ROAD_WIDTH >= 0.62 && LAMP_HEIGHT / ROAD_WIDTH <= 0.80, `路灯高/路宽=${(LAMP_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 0.71（≈0.9 车宽）`)
+assert(LAMP_HEIGHT / ROAD_WIDTH >= 1.10 && LAMP_HEIGHT / ROAD_WIDTH <= 1.34, `路灯高/路宽=${(LAMP_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 1.22（≈1.5 车宽）`)
 assert(
-  TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH >= 0.44 && TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH <= 0.58,
-  `交通灯高/路宽=${(TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 0.51（≈0.65 车宽）`,
+  TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH >= 0.80 && TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH <= 0.98,
+  `交通灯高/路宽=${(TRAFFIC_LIGHT_HEIGHT / ROAD_WIDTH).toFixed(2)} 应约 0.89（≈1.1 车宽）`,
 )
-assert(LAMP_HEAD / ROAD_WIDTH >= 0.026 && LAMP_HEAD / ROAD_WIDTH <= 0.042, `灯头直径/路宽=${(LAMP_HEAD / ROAD_WIDTH).toFixed(3)} 应约 0.033（≈0.04 车宽）`)
+assert(LAMP_HEAD / ROAD_WIDTH >= 0.048 && LAMP_HEAD / ROAD_WIDTH <= 0.068, `灯头直径/路宽=${(LAMP_HEAD / ROAD_WIDTH).toFixed(3)} 应约 0.058（≈0.07 车宽）`)
 
 // ── 5. 斑马线 / 灯位 ──
 const usable = ROAD_WIDTH - 1.2

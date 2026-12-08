@@ -108,7 +108,7 @@ export default function CityGreybox({
 }: CityGreyboxProps) {
   const lamps = useMemo(() => createLampPositions(), [])
   // 路灯模型：street-lamp.glb 原始高度 8.21，臂朝 +z、灯头在顶部；按 LAMP_HEIGHT 归一化
-  const lampModel = useGlbModel('/models/street-lamp.glb', { axis: 'y', size: LAMP_HEIGHT })
+  const lampModel = useGlbModel('/models/street-lamp.glb', { axis: 'y', size: LAMP_HEIGHT, shadow: true })
   const trafficLight = useMemo(() => trafficLightPosition(), [])
   const glowTexture = useMemo(() => createGlowTexture(), [])
 
@@ -308,15 +308,16 @@ export default function CityGreybox({
       {/* ── 交通灯 ── */}
       <group position={[trafficLight.x, 0, trafficLight.z]}>
         <mesh
-          geometry={new THREE.CylinderGeometry(0.11, 0.13, TRAFFIC_LIGHT_HEIGHT, 8)}
+          geometry={new THREE.CylinderGeometry(0.13, 0.16, TRAFFIC_LIGHT_HEIGHT, 8)}
           material={materials.pole}
           position={[0, TRAFFIC_LIGHT_HEIGHT / 2, 0]}
           castShadow
         />
         <mesh
-          geometry={new THREE.BoxGeometry(0.36, TRAFFIC_LIGHT_HEAD * 2.1, 0.24)}
+          geometry={new THREE.BoxGeometry(0.42, TRAFFIC_LIGHT_HEAD * 2.1, 0.3)}
           material={materials.pole}
           position={[0, TRAFFIC_LIGHT_HEIGHT - 0.55, 0]}
+          castShadow
         />
         <sprite material={halos.warm} position={[0, TRAFFIC_LIGHT_HEIGHT - 0.1, 0.22]} scale={[1.1, 1.1, 1]} />
         <mesh

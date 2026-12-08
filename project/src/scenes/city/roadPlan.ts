@@ -58,10 +58,10 @@ export const HOLO_Z_FROM = -CITY_HALF
 export const HOLO_Z_TO = CITY_HALF
 
 // ── 以路宽为基准的竖向尺寸 ──────────────────────────────────────────────
-export const LAMP_HEIGHT = 6.4
-export const LAMP_HEAD = 0.3
-export const TRAFFIC_LIGHT_HEIGHT = 4.6
-export const TRAFFIC_LIGHT_HEAD = 0.6
+export const LAMP_HEIGHT = 11.0
+export const LAMP_HEAD = 0.52
+export const TRAFFIC_LIGHT_HEIGHT = 8.0
+export const TRAFFIC_LIGHT_HEAD = 0.95
 
 // ── 建筑 ───────────────────────────────────────────────────────────────
 export interface CityTier {
