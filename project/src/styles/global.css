@@ -19,6 +19,9 @@
   --font-sans: 'Space Grotesk', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC',
     'Microsoft YaHei', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* 展示字体：仅项目名 / 品牌字标使用；Sora 800 几何收口干净，偏科技感 */
+  --font-display: 'Sora', 'Space Grotesk', 'HarmonyOS Sans SC', 'PingFang SC',
+    'Microsoft YaHei', system-ui, sans-serif;
   /* 字号阶：首页主标题 48–64 / 场景级标题 28–36 / 模块标题 18–22 / 正文 14–16 / 辅助 11–12 */
   --fs-display: clamp(48px, 5.4vw, 64px);
   --fs-scene-title: clamp(28px, 2.6vw, 36px);
@@ -83,8 +86,9 @@ button {
 }
 
 .navbar-logo {
+  font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.12em;
   font-size: 20px;
   color: var(--brand);
 }
@@ -124,9 +128,10 @@ button {
 }
 
 .hero-title {
-  font-size: var(--fs-display);
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-family: var(--font-display);
+  font-size: clamp(56px, 7vw, 88px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
   margin: 0;
   background: linear-gradient(120deg, #e6e9ef 0%, #38bdf8 55%, #818cf8 100%);
   -webkit-background-clip: text;
@@ -975,7 +980,6 @@ button {
 
 .hero-title {
   text-align: left;
-  font-size: clamp(72px, 9vw, 132px);
 }
 
 .hero-tagline {

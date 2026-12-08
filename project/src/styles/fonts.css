@@ -16,6 +16,16 @@
   font-display: swap;
 }
 
+/* Sora：项目名字标专用（几何无衬线、粗体收口干净，偏科技感） */
+@font-face {
+  font-family: 'Sora';
+  src: url('/fonts/Sora-Variable.ttf') format('truetype-variations'),
+    url('/fonts/Sora-Variable.ttf') format('truetype');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 @font-face {
   font-family: 'JetBrains Mono';
   src: url('/fonts/JetBrainsMono-Variable.ttf') format('truetype-variations'),

@@ -56,6 +56,7 @@
 | 资源 | 路径 | 来源 | 许可 | 说明 |
 |---|---|---|---|---|
 | Space Grotesk（变量字体 300–700） | `public/fonts/SpaceGrotesk-Variable.ttf` | google/fonts 仓库 OFL 目录 `ofl/spacegrotesk` | SIL OFL 1.1（`public/fonts/OFL-SpaceGrotesk.txt`） | 英文标题/标签；仅 133 KB，自托管、无外部请求 |
+| Sora（变量字体 400–800） | `public/fonts/Sora-Variable.ttf` | google/fonts 仓库 OFL 目录 `ofl/sora` | SIL OFL 1.1（`public/fonts/OFL-Sora.txt`） | 项目名 / 品牌字标专用；108 KB，粗体收口干净、偏科技感 |
 | JetBrains Mono（变量字体 100–800） | `public/fonts/JetBrainsMono-Variable.ttf` | google/fonts 仓库 OFL 目录 `ofl/jetbrainsmono` | SIL OFL 1.1（`public/fonts/OFL-JetBrainsMono.txt`） | 代码/参数/数值；182 KB，自托管 |
 | HarmonyOS Sans SC | 不分发 | 本机安装字体（Windows 字体目录已有 Bold） | HarmonyOS Sans 字体许可允许免费使用 | 中文正文首选；未安装时回落 PingFang SC / Microsoft YaHei，避免为 CJK 增加 10 MB 级体积 |
 
