@@ -205,10 +205,36 @@ export default function Coral({ amount = 0.6, active = true }: CoralProps) {
   const branchMeshRef = useRef<THREE.InstancedMesh>(null)
   const massiveMeshRef = useRef<THREE.InstancedMesh>(null)
 
-  // 枝状珊瑚的枝段几何：底面在原点、沿 +Y 生长（实例矩阵负责摆位）
+  // 枝状珊瑚的枝段几何：底面在原点、沿 +Y 生长（实例矩阵负责摆位）。
+  // 用「截头圆柱」而不是「尖锥」——尖锥的梢半径是 0，父段梢与子段根之间会留一圈缝，
+  // 远看就是一串断开的钉子。这里梢半径保留 0.44（父梢 ≈ 子根尺寸），再把每段
+  // 往父段里插 6%，接缝就藏进父段内部，连成一根连续的管。
+  // 另外给每个顶点加 4% 的半径噪声 + 沿高度的轻微弯，避免笔直的机械感。
   const branchGeometry = useMemo(() => {
-    const geo = new THREE.ConeGeometry(0.5, 1, 6, 1, true)
+    const geo = new THREE.CylinderGeometry(0.44, 0.5, 1, 9, 4, false)
     geo.translate(0, 0.5, 0)
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute
+    const v = new THREE.Vector3()
+    const hash = (x: number, y: number) => {
+      const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+      return s - Math.floor(s)
+    }
+    for (let i = 0; i < pos.count; i += 1) {
+      v.fromBufferAttribute(pos, i)
+      const r = Math.hypot(v.x, v.z)
+      if (r > 1e-4) {
+        const k = 1 + (hash(v.x * 9.1, v.z * 7.7 + v.y * 5.3) - 0.5) * 0.16
+        v.x *= k
+        v.z *= k
+      }
+      // 轻微弯曲：越靠梢越弯，像被水流推过的枝
+      v.x += Math.sin(v.y * 2.4) * 0.05
+      v.z += Math.cos(v.y * 2.1) * 0.04
+      pos.setXYZ(i, v.x, v.y, v.z)
+    }
+    pos.needsUpdate = true
+    geo.computeVertexNormals()
+    geo.computeBoundingSphere()
     return geo
   }, [])
 
@@ -216,9 +242,8 @@ export default function Coral({ amount = 0.6, active = true }: CoralProps) {
     () =>
       new THREE.MeshStandardMaterial({
         color: '#ffffff',
-        roughness: 0.78,
+        roughness: 0.72,
         metalness: 0.02,
-        flatShading: true,
         side: THREE.DoubleSide,
       }),
     [],

@@ -33,11 +33,12 @@ function grow(
   out: CoralSegment[],
 ): THREE.Vector3 {
   const d = dir.clone().normalize()
+  // 往父段内部插 6%：接缝被父段包住，整株看起来是一根连续的管
   out.push({
-    position: base.clone(),
+    position: base.clone().addScaledVector(d, -length * 0.06),
     quaternion: new THREE.Quaternion().setFromUnitVectors(UP, d),
     thickness,
-    length,
+    length: length * 1.06,
   })
   return base.clone().addScaledVector(d, length)
 }
@@ -82,11 +83,11 @@ export function buildBranchSegments(
       // 每级两段：第二段再回弯 10°–22°，形成「珊瑚枝」的弧线
       const segLen = len * (0.6 + rand() * 0.12)
       const midDir = bend(childDir, 0.18 + rand() * 0.2, spin + 1.3)
-      const childThick = thick * 0.62
+      const childThick = thick * 0.68
       const mid = grow(base, childDir, segLen * 0.55, childThick, out)
       const end = grow(mid, midDir, segLen * 0.45, childThick * 0.82, out)
 
-      recurse(end, midDir, segLen * 0.55, childThick * 0.82, depth + 1)
+      recurse(end, midDir, segLen * 0.55, childThick * 0.88, depth + 1)
     }
   }
 
