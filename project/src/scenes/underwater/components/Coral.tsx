@@ -100,7 +100,7 @@ function placeClusters(
       x,
       z,
       height,
-      scale: 0.75 + rand() * 0.9,
+      scale: 0.55 + rand() * 1.35,
       yaw: rand() * Math.PI * 2,
     })
   }
@@ -131,7 +131,10 @@ function buildBranchInstances(clusters: ClusterSpec[]): InstanceData[] {
 
     for (let c = 0; c < colonies; c += 1) {
       segments.length = 0
-      const colonySize = (0.5 + rand() * 0.7) * ECO_SCALE * (c === 0 ? 1 : 0.72)
+      // 幂分布：多数是小丛（0.3–0.7），少数中丛，极少数大丛（可达 1.9），
+      // 这样一片礁盘才有「大小错落」的层次，而不是一排水准一样的树。
+      const colonySize =
+        (0.3 + Math.pow(rand(), 1.6) * 1.6) * ECO_SCALE * (c === 0 ? 1 : 0.55 + rand() * 0.3)
       buildBranchSegments(rand, colonySize, segments)
       if (segments.length === 0) continue
 
@@ -211,7 +214,7 @@ export default function Coral({ amount = 0.6, active = true }: CoralProps) {
   // 往父段里插 6%，接缝就藏进父段内部，连成一根连续的管。
   // 另外给每个顶点加 4% 的半径噪声 + 沿高度的轻微弯，避免笔直的机械感。
   const branchGeometry = useMemo(() => {
-    const geo = new THREE.CylinderGeometry(0.44, 0.5, 1, 9, 4, false)
+    const geo = new THREE.CylinderGeometry(0.44, 0.5, 1, 11, 6, false)
     geo.translate(0, 0.5, 0)
     const pos = geo.getAttribute('position') as THREE.BufferAttribute
     const v = new THREE.Vector3()
@@ -223,13 +226,17 @@ export default function Coral({ amount = 0.6, active = true }: CoralProps) {
       v.fromBufferAttribute(pos, i)
       const r = Math.hypot(v.x, v.z)
       if (r > 1e-4) {
-        const k = 1 + (hash(v.x * 9.1, v.z * 7.7 + v.y * 5.3) - 0.5) * 0.16
+        // 两个八度的半径噪声：低频给整体凹凸，高频给表面颗粒感
+        const k =
+          1 +
+          (hash(v.x * 9.1, v.z * 7.7 + v.y * 5.3) - 0.5) * 0.14 +
+          (hash(v.x * 23.7, v.z * 19.3 + v.y * 13.1) - 0.5) * 0.06
         v.x *= k
         v.z *= k
       }
       // 轻微弯曲：越靠梢越弯，像被水流推过的枝
-      v.x += Math.sin(v.y * 2.4) * 0.05
-      v.z += Math.cos(v.y * 2.1) * 0.04
+      v.x += Math.sin(v.y * 2.4) * 0.09
+      v.z += Math.cos(v.y * 2.1) * 0.07
       pos.setXYZ(i, v.x, v.y, v.z)
     }
     pos.needsUpdate = true
