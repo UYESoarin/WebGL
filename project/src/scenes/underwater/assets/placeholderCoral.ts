@@ -61,7 +61,7 @@ export function buildBranchSegments(
 ): void {
   // 主干：粗、略斜，长度随尺寸
   const trunkLen = size * (0.55 + rand() * 0.25)
-  const trunkThick = size * 0.2
+  const trunkThick = size * 0.23
   const rootDir = new THREE.Vector3((rand() - 0.5) * 0.22, 1, (rand() - 0.5) * 0.22)
   let tip = grow(new THREE.Vector3(0, 0, 0), rootDir, trunkLen, trunkThick, out)
 
@@ -73,7 +73,8 @@ export function buildBranchSegments(
     depth: number,
   ): void => {
     if (depth >= 4) return
-    const branches = depth === 0 ? 3 : rand() > 0.7 ? 3 : 2
+    // 2–3 级再多分一次叉：参考图的分枝比现在密，梢部必须成簇才有珊瑚感
+    const branches = depth === 0 ? 3 : depth <= 2 ? (rand() > 0.45 ? 3 : 2) : rand() > 0.72 ? 2 : 1
     for (let i = 0; i < branches; i += 1) {
       // 张角收敛到 25°–40°（原先 30°–55° 太散，看起来像枯枝）
       const tilt = (0.44 + rand() * 0.26) * (i % 2 === 0 ? 1 : -1)
@@ -81,7 +82,7 @@ export function buildBranchSegments(
       const childDir = bend(dir, tilt, spin)
 
       // 每级两段：第二段再回弯 10°–22°，形成「珊瑚枝」的弧线
-      const segLen = len * (0.6 + rand() * 0.12)
+      const segLen = len * (0.55 + rand() * 0.12)
       const midDir = bend(childDir, 0.18 + rand() * 0.2, spin + 1.3)
       const childThick = thick * 0.68
       const mid = grow(base, childDir, segLen * 0.55, childThick, out)
