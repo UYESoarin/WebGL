@@ -3,7 +3,7 @@
 ## 0. 资源归属与当前程序化资产（原 ASSET_CREDITS.md）
 
 > 结论：**当前项目零外部美术资源**，所有几何/贴图/图案均由代码在运行时生成，许可与所有权均为本项目自有。
-> 一旦导入外部资源，必须按下表格式登记（资源 / 路径 / 来源 URL / 许可 / 作者），并同步 `ACCEPTANCE.md` 的资源检查项。
+> 一旦导入外部资源，必须按下表格式登记（资源 / 路径 / 来源 URL / 许可 / 作者），并同步 `assets/ASSET_REGISTER.md`（占位件与正式资产的替换点）。
 
 本文件记录 VIEW 项目所用全部资源的来源、许可与所有权，作为「不引入无主资源」约束的执行依据。
 
@@ -152,7 +152,7 @@
 | 放哪里 | `public/assets/models/rock-01.glb` 等 |
 | 接入点 | `src/scenes/underwater/Scene.tsx` 的 `BOULDERS.map(...)` 换成 `useGLTF` 实例化 |
 
-### R6. 中文字体（UI 优化阶段，见 `STATUS.md` T9）—— 优先级：中
+### R6. 中文字体（UI 优化阶段）—— 优先级：中
 
 | 项 | 内容 |
 |---|---|
@@ -264,7 +264,7 @@
 1. 下载 → 按命名规则改名为 `caustic-01.png`；
 2. 放入 `public/assets/textures/`；
 3. 在 `docs/RESOURCES.md` 追加一行（来源 URL + 许可 + 作者）；
-4. 在 `docs/STATUS.md` 的 R2-U1（焦散纹理化）条目上标记「资源已就绪」；
+4. 在 `docs/assets/ASSET_REGISTER.md` 对应条目标注「资源已就绪」；
 5. 告诉我「R2 已就绪」，我在 `caustics.ts` 里接上采样并做视觉/性能对比；
 6. 若更换贴图：只改 `Scene.tsx` 里传给 `Seabed` 的贴图路径，不动 shader。
 

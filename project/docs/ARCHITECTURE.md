@@ -125,7 +125,7 @@ idle ──enterScene(id)──► loading ──markReady()──► active
 | 7.5 | 整屏黑但 FPS 反而 60 | GLSL 编译失败（`vec2 sp = abs(vec3)`） | `npm run check` 里增加 GLSL 语法 + 维度启发式检查 |
 | 7.6 | 建筑/树木/车流越出展台 | 散布范围用写死常量，与裁剪后的地形尺寸不一致 | 统一由 `CITY_HALF / TERRAIN_SIZE / SEABED_SIZE` 推导 |
 | 7.7 | `XXX is not defined`（dev 下） | 批量改多文件后 Vite 转换缓存陈旧 | `rm -rf node_modules/.vite` 重启；见 [`STATUS.md`](./STATUS.md) T5 |
-| 7.8 | React 19.3 + R3F 9.8.2 下 Activity 桥导致异常 | 上游版本交互 | `react/react-dom` 精确锁定 `19.1.10`；见 [`STATUS.md`](./STATUS.md) T3 |
+| 7.8 | React 19.3 + R3F 9.8.2 下 Activity 桥导致异常 | 上游版本交互 | `react/react-dom` 精确锁定 `19.1.10`；见本文事故 7.8 |
 
 ## 8. 参数系统
 
@@ -173,9 +173,9 @@ SceneViewport(props.params) → 场景组件 → useMemo 解析 → 组件 props
 
 ## 8. 效果实现索引（原 SHADERS.md）
 
-> 只列**核心原理**：这个效果「靠什么成立」，以及代码在哪个文件。参数与调校见各场景 `config.ts`；未完成项与深化方向见 [`STATUS.md`](./STATUS.md) 第六节。
+> 只列**核心原理**：这个效果「靠什么成立」，以及代码在哪个文件。参数与调校见各场景 `config.ts`；未完成项与深化方向见文末「深化方向」。
 
-> 只列**核心原理**：这个效果「靠什么成立」，以及代码在哪个文件。各效果的深化方向见 [`STATUS.md`](./STATUS.md) 的 R2，陷阱与事故见 [`ARCHITECTURE.md`](./ARCHITECTURE.md)。
+> 只列**核心原理**：这个效果「靠什么成立」，以及代码在哪个文件。各效果的深化方向见文末「深化方向」，陷阱与事故见本文第 7 节。
 > 约定：噪声统一用 `src/engine/shaders/noise.ts` 的值噪声 + fBm；着色器只输出线性值（不要自己 gamma）。
 
 ---

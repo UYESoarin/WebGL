@@ -107,7 +107,7 @@
 | --- | --- | --- |
 | A1 | 资产导入按 parts kit 组织（脚本拼装、量化 + LOD、烘焙阴影图） | Petalwake towns / Tidebell Blender 管线 |
 | A2 | 统一材质规范：顶点色 + 烘焙 AO + emission mask（存 alpha），禁止下载贴图 | Tidebell / Abyssal |
-| A3 | `ACCEPTANCE.md` / `ARCHITECTURE.md` 更新为新清单与停用组件状态 | — |
+| A3 | `ARCHITECTURE.md` 更新为新清单与停用组件状态 | — |
 
 ---
 

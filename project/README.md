@@ -55,8 +55,6 @@ npm run dev          # http://localhost:5173
 | 文档 | 内容 |
 | --- | --- |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 分层与单向依赖、路由与状态机、Canvas 装配顺序、参数系统、画质档、历史事故表；**第 8 节是效果实现索引**（每个效果：一句话原理 + 文件 + 符号名） |
-| [`docs/STATUS.md`](docs/STATUS.md) | 过程台账：阶段总览、关键里程碑、逐轮修复记录、需求对照、剩余技术债 |
-| [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | 验收命令、全局 + 四场景 + 性能清单、回退点表 |
 | [`docs/RESOURCES.md`](docs/RESOURCES.md) | 资源归属与「零外部资源」说明、待采购清单（规格/路径/接入点）、`docs/ASSET_PIPELINE.md` 的导入流程 |
 
 参考项目拆解（可迁移结论，不是源码）在 `docs/refs/`：`mothlight.md`（霓虹城市）、`painted-valley.md`（风格化自然）、`r3-references.md`（R3 排期与三场景目标图）。
@@ -76,10 +74,16 @@ project/
 └─ scripts/       check-glsl.mjs（开发期着色器校验）
 ```
 
+## 资产声明
+
+`public/models/**`（赛博车、路灯、自然植被与岩石的低模）与 `public/assets/images/scenes/*.jpg`（四张场景卡片图）
+为**第三方资产，仅用于本课程演示**，不随本项目授权分发。若要公开或商用，删除这两个目录即可：
+代码会自动回退到程序化占位（`useFbxGeometry` 有 `null` 分支），场景仍可正常运行。
+
 ## 已知约束
 
 - **只有一个共享 Canvas**，切场景不重建 WebGL 上下文；
-- `react` / `react-dom` 精确锁定 `19.1.10`（19.3 的 Activity 桥与 R3F 9.8.2 存在兼容问题，见 `docs/STATUS.md` T3）；
+- `react` / `react-dom` 精确锁定 `19.1.10`（19.3 的 Activity 桥与 R3F 9.8.2 存在兼容问题，见 `docs/ARCHITECTURE.md` 事故 7.8）；
 - 不使用 StrictMode（避免 dev 下双挂载导致资源提前 dispose）；
 - 后处理 `multisampling` 固定为 0（MSAA 与 Bloom 的 half-float RT 在某些驱动上产出垃圾帧缓冲）；
 - 无实时阴影贴图：用「底面接触暗化 + 顶点色 + 展台 AO」表达体积关系。

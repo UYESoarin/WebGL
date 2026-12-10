@@ -23,9 +23,9 @@
 ## 2. 外部资产（已引入）
 
 > 来源均为**项目负责人提供的本地压缩包/截图**（非在线下载），因此 URL 一栏记为「负责人提供」。
-> **License 待负责人核对**：这些模型与截图来自外部素材站/个人分发，交付前需确认可分发范围；
-> 若不可分发，`public/models/**` 与 `public/assets/images/scenes/*.jpg` 可整体删除，
-> 代码会回退到程序化占位（`Shrubs.tsx` / `Rocks.tsx` 有 `useFbxGeometry` 的 null 分支）。
+> **使用范围：仅用于本课程演示，不随项目对外授权分发。** 若需公开或商用，
+> 删除 `public/models/**` 与 `public/assets/images/scenes/*.jpg` 即可整体回退到程序化占位
+> （`Shrubs.tsx` / `Rocks.tsx` 有 `useFbxGeometry` 的 null 分支，场景不依赖这些文件也能跑）。
 
 | id | 资产 | 文件 | 来源 | 面数 / 体积 | 处理记录 | 状态 |
 |---|---|---|---|---|---|---|

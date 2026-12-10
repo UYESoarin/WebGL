@@ -40,7 +40,7 @@ function num(value: unknown, fallback: number): number {
  *   - 颗粒：marine snow 点精灵，缓慢下沉 + 漂移
  *   - 鱼群：InstancedMesh + CPU 运动（orbit/wave 两种确定性模式）
  *
- * 尚未实现（深化路线见 docs/STATUS.md）：Boids 三规则、体积光后处理、
+ * 尚未实现（深化路线见 docs/ARCHITECTURE.md）：Boids 三规则、体积光后处理、
  * 水面 Snell's window、真实焦散纹理、鱼体骨骼动画。
  */
 /** 内容作者尺度：海床只取中心一半（边长 SEABED_SIZE），内容按 halfSize / (SEABED_SIZE / 2) 缩放 */
