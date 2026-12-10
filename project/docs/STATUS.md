@@ -333,3 +333,4 @@
 | 2026-12-08 | 收尾 | 落地字体方案：自托管 Space Grotesk（133KB）+ JetBrains Mono（182KB）变量字体（SIL OFL 1.1，许可证随包），中文用本机 HarmonyOS Sans SC 并回落 PingFang/YaHei；`:root` 增 `--font-sans/--font-mono/--fs-display/--fs-scene-title/--fs-module/--fs-body/--fs-aux` 字号阶；首页主标题 160px max → 48–64px、分区标题 30 → 28–36px、参数数值与性能探针改等宽字体。`docs/RESOURCES.md` 登记字体来源与许可 | 首页 |
 | 2026-12-08 | 字体 | 项目名字标改用 Sora 800（自托管 108 KB），hero 字号统一为 clamp(56,7vw,88)，消除 global.css 里两条 .hero-title 的字号冲突 | 前端 |
 | 2026-12-08 | 字体 | 展示字体试验（Sora / Syne / Bricolage / Unbounded）全部回退，项目名恢复 Space Grotesk 700；public/fonts 只留 Space Grotesk + JetBrains Mono | 前端 |
+| 2026-12-10 | 收尾 | 工程整理：删 `.assets-nature/`(6.1M 解包源)、`dist/`(4M)、根目录交付 zip(1.8M，可由 `scripts/pack_project.py` 再生)；保留 `.npm-cache/`(349M，本机无外网，删了无法重装)；`docs/assets/ASSET_REGISTER.md` 补 7 行外部资产登记（车/路灯/树/灌木/岩石/备用植被/卡片图）并注明 License 待核对 | 收尾 |

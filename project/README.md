@@ -2,25 +2,28 @@
 
 四个独立的三维场景，一条共享的实时渲染管线。每个场景都是一件放在「博物馆展台」上的微缩切片：正方体底座 + 很薄的地基剖面 + 按主题生成的地形/物体，由同一个共享 Canvas 渲染、同一套相机与后处理链呈现。
 
-> 技术栈：React 19.1 · TypeScript · Vite 8 · three.js r187 · @react-three/fiber 9 · @react-three/postprocessing
-> 全部视觉资源**程序化生成**（fBm 地形、CanvasTexture、着色器天空），无外部贴图/模型依赖。
+> 技术栈：React 19.1 · TypeScript · Vite 8 · three.js r187 · @react-three/fiber 9
+> 视觉以**程序化生成为主**（fBm 地形、CanvasTexture、着色器天空/云/水面）；
+> 收尾阶段引入了少量外部低模（路灯、赛博车、自然植被与岩石），来源与许可见 `docs/assets/ASSET_REGISTER.md`。
 
 ---
 
 ## 快速开始
 
 ```bash
-cd project
-npm install --cache ./.npm-cache     # 本机 npm 缓存目录在沙箱外，必须重定向
-npm run dev -- --host 127.0.0.1 --port 5173
+npm install
+npm run dev          # http://localhost:5173
 ```
+
+> 交付包（解压后只有一条 React 构建路径）由 `scripts/pack_project.py` 生成：
+> `python scripts/pack_project.py VIEW-三维场景实时渲染-工程包.zip`。
 
 | 命令 | 作用 |
 | --- | --- |
 | `npm run dev` | 开发服务器（Vite） |
 | `npm run build` | 类型检查 + 生产构建（`tsc -b && vite build`） |
 | `npm run preview` | 预览构建产物 |
-| `npm run check` | `tsc -b` + `scripts/check-glsl.mjs`（GLSL 语法 + 维度启发式） |
+| `npm run check` | `tsc -b` + `scripts/check-glsl.mjs`（GLSL 语法 + 维度启发式）+ 城市路网几何自检 |
 
 ## 交互
 
@@ -41,7 +44,7 @@ npm run dev -- --host 127.0.0.1 --port 5173
 | 场景 | 核心技术 |
 | --- | --- |
 | 海洋 Ocean | 展台地形 + 焦散（`onBeforeCompile` 片元补丁）+ 体积吸收 + 丁达尔光束 + Boids 鱼群（网格分桶 + InstancedMesh）+ 海雪 |
-| 自然 Nature | fBm 地形 + 崖壁台阶化 + 顶点色分层 + 程序化卷云天空 + 三层云海 + 峰间云团 + 河谷水面（菲涅尔）+ 风动植被 |
+| 自然 Nature | 对角 S 形河道（分段二次曲率）+ 崖壁（倒石锥/岩层条带/竖向冲沟）+ 顶点色分层 + 程序化卷云天空 + 分层云团 + 河谷水面（菲涅尔 + 雾）+ 风动植被（球法线树冠 / 实例化草叶 / 外部低模灌木与岩石） |
 | 城市 City | 五类建筑形态（InstancedMesh）+ 窗户片元补丁 + 檐口灯带 + 霓虹招牌（CanvasTexture）+ 自管地面材质（积水/涟漪/车道线）+ 空中环线与飞车 + 雨 |
 | 黑洞 Black Hole | 全屏史瓦西零测地线 raymarch（速度 Verlet / 自适应步长 / 多重穿盘成像）+ 多普勒增亮 + 程序化星空（星等/色温/闪烁）+ Bloom |
 
